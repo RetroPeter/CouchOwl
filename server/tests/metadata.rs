@@ -1,0 +1,1205 @@
+//! Metadaten-Quellen, Abgleich, Bearbeiten, eigene Metadaten-Datei, Suche, Musik, Extras,
+//! Aufgaben und Sicherung. Die drei Quellen sind hier ein nachgebauter Server mit Antworten
+//! in der Form, die TMDB, TheTVDB und OMDb dokumentieren.
+
+mod common;
+
+use axum::extract::{Path as UrlPath, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use common::*;
+use couchowl::{config::Config, state::AppState};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+type Seen = Arc<Mutex<Vec<String>>>;
+type Params = Query<HashMap<String, String>>;
+
+fn note(seen: &Seen, what: impl Into<String>) {
+    seen.lock().unwrap().push(what.into());
+}
+
+fn tmdb_key_ok(q: &HashMap<String, String>, headers: &HeaderMap) -> bool {
+    q.get("api_key").is_some_and(|k| k == "tmdb-ok")
+        || headers
+            .get("authorization")
+            .is_some_and(|v| v.to_str().unwrap().len() > 60)
+}
+
+fn png() -> Vec<u8> {
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(20, 30, image::Rgb([200, 60, 30]))
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+/// Startet die nachgebauten Quellen und liefert ihre Adresse.
+async fn sources(seen: Seen) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let img = format!("{base}/img");
+    let movie = {
+        let img = img.clone();
+        move |Query(q): Params, headers: HeaderMap| {
+            let img = img.clone();
+            async move {
+                if !tmdb_key_ok(&q, &headers) {
+                    return (StatusCode::UNAUTHORIZED, Json(json!({"status_code": 7})));
+                }
+                assert_eq!(q["language"], "de-DE");
+                let _ = img;
+                (
+                    StatusCode::OK,
+                    Json(json!({
+                        "id": 603, "title": "Matrix", "original_title": "The Matrix",
+                        "overview": "Ein Hacker erfährt, dass seine Welt eine Simulation ist.",
+                        "tagline": "Willkommen in der Wirklichkeit.",
+                        "release_date": "1999-03-31", "runtime": 136,
+                        "vote_average": 8.234, "vote_count": 26000,
+                        "poster_path": "/matrix.png", "backdrop_path": "/matrix-bg.png",
+                        "imdb_id": "tt0133093",
+                        "genres": [{"id": 28, "name": "Action"}, {"id": 878, "name": "Science Fiction"}],
+                        "production_companies": [{"id": 79, "name": "Village Roadshow Pictures"}],
+                        "release_dates": {"results": [
+                            {"iso_3166_1": "US", "release_dates": [{"certification": "R"}]},
+                            {"iso_3166_1": "DE", "release_dates": [{"certification": ""}, {"certification": "16"}]}
+                        ]},
+                        "credits": {
+                            "cast": [
+                                {"name": "Keanu Reeves", "character": "Neo", "profile_path": "/keanu.png"},
+                                {"name": "Carrie-Anne Moss", "character": "Trinity", "profile_path": null}
+                            ],
+                            "crew": [
+                                {"name": "Lana Wachowski", "job": "Director", "department": "Directing"},
+                                {"name": "Lilly Wachowski", "job": "Screenplay", "department": "Writing"}
+                            ]
+                        },
+                        "images": {"posters": [
+                            {"file_path": "/matrix-de.png", "iso_639_1": "de", "vote_average": 9.0},
+                            {"file_path": "/matrix-leer.png", "iso_639_1": null, "vote_average": 5.0}
+                        ]},
+                        "videos": {"results": [
+                            {"site": "YouTube", "type": "Featurette", "key": "nein", "iso_639_1": "de"},
+                            {"site": "YouTube", "type": "Trailer", "key": "vKQi3bBA1y8", "iso_639_1": "en"}
+                        ]},
+                        "external_ids": {"imdb_id": "tt0133093"}
+                    })),
+                )
+            }
+        }
+    };
+    let app = Router::new()
+        .route(
+            "/tmdb/search/movie",
+            get(|Query(q): Params, headers: HeaderMap| async move {
+                if !tmdb_key_ok(&q, &headers) {
+                    return (StatusCode::UNAUTHORIZED, Json(json!({"status_code": 7})));
+                }
+                let hits = if q["query"].to_lowercase().contains("matrix") {
+                    json!([
+                        {"id": 603, "title": "Matrix", "original_title": "The Matrix",
+                         "release_date": "1999-03-31", "overview": "Ein Hacker …",
+                         "poster_path": "/matrix.png"},
+                        {"id": 604, "title": "Matrix Reloaded", "release_date": "2003-05-15",
+                         "poster_path": null}
+                    ])
+                } else {
+                    json!([])
+                };
+                (StatusCode::OK, Json(json!({"results": hits})))
+            }),
+        )
+        .route("/tmdb/movie/603", get(movie))
+        .route(
+            "/tmdb/find/{external}",
+            get(|UrlPath(external): UrlPath<String>, Query(q): Params| async move {
+                assert_eq!(q["external_source"], "imdb_id");
+                let hits = if external == "tt0133093" {
+                    json!([{"id": 603}])
+                } else {
+                    json!([])
+                };
+                Json(json!({"movie_results": hits, "tv_results": []}))
+            }),
+        )
+        .route(
+            "/tmdb/search/tv",
+            get(|Query(_): Params| async {
+                Json(json!({"results": [
+                    {"id": 4087, "name": "Akte X", "original_name": "The X-Files",
+                     "first_air_date": "1993-09-10", "poster_path": "/akte.png"}
+                ]}))
+            }),
+        )
+        .route(
+            "/tmdb/tv/4087",
+            get(|| async {
+                Json(json!({
+                    "id": 4087, "name": "Akte X – Die unheimlichen Fälle des FBI",
+                    "original_name": "The X-Files", "first_air_date": "1993-09-10",
+                    "overview": "Zwei FBI-Agenten untersuchen ungeklärte Fälle.",
+                    "episode_run_time": [45], "vote_average": 8.4, "vote_count": 3000,
+                    "poster_path": "/akte.png", "genres": [{"name": "Mystery"}],
+                    "created_by": [{"name": "Chris Carter"}],
+                    "content_ratings": {"results": [{"iso_3166_1": "DE", "rating": "16"}]},
+                    "credits": {"cast": [{"name": "Gillian Anderson", "character": "Dana Scully"}], "crew": []},
+                    "external_ids": {"imdb_id": "tt0106179", "tvdb_id": 77398}
+                }))
+            }),
+        )
+        .route(
+            "/tmdb/tv/4087/season/{season}",
+            get(|UrlPath(season): UrlPath<i64>| async move {
+                if season != 11 {
+                    return (StatusCode::NOT_FOUND, Json(json!({})));
+                }
+                (
+                    StatusCode::OK,
+                    Json(json!({"episodes": [
+                        {"episode_number": 1, "name": "Der Kampf", "overview": "…", "air_date": "2018-01-03"},
+                        {"episode_number": 2, "name": "Dies", "overview": "Zwei tote Freunde melden sich.",
+                         "air_date": "2018-01-10", "still_path": "/s11e02.png"}
+                    ]})),
+                )
+            }),
+        )
+        .route(
+            "/img/{size}/{file}",
+            get(|| async { ([("content-type", "image/png")], png()) }),
+        )
+        .route(
+            "/tvdb/login",
+            post({
+                let seen = seen.clone();
+                move |Json(body): Json<Value>| {
+                    let seen = seen.clone();
+                    async move {
+                        note(&seen, format!("tvdb-login pin={}", body["pin"]));
+                        if body["apikey"] != "tvdb-ok" {
+                            return (StatusCode::UNAUTHORIZED, Json(json!({"status": "failure"})));
+                        }
+                        (StatusCode::OK, Json(json!({"data": {"token": "tvdb-token"}})))
+                    }
+                }
+            }),
+        )
+        .route(
+            "/tvdb/search",
+            get(|headers: HeaderMap, Query(q): Params| async move {
+                assert_eq!(headers["authorization"], "Bearer tvdb-token");
+                assert_eq!(q["type"], "series");
+                Json(json!({"data": [
+                    {"tvdb_id": "77398", "name": "The X-Files", "year": "1993",
+                     "translations": {"deu": "Akte X", "eng": "The X-Files"},
+                     "overviews": {"deu": "Zwei Agenten."}, "image_url": null}
+                ]}))
+            }),
+        )
+        .route(
+            "/tvdb/series/77398/extended",
+            get({
+                let img = img.clone();
+                move |Query(q): Params| {
+                    let img = img.clone();
+                    async move {
+                        assert_eq!(q["meta"], "translations");
+                        Json(json!({"data": {
+                            "id": 77398, "name": "The X-Files", "firstAired": "1993-09-10",
+                            "year": "1993", "averageRuntime": 45,
+                            "overview": "Two agents.",
+                            "image": format!("{img}/tvdb/akte.png"),
+                            "genres": [{"name": "Science Fiction"}],
+                            "originalNetwork": {"name": "FOX"},
+                            "translations": {
+                                "nameTranslations": [{"language": "deu", "name": "Akte X"}],
+                                "overviewTranslations": [{"language": "deu", "overview": "Zwei Agenten vom FBI."}]
+                            },
+                            "characters": [
+                                {"personName": "David Duchovny", "name": "Fox Mulder", "peopleType": "Actor", "sort": 1},
+                                {"personName": "Chris Carter", "name": null, "peopleType": "Creator", "sort": 0}
+                            ],
+                            "artworks": [
+                                {"type": 2, "image": format!("{img}/tvdb/plakat.png"), "language": "eng", "score": 100},
+                                {"type": 2, "image": format!("{img}/tvdb/leer.png"), "language": null, "score": 50},
+                                {"type": 3, "image": format!("{img}/tvdb/bg.png"), "language": null, "score": 10}
+                            ],
+                            "remoteIds": [
+                                {"id": "tt0106179", "sourceName": "IMDB"},
+                                {"id": "4087", "sourceName": "TheMovieDB.com"}
+                            ],
+                            "contentRatings": [{"name": "16", "country": "deu"}, {"name": "TV-14", "country": "usa"}]
+                        }}))
+                    }
+                }
+            }),
+        )
+        .route(
+            "/tvdb/series/77398/episodes/default/deu",
+            get(|| async {
+                Json(json!({"data": {"episodes": [
+                    {"seasonNumber": 11, "number": 2, "name": "Dieses Leben", "overview": "Von TheTVDB.", "aired": "2018-01-10"}
+                ]}, "links": {"next": null}}))
+            }),
+        )
+        .route(
+            "/omdb/",
+            get(|Query(q): Params| async move {
+                if q["apikey"] != "omdb-ok" {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        Json(json!({"Response": "False", "Error": "Invalid API key!"})),
+                    );
+                }
+                let body = if let Some(id) = q.get("i") {
+                    if id == "tt0133093" {
+                        json!({"Response": "True", "Title": "The Matrix", "Year": "1999",
+                               "Runtime": "136 min", "Genre": "Action, Sci-Fi", "Rated": "R",
+                               "Director": "Lana Wachowski, Lilly Wachowski",
+                               "Actors": "Keanu Reeves, Laurence Fishburne", "Plot": "A hacker learns.",
+                               "Poster": "N/A", "imdbRating": "8.7", "imdbID": "tt0133093",
+                               "Ratings": [
+                                   {"Source": "Internet Movie Database", "Value": "8.7/10"},
+                                   {"Source": "Rotten Tomatoes", "Value": "83%"},
+                                   {"Source": "Metacritic", "Value": "73/100"}
+                               ]})
+                    } else {
+                        json!({"Response": "False", "Error": "Incorrect IMDb ID."})
+                    }
+                } else if q["s"].to_lowercase().contains("matrix") {
+                    json!({"Response": "True", "Search": [
+                        {"Title": "The Matrix", "Year": "1999", "imdbID": "tt0133093", "Type": "movie", "Poster": "N/A"}
+                    ]})
+                } else {
+                    json!({"Response": "False", "Error": "Movie not found!"})
+                };
+                (StatusCode::OK, Json(body))
+            }),
+        )
+        .with_state(());
+    let _: State<()> = State(());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    base
+}
+
+fn put(root: &Path, path: &str, from: Option<&str>) {
+    let file = root.join(path);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    match from {
+        Some(source) => std::fs::copy(
+            format!("{}/../testdata/{source}", env!("CARGO_MANIFEST_DIR")),
+            file,
+        )
+        .map(|_| ()),
+        None => std::fs::write(file, b"x"),
+    }
+    .unwrap();
+}
+
+const VIDEO: Option<&str> = Some("media/sample.mkv");
+
+/// Server mit den nachgebauten Quellen und einer kleinen Sammlung.
+async fn ctx_with(dir: tempfile::TempDir, base: &str) -> Ctx {
+    let cfg = Config {
+        data_dir: dir.path().join("data"),
+        media_dir: dir.path().join("media"),
+        tmdb_url: format!("{base}/tmdb"),
+        tmdb_image_url: format!("{base}/img"),
+        tvdb_url: format!("{base}/tvdb"),
+        omdb_url: format!("{base}/omdb"),
+        ..Config::default()
+    };
+    Ctx {
+        state: AppState::open(cfg).await.unwrap(),
+        dir,
+    }
+}
+
+fn collection(root: &Path) {
+    put(root, "Filme/Matrix (1999)/Matrix (1999).mkv", VIDEO);
+    put(root, "Filme/Matrix (1999)/Matrix (1999)-trailer.mkv", VIDEO);
+    put(root, "Filme/Matrix (1999)/Featurettes/Am Set.mkv", VIDEO);
+    put(
+        root,
+        "Filme/Rostrot (2022) [imdbid-tt0133093]/Rostrot.mkv",
+        VIDEO,
+    );
+    put(
+        root,
+        "Serien/Akte X (1993)/tvshow.nfo",
+        Some("nfo/tvshow.nfo"),
+    );
+    put(
+        root,
+        "Serien/Akte X (1993)/Staffel 11/Akte X S11E02.mkv",
+        VIDEO,
+    );
+    put(
+        root,
+        "Serien/Akte X (1993)/Staffel 11/Akte X S11E02.nfo",
+        Some("nfo/episode.nfo"),
+    );
+    put(root, "Serien/Akte X (1993)/Trailers/Staffel 11.mkv", VIDEO);
+    put(
+        root,
+        "Musik/Vektor 84/Blaue Stunde/03 Spiegelsee.flac",
+        Some("media/sample.flac"),
+    );
+    put(root, "Musik/Vektor 84/Blaue Stunde/cover.jpg", None);
+    put(root, "Musik/Lose/ohne angaben.mp3", None);
+}
+
+async fn library(ctx: &Ctx, token: &str, name: &str, kind: &str) -> i64 {
+    let (s, v) = call(
+        ctx,
+        "POST",
+        "/api/v1/libraries",
+        Some(token),
+        Some(json!({"name": name, "kind": kind, "path": name})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let id = v["id"].as_i64().unwrap();
+    for _ in 0..200 {
+        let (_, list) = call(ctx, "GET", "/api/v1/libraries", Some(token), None).await;
+        let me = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["id"] == id)
+            .unwrap()
+            .clone();
+        if me["scan"]["finished"].is_number() && me["scan"]["running"] == false {
+            assert_eq!(me["scan"]["error"], Value::Null, "{me}");
+            return id;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("Einlesen von {name} wird nicht fertig");
+}
+
+async fn title_id(ctx: &Ctx, token: &str, name: &str) -> i64 {
+    let (_, list) = call(ctx, "GET", "/api/v1/titles", Some(token), None).await;
+    list.as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["title"] == name)
+        .unwrap_or_else(|| panic!("{name} fehlt in {list}"))["id"]
+        .as_i64()
+        .unwrap()
+}
+
+async fn keys(ctx: &Ctx, token: &str, body: Value) -> Value {
+    let (s, v) = call(
+        ctx,
+        "PUT",
+        "/api/v1/settings/metadata",
+        Some(token),
+        Some(body),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v
+}
+
+async fn wait_task(ctx: &Ctx, token: &str, name: &str) -> Value {
+    let (s, v) = call(
+        ctx,
+        "POST",
+        &format!("/api/v1/tasks/{name}"),
+        Some(token),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    for _ in 0..200 {
+        let (_, list) = call(ctx, "GET", "/api/v1/tasks", Some(token), None).await;
+        let me = list
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == name)
+            .unwrap()
+            .clone();
+        if me["running"] == false && me["finished"].is_number() {
+            return me;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("Aufgabe {name} wird nicht fertig");
+}
+
+#[tokio::test]
+async fn keys_stay_on_the_server_and_sources_report_their_state() {
+    let seen = Seen::default();
+    let base = sources(seen.clone()).await;
+    let ctx = ctx_with(tempfile::tempdir().unwrap(), &base).await;
+    let admin = admin_token(&ctx).await;
+
+    let (_, v) = call(&ctx, "GET", "/api/v1/settings/metadata", Some(&admin), None).await;
+    assert_eq!(v["tmdb_key_set"], false);
+    let v = keys(
+        &ctx,
+        &admin,
+        json!({"tmdb_key": " tmdb-ok ", "omdb_key": "falsch", "tvdb_key": "tvdb-ok", "tvdb_pin": "4711"}),
+    )
+    .await;
+    assert_eq!(
+        (
+            &v["tmdb_key_set"],
+            &v["omdb_key_set"],
+            &v["tvdb_key_set"],
+            &v["tvdb_pin_set"]
+        ),
+        (&json!(true), &json!(true), &json!(true), &json!(true))
+    );
+    // Kein Schlüssel kommt je zurück, auch nicht verdeckt
+    assert!(
+        !v.to_string().contains("tmdb-ok") && !v.to_string().contains("4711"),
+        "{v}"
+    );
+
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        "/api/v1/settings/metadata/test",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let status = |name: &str| {
+        v.as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["source"] == name)
+            .unwrap()["status"]
+            .clone()
+    };
+    assert_eq!(
+        (status("tmdb"), status("tvdb"), status("omdb")),
+        (json!("ok"), json!("ok"), json!("invalid_key"))
+    );
+    // Die PIN geht mit dem Schlüssel an TheTVDB
+    assert!(
+        seen.lock()
+            .unwrap()
+            .iter()
+            .any(|s| s == "tvdb-login pin=\"4711\"")
+    );
+
+    // Ein Feld weglassen lässt es stehen, leerer Text löscht
+    let v = keys(&ctx, &admin, json!({"omdb_key": ""})).await;
+    assert_eq!(
+        (&v["tmdb_key_set"], &v["omdb_key_set"]),
+        (&json!(true), &json!(false))
+    );
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/settings/metadata",
+        Some(&admin),
+        Some(json!({"language": "fr"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Nur der Verwalter
+    call(
+        &ctx,
+        "POST",
+        "/api/v1/users",
+        Some(&admin),
+        Some(json!({"username": "kind", "password": "geheim123"})),
+    )
+    .await;
+    let (_, tokens) = login(&ctx, "kind", "geheim123").await;
+    let user = tokens["access_token"].as_str().unwrap();
+    for (method, uri) in [
+        ("GET", "/api/v1/settings/metadata"),
+        ("POST", "/api/v1/settings/metadata/test"),
+        ("GET", "/api/v1/tasks"),
+        ("GET", "/api/v1/backups"),
+        ("GET", "/api/v1/maintenance/nfo"),
+        ("POST", "/api/v1/maintenance/nfo/delete"),
+        ("GET", "/api/v1/meta/image?url=x"),
+    ] {
+        let (s, _) = call(&ctx, method, uri, Some(user), None).await;
+        assert_eq!(s, StatusCode::FORBIDDEN, "{method} {uri}");
+    }
+}
+
+#[tokio::test]
+async fn match_edit_lock_and_own_metadata_file() {
+    let base = sources(Seen::default()).await;
+    let dir = tempfile::tempdir().unwrap();
+    collection(&dir.path().join("media"));
+    let ctx = ctx_with(dir, &base).await;
+    let admin = admin_token(&ctx).await;
+    library(&ctx, &admin, "Filme", "movies").await;
+    let matrix = title_id(&ctx, &admin, "Matrix").await;
+    let uri = format!("/api/v1/titles/{matrix}");
+
+    // Ohne Schlüssel: nichts zu suchen, aber kein Fehler
+    let (s, v) = call(&ctx, "GET", &format!("{uri}/match"), Some(&admin), None).await;
+    assert_eq!(
+        (
+            s,
+            &v["any_source"],
+            v["candidates"].as_array().unwrap().len()
+        ),
+        (StatusCode::OK, &json!(false), 0)
+    );
+
+    keys(
+        &ctx,
+        &admin,
+        json!({"tmdb_key": "tmdb-ok", "omdb_key": "omdb-ok"}),
+    )
+    .await;
+    let (_, v) = call(&ctx, "GET", &format!("{uri}/match"), Some(&admin), None).await;
+    assert_eq!(v["query"], "Matrix");
+    let hits = v["candidates"].as_array().unwrap();
+    assert_eq!(hits.len(), 3, "{v}");
+    assert_eq!(
+        (&hits[0]["source"], &hits[0]["id"], &hits[0]["year"]),
+        (&json!("tmdb"), &json!("603"), &json!(1999))
+    );
+    assert_eq!(
+        (&hits[2]["source"], &hits[2]["id"]),
+        (&json!("omdb"), &json!("tt0133093"))
+    );
+    // Eine Nummer statt eines Titels meint genau einen Treffer
+    let (_, v) = call(
+        &ctx,
+        "GET",
+        &format!("{uri}/match?q=tt0133093"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(v["candidates"].as_array().unwrap().len(), 1, "{v}");
+    assert_eq!(v["candidates"][0]["title"], "Matrix");
+
+    // Ein falscher Schlüssel nennt die Quelle, die anderen liefern weiter
+    keys(&ctx, &admin, json!({"tmdb_key": "falsch"})).await;
+    let (_, v) = call(&ctx, "GET", &format!("{uri}/match"), Some(&admin), None).await;
+    assert_eq!(
+        v["errors"],
+        json!([{"source": "tmdb", "code": "invalid_key"}])
+    );
+    assert_eq!(v["candidates"].as_array().unwrap().len(), 1);
+    keys(&ctx, &admin, json!({"tmdb_key": "tmdb-ok"})).await;
+
+    let (s, preview) = call(
+        &ctx,
+        "GET",
+        &format!("{uri}/match/tmdb/603"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{preview}");
+    assert_eq!(
+        (&preview["age"], &preview["runtime_min"]),
+        (&json!(16), &json!(136))
+    );
+    assert_eq!(
+        preview["ratings"],
+        json!({"imdb": 8.7, "metacritic": 73.0, "rt": 83.0, "tmdb": 8.2})
+    );
+    assert_eq!(
+        preview["trailer"],
+        "https://www.youtube.com/watch?v=vKQi3bBA1y8"
+    );
+    assert!(
+        preview["textless"]
+            .as_str()
+            .unwrap()
+            .ends_with("/w780/matrix-leer.png")
+    );
+
+    // Eine Nummer, die keine ist, erreicht die Quelle gar nicht
+    for bad in ["603%2F..%2F..%2Faccount", "abc"] {
+        let (s, _) = call(
+            &ctx,
+            "GET",
+            &format!("{uri}/match/tmdb/{bad}"),
+            Some(&admin),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{bad}");
+    }
+
+    // Von Hand: Der Titel ist danach gesperrt
+    let (s, v) = call(
+        &ctx,
+        "PATCH",
+        &uri,
+        Some(&admin),
+        Some(json!({"title": "Matrix (Lieblingsfilm)", "write_file": false})),
+    )
+    .await;
+    assert_eq!(
+        (s, &v["file_written"]),
+        (StatusCode::OK, &Value::Null),
+        "{v}"
+    );
+    for bad in [
+        json!({"year": 12}),
+        json!({"age": 13}),
+        json!({"title": ""}),
+        json!({"folder": "x"}),
+        json!({"trailer": "http://x"}),
+        json!({"locked": ["folder"]}),
+    ] {
+        let (s, _) = call(&ctx, "PATCH", &uri, Some(&admin), Some(bad.clone())).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}");
+    }
+
+    // Nur ausgewählte Felder übernehmen
+    let (s, v) = call(&ctx, "POST", &format!("{uri}/match"), Some(&admin), Some(json!({"source": "tmdb", "id": "603", "fields": ["plot", "title", "cover", "cast", "ratings", "age"], "write_file": true}))).await;
+    assert_eq!(
+        (s, &v["file_written"]),
+        (StatusCode::OK, &json!(true)),
+        "{v}"
+    );
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(t["title"], "Matrix (Lieblingsfilm)", "gesperrt");
+    assert_eq!(t["locked"], json!(["title"]));
+    assert!(t["plot"].as_str().unwrap().starts_with("Ein Hacker"));
+    assert_eq!(
+        (&t["age"], &t["tagline"], &t["runtime_min"]),
+        (&json!(16), &Value::Null, &Value::Null),
+        "nicht gewählt bleibt leer"
+    );
+    assert_eq!(
+        (&t["tmdb_id"], &t["imdb_id"], &t["matched"]),
+        (&json!("603"), &json!("tt0133093"), &json!(true))
+    );
+    assert_eq!(t["ratings"]["rt"], 83.0);
+    assert_eq!(t["has_poster"], true);
+    assert_eq!(
+        t["color"].as_str().map(str::len),
+        Some(7),
+        "Farbe aus dem geladenen Plakat"
+    );
+    let people = t["people"].as_array().unwrap();
+    assert_eq!(people.len(), 4, "{people:?}");
+    let neo = people.iter().find(|p| p["role"] == "Neo").unwrap();
+    assert_eq!(
+        (&neo["kind"], &neo["name"]),
+        (&json!("actor"), &json!("Keanu Reeves"))
+    );
+    assert!(
+        people
+            .iter()
+            .any(|p| p["kind"] == "director" && p["name"] == "Lana Wachowski")
+    );
+
+    // Geladene Bilder kommen vom eigenen Server
+    let (s, headers, bytes) = fetch(&ctx, None, &format!("{uri}/poster"), Some(&admin), None).await;
+    assert_eq!(
+        (s, headers["content-type"].to_str().unwrap()),
+        (StatusCode::OK, "image/png")
+    );
+    assert_eq!(bytes, png());
+    let (s, _, _) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/images/{}", neo["image"].as_str().unwrap()),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    for bad in ["..%2Fserver.db", "nichts.jpg"] {
+        let (s, _, _) = fetch(
+            &ctx,
+            None,
+            &format!("/api/v1/images/{bad}"),
+            Some(&admin),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{bad}");
+    }
+    // Die Vorschau der Treffer lädt nur von den Quellen
+    let (s, _, _) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/meta/image?url={base}/img/w185/matrix.png"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    for foreign in [
+        "http://127.0.0.1:1/x.png",
+        "https://example.org/x.png",
+        "file:///etc/passwd",
+    ] {
+        let (s, _, _) = fetch(
+            &ctx,
+            None,
+            &format!("/api/v1/meta/image?url={foreign}"),
+            Some(&admin),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{foreign}");
+    }
+
+    // Alles übernehmen: Der gesperrte Titel bleibt trotzdem
+    call(
+        &ctx,
+        "POST",
+        &format!("{uri}/match"),
+        Some(&admin),
+        Some(json!({"source": "tmdb", "id": "603", "write_file": true})),
+    )
+    .await;
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(
+        (&t["title"], &t["runtime_min"], &t["studios"]),
+        (
+            &json!("Matrix (Lieblingsfilm)"),
+            &json!(136),
+            &json!(["Village Roadshow Pictures"])
+        )
+    );
+    // Sperre von Hand aufheben
+    let (s, _) = call(
+        &ctx,
+        "PATCH",
+        &uri,
+        Some(&admin),
+        Some(json!({"locked": [], "genres": ["Kult"]})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!((&t["locked"], &t["genres"]), (&json!([]), &json!(["Kult"])));
+
+    // Die eigene Datei liegt neben dem Film und trägt alles
+    let media = ctx.dir.path().join("media");
+    let own = media.join("Filme/Matrix (1999)/couchowl.json");
+    let text: Value = serde_json::from_str(&std::fs::read_to_string(&own).unwrap()).unwrap();
+    assert_eq!(
+        (&text["couchowl"], &text["title"], &text["genres"]),
+        (
+            &json!(1),
+            &json!("Matrix (Lieblingsfilm)"),
+            &json!(["Kult"])
+        )
+    );
+    assert_eq!(text["people"].as_array().unwrap().len(), 4);
+
+    // Ein neuer Server mit leerer Datenbank liest sie wieder ein, samt Sperren
+    let mut changed = text.clone();
+    changed["locked"] = json!(["plot"]);
+    changed["plot"] = json!("Von Hand geschrieben.");
+    std::fs::write(&own, changed.to_string()).unwrap();
+    let dir2 = tempfile::tempdir().unwrap();
+    std::fs::rename(&media, dir2.path().join("media")).unwrap();
+    let fresh = ctx_with(dir2, &base).await;
+    let admin2 = admin_token(&fresh).await;
+    library(&fresh, &admin2, "Filme", "movies").await;
+    let matrix2 = title_id(&fresh, &admin2, "Matrix (Lieblingsfilm)").await;
+    let (_, t) = call(
+        &fresh,
+        "GET",
+        &format!("/api/v1/titles/{matrix2}"),
+        Some(&admin2),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (&t["plot"], &t["locked"], &t["age"]),
+        (
+            &json!("Von Hand geschrieben."),
+            &json!(["plot"]),
+            &json!(16)
+        )
+    );
+    assert_eq!(t["people"].as_array().unwrap().len(), 4);
+    assert_eq!(t["ratings"]["imdb"], 8.7);
+
+    // Extras: Trailer neben dem Film und der Ordner „Featurettes“
+    let extras = t["extras"].as_array().unwrap();
+    assert_eq!(extras.len(), 2, "{extras:?}");
+    assert_eq!(
+        (&extras[0]["kind"], &extras[1]["kind"], &extras[1]["name"]),
+        (&json!("trailer"), &json!("extra"), &json!("Am Set"))
+    );
+    assert_eq!(
+        t["files"].as_array().unwrap().len(),
+        1,
+        "der Trailer ist keine Fassung"
+    );
+    let extra = extras[0]["id"].as_i64().unwrap();
+    let stream = format!("/api/v1/extras/{extra}/stream");
+    let (s, _, _) = fetch(&fresh, None, &stream, None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (_, ticket) = call(
+        &fresh,
+        "POST",
+        &format!("/api/v1/extras/{extra}/ticket"),
+        Some(&admin2),
+        None,
+    )
+    .await;
+    let ticket = ticket["ticket"].as_str().unwrap();
+    let (s, _, bytes) = fetch(
+        &fresh,
+        None,
+        &format!("{stream}?ticket={ticket}"),
+        None,
+        Some("bytes=0-3"),
+    )
+    .await;
+    assert_eq!((s, bytes.len()), (StatusCode::PARTIAL_CONTENT, 4));
+    // Die Karte eines Extras öffnet keine Datei mit derselben Nummer
+    let (s, _, _) = fetch(
+        &fresh,
+        None,
+        &format!("/api/v1/files/{extra}/stream?ticket={ticket}"),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // Ergänzen ohne Nachfrage: nur Titel mit bekannter Nummer, nur leere Felder
+    keys(
+        &fresh,
+        &admin2,
+        json!({"tmdb_key": "tmdb-ok", "omdb_key": "omdb-ok"}),
+    )
+    .await;
+    let rostrot = title_id(&fresh, &admin2, "Rostrot").await;
+    let done = wait_task(&fresh, &admin2, "enrich").await;
+    assert_eq!(
+        (&done["error"], &done["total"], &done["done"]),
+        (&Value::Null, &json!(2), &json!(2)),
+        "{done}"
+    );
+    let (_, t) = call(
+        &fresh,
+        "GET",
+        &format!("/api/v1/titles/{rostrot}"),
+        Some(&admin2),
+        None,
+    )
+    .await;
+    assert_eq!(t["title"], "Rostrot", "der Name bleibt beim Ergänzen");
+    assert!(
+        t["plot"].as_str().unwrap().starts_with("Ein Hacker"),
+        "über die IMDb-Nummer gefunden"
+    );
+    let (_, t) = call(
+        &fresh,
+        "GET",
+        &format!("/api/v1/titles/{matrix2}"),
+        Some(&admin2),
+        None,
+    )
+    .await;
+    assert_eq!(t["plot"], "Von Hand geschrieben.", "nichts überschrieben");
+
+    // Sicherung: anlegen, auflisten, löschen
+    let (s, list) = call(&fresh, "POST", "/api/v1/backups", Some(&admin2), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let name = list[0]["name"].as_str().unwrap().to_owned();
+    assert!(list[0]["size"].as_u64().unwrap() > 10_000);
+    let copy = fresh.dir.path().join("data/backups").join(&name);
+    assert_eq!(&std::fs::read(&copy).unwrap()[..15], b"SQLite format 3");
+    let (s, _) = call(
+        &fresh,
+        "DELETE",
+        "/api/v1/backups/server.db",
+        Some(&admin2),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = call(
+        &fresh,
+        "DELETE",
+        &format!("/api/v1/backups/{name}"),
+        Some(&admin2),
+        None,
+    )
+    .await;
+    assert_eq!((s, copy.exists()), (StatusCode::NO_CONTENT, false));
+}
+
+#[tokio::test]
+async fn shows_episodes_nfo_cleanup_search_and_music() {
+    let seen = Seen::default();
+    let base = sources(seen.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    collection(&dir.path().join("media"));
+    let ctx = ctx_with(dir, &base).await;
+    let admin = admin_token(&ctx).await;
+    library(&ctx, &admin, "Serien", "shows").await;
+    let show = title_id(&ctx, &admin, "Akte X - Die unheimlichen Fälle des FBI").await;
+    let uri = format!("/api/v1/titles/{show}");
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(t["has_nfo"], true);
+    assert_eq!(
+        t["seasons"][0]["episodes"].as_array().unwrap().len(),
+        1,
+        "der Trailer-Ordner ist keine Folge"
+    );
+    assert_eq!(t["extras"][0]["name"], "Staffel 11");
+    let episode = t["seasons"][0]["episodes"][0]["id"].as_i64().unwrap();
+
+    // TheTVDB nur mit Schlüssel; ohne PIN geht keine mit
+    keys(&ctx, &admin, json!({"tvdb_key": "tvdb-ok"})).await;
+    let (_, v) = call(
+        &ctx,
+        "GET",
+        &format!("{uri}/match?q=Akte%20X"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(
+        v["candidates"],
+        json!([{"source": "tvdb", "id": "77398", "title": "Akte X", "original_title": "The X-Files", "year": 1993, "plot": "Zwei Agenten.", "image": null}])
+    );
+    assert!(
+        seen.lock()
+            .unwrap()
+            .contains(&"tvdb-login pin=null".to_owned())
+    );
+    let (s, p) = call(
+        &ctx,
+        "GET",
+        &format!("{uri}/match/tvdb/77398"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    assert_eq!(
+        (&p["title"], &p["plot"], &p["age"], &p["episodes"]),
+        (
+            &json!("Akte X"),
+            &json!("Zwei Agenten vom FBI."),
+            &json!(16),
+            &json!(1)
+        )
+    );
+    assert_eq!(
+        (&p["imdb_id"], &p["tmdb_id"], &p["studios"]),
+        (&json!("tt0106179"), &json!("4087"), &json!(["FOX"]))
+    );
+    assert!(p["textless"].as_str().unwrap().ends_with("/tvdb/leer.png"));
+    assert_eq!(
+        p["people"][0],
+        json!({"kind": "creator", "name": "Chris Carter", "role": null})
+    );
+
+    // Von TMDB übernehmen: Folgen bekommen Namen, eine gesperrte Folge gibt es nicht,
+    // aber von Hand geänderte Angaben bleiben über die Datei erhalten
+    keys(&ctx, &admin, json!({"tmdb_key": "tmdb-ok"})).await;
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        &format!("{uri}/match"),
+        Some(&admin),
+        Some(json!({"source": "tmdb", "id": "4087", "write_file": true})),
+    )
+    .await;
+    assert_eq!(
+        (s, &v["file_written"]),
+        (StatusCode::OK, &json!(true)),
+        "{v}"
+    );
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    let e = &t["seasons"][0]["episodes"][0];
+    assert_eq!(
+        (&e["name"], &e["has_thumb"]),
+        (&json!("Dies"), &json!(true))
+    );
+    assert_eq!(
+        (&t["tvdb_id"], &t["runtime_min"]),
+        (&json!("77398"), &json!(45))
+    );
+    assert!(
+        t["people"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["kind"] == "creator")
+    );
+    let (s, _) = call(
+        &ctx,
+        "PATCH",
+        &format!("/api/v1/episodes/{episode}"),
+        Some(&admin),
+        Some(json!({"name": "Dieses Leben, jenes Leben", "plot": ""})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    let e = &t["seasons"][0]["episodes"][0];
+    assert_eq!(
+        (&e["name"], &e["plot"]),
+        (&json!("Dieses Leben, jenes Leben"), &Value::Null)
+    );
+
+    // Alte NFO: erst ansehen, dann löschen. Nur von Titeln mit eigener Datei.
+    let media = ctx.dir.path().join("media");
+    put(
+        &media,
+        "Serien/Ohne Datei (2001)/tvshow.nfo",
+        Some("nfo/tvshow.nfo"),
+    );
+    put(
+        &media,
+        "Serien/Ohne Datei (2001)/Staffel 1/Ohne Datei S01E01.mkv",
+        VIDEO,
+    );
+    let (_, v) = call(&ctx, "GET", "/api/v1/maintenance/nfo", Some(&admin), None).await;
+    assert_eq!(
+        v["files"],
+        json!([
+            "Serien/Akte X (1993)/tvshow.nfo",
+            "Serien/Akte X (1993)/Staffel 11/Akte X S11E02.nfo"
+        ])
+    );
+    let (_, v) = call(
+        &ctx,
+        "POST",
+        "/api/v1/maintenance/nfo/delete",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(v, json!({"deleted": 2, "failed": []}));
+    assert!(!media.join("Serien/Akte X (1993)/tvshow.nfo").exists());
+    assert!(media.join("Serien/Ohne Datei (2001)/tvshow.nfo").exists());
+    assert!(media.join("Serien/Akte X (1993)/couchowl.json").exists());
+    // Nach dem Aufräumen liest der Server weiter dasselbe
+    let done = wait_task(&ctx, &admin, "scan").await;
+    assert_eq!(
+        (&done["error"], &done["skipped"]),
+        (&Value::Null, &json!(0)),
+        "{done}"
+    );
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(
+        t["seasons"][0]["episodes"][0]["name"],
+        "Dieses Leben, jenes Leben"
+    );
+    assert!(t["plot"].as_str().unwrap().starts_with("Zwei FBI-Agenten"));
+
+    // Musik: Angaben aus der Datei, sonst aus den Ordnern
+    library(&ctx, &admin, "Musik", "music").await;
+    let (_, albums) = call(&ctx, "GET", "/api/v1/music/albums", Some(&admin), None).await;
+    let albums = albums.as_array().unwrap();
+    assert_eq!(albums.len(), 2, "{albums:?}");
+    let blue = albums.iter().find(|a| a["name"] == "Blaue Stunde").unwrap();
+    assert_eq!(
+        (
+            &blue["artist"],
+            &blue["year"],
+            &blue["has_cover"],
+            &blue["tracks"]
+        ),
+        (&json!("Vektor 84"), &json!(2024), &json!(true), &json!(1))
+    );
+    let (_, album) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/music/albums/{}", blue["id"]),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let track = &album["tracks_list"][0];
+    assert_eq!(
+        (&track["title"], &track["track_no"], &track["codec"]),
+        (&json!("Spiegelsee"), &json!(3), &json!("flac"))
+    );
+    let loose = albums.iter().find(|a| a["name"] == "Lose").unwrap();
+    assert_eq!(loose["artist"], "?", "kein Ordner für den Künstler");
+    let id = track["id"].as_i64().unwrap();
+    let (_, ticket) = call(
+        &ctx,
+        "POST",
+        &format!("/api/v1/tracks/{id}/ticket"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let (s, _, bytes) = fetch(
+        &ctx,
+        None,
+        &format!(
+            "/api/v1/tracks/{id}/stream?ticket={}",
+            ticket["ticket"].as_str().unwrap()
+        ),
+        None,
+        Some("bytes=0-3"),
+    )
+    .await;
+    assert_eq!(
+        (s, bytes.as_slice()),
+        (StatusCode::PARTIAL_CONTENT, b"fLaC".as_slice())
+    );
+    let (s, _, _) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/music/albums/{}/cover", blue["id"]),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+
+    // Suche über alles
+    let (s, v) = call(&ctx, "GET", "/api/v1/search?q=akte", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    // Die zweite Serie trägt dieselbe NFO und damit denselben Namen
+    assert!(
+        v["titles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["id"] == show)
+    );
+    let (_, v) = call(&ctx, "GET", "/api/v1/search?q=leben", Some(&admin), None).await;
+    assert_eq!(
+        (&v["episodes"][0]["show"], &v["episodes"][0]["season"]),
+        (&t["title"], &json!(11))
+    );
+    let (_, v) = call(&ctx, "GET", "/api/v1/search?q=anderson", Some(&admin), None).await;
+    assert_eq!(
+        (
+            &v["people"][0]["name"],
+            &v["people"][0]["titles"],
+            &v["people"][0]["title_id"]
+        ),
+        (&json!("Gillian Anderson"), &json!(1), &json!(show))
+    );
+    let (_, v) = call(&ctx, "GET", "/api/v1/search?q=spiegel", Some(&admin), None).await;
+    assert_eq!(
+        (&v["tracks"][0]["title"], &v["tracks"][0]["album"]),
+        (&json!("Spiegelsee"), &json!("Blaue Stunde"))
+    );
+    let (_, v) = call(&ctx, "GET", "/api/v1/search?q=vektor", Some(&admin), None).await;
+    assert_eq!(v["albums"][0]["name"], "Blaue Stunde");
+    // Platzhalter des Nutzers sind Text, kein Muster
+    let (_, v) = call(&ctx, "GET", "/api/v1/search?q=%25", Some(&admin), None).await;
+    assert_eq!(v["titles"], json!([]));
+    let (s, _) = call(&ctx, "GET", "/api/v1/search?q=x", None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+}

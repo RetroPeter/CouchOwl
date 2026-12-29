@@ -183,7 +183,11 @@ class _LibraryCard extends StatelessWidget {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             Text(
-              '${library.kind == 'shows' ? l.kindShows : l.kindMovies} · ${library.path}',
+              '${switch (library.kind) {
+                'shows' => l.kindShows,
+                'music' => l.navMusic,
+                _ => l.kindMovies,
+              }} · ${library.path}',
               style: muted,
             ),
             const SizedBox(height: 8),
@@ -335,6 +339,7 @@ class _AddLibraryDialogState extends State<_AddLibraryDialog> {
                 segments: [
                   ButtonSegment(value: 'movies', label: Text(l.kindMovies)),
                   ButtonSegment(value: 'shows', label: Text(l.kindShows)),
+                  ButtonSegment(value: 'music', label: Text(l.navMusic)),
                 ],
                 selected: {_kind},
                 onSelectionChanged: (v) => setState(() => _kind = v.first),

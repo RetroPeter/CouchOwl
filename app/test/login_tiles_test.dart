@@ -473,10 +473,14 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Farbe aus dem Titel').last);
     await settle(tester);
     expect(prefs.getBool('title_color'), false);
-    // Bereiche ohne Seite stehen in der Liste, reagieren aber nicht
-    await tester.tap(find.text('Sicherung'), warnIfMissed: false);
+    // Was nur der Verwalter darf, sieht dieses Konto nicht
+    expect(find.text('Sicherung'), findsNothing);
+    expect(find.text('Metadaten-Quellen'), findsNothing);
+    // Die eigenen Bereiche öffnen sich rechts
+    await tester.tap(find.text('Wiedergabe'));
     await settle(tester);
-    expect(find.text('Farbschema'), findsOneWidget);
+    expect(find.text('Farbschema'), findsNothing);
+    expect(find.text('Nächste Folge von selbst'), findsOneWidget);
   });
 
   appTest('Anderes Konto und zurück', (tester) async {

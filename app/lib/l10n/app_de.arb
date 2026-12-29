@@ -458,5 +458,329 @@
   "watchlistEmpty": "Deine Merkliste ist leer. Auf der Seite eines Titels setzt du ihn mit dem Plus darauf.",
   "markSeasonUnseen": "Staffel als ungesehen markieren",
   "allUnseen": "Alle ungesehen",
-  "err_invalid_position": "Der Stand ließ sich nicht speichern."
+  "err_invalid_position": "Der Stand ließ sich nicht speichern.",
+  "close": "Schließen",
+  "save": "Speichern",
+  "saved": "Gespeichert.",
+  "kindMovie": "Film",
+  "kindShow": "Serie",
+  "creator": "Idee",
+  "writer": "Buch",
+  "chapterNumber": "Kapitel {number}",
+  "@chapterNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "chapterNamed": "Kapitel {number} „{name}“",
+  "@chapterNamed": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileNotWritable": "Übernommen. Die Metadaten-Datei ließ sich nicht schreiben: Der Medienordner ist nur lesbar.",
+  "matchOnline": "Online abgleichen",
+  "matchProgress": "Abgleich prüfen · {current} von {total}",
+  "@matchProgress": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "matchTvdbShows": "TheTVDB (nur Serien)",
+  "matchLocalNfo": "NFO lokal",
+  "matchSearchHint": "Suche nach Titel oder ID",
+  "matchSearchIds": "Auch möglich: tmdb:12345, tvdb:12345 oder tt1234567",
+  "matchNoKeys": "Noch ist kein Schlüssel für eine Quelle eingetragen. Das geht unter Einstellungen › Metadaten-Quellen.",
+  "matchNoHits": "Keine Treffer. Versuche es ohne Jahr oder mit dem Originaltitel.",
+  "matchExact": "Titel + Jahr passen",
+  "matchTitleOnly": "nur Titel ähnlich",
+  "matchCompare": "Vergleich",
+  "matchSameHidden": "gleiche Werte ausgeblendet",
+  "matchShowAll": "Alle Felder zeigen",
+  "matchPickHit": "Links einen Treffer wählen.",
+  "matchNothingNew": "Die Quelle weiß nichts, was hier nicht schon steht.",
+  "matchNow": "Jetzt",
+  "matchNewFrom": "Neu von {source}",
+  "@matchNewFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "matchLocked": "gesperrt, wird nicht geändert",
+  "matchTake": "{field} übernehmen",
+  "@matchTake": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "matchHasCover": "vorhanden",
+  "matchNewCover": "neues Bild",
+  "matchCastMore": "{names} und {count} weitere",
+  "@matchCastMore": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchEpisodes": "{count, plural, =1{Name und Beschreibung für 1 Folge} other{Namen und Beschreibungen für {count} Folgen}}",
+  "@matchEpisodes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchWriteFile": "Metadaten-Datei neben die Datei schreiben",
+  "matchSkip": "Überspringen",
+  "matchApply": "{count} übernehmen & weiter",
+  "@matchApply": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fieldCover": "Cover",
+  "fieldBackdrop": "Hintergrundbild",
+  "fieldTitle": "Titel",
+  "fieldOriginalTitle": "Originaltitel",
+  "fieldYear": "Jahr",
+  "fieldPlot": "Beschreibung",
+  "fieldTagline": "Untertitel des Films",
+  "fieldRatings": "Bewertungen",
+  "fieldAge": "Altersfreigabe",
+  "fieldRuntime": "Laufzeit",
+  "fieldRuntimeMinutes": "Laufzeit in Minuten",
+  "fieldPremiered": "Erstveröffentlichung",
+  "fieldEpisodes": "Folgen",
+  "editLockHint": "Ein geschlossenes Schloss schützt das Feld: Ein Abgleich ändert es dann nicht mehr. Was du hier änderst, schließt sein Schloss von selbst.",
+  "editCommaHint": "Mehrere mit Komma trennen",
+  "editDateHint": "JJJJ-MM-TT",
+  "editTrailerHint": "Adresse mit https://",
+  "lockOpen": "Sperre aufheben",
+  "lockClose": "Feld sperren",
+  "searchAll": "Alles",
+  "searchTitles": "Filme & Serien",
+  "searchPeople": "Personen",
+  "searchEpisodes": "Folgen",
+  "searchNothing": "Nichts gefunden.",
+  "searchBest": "Bester Treffer · {kind}",
+  "@searchBest": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "searchPersonTitles": "{count, plural, =1{1 Titel in deiner Bibliothek} other{{count} Titel in deiner Bibliothek}}",
+  "@searchPersonTitles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "musicDiscover": "Entdecken",
+  "musicAlbums": "Alben",
+  "musicArtists": "Künstler",
+  "musicPlaylists": "Playlists",
+  "musicMixes": "Für dich gemischt",
+  "musicNew": "Neu in der Sammlung",
+  "musicAllAlbums": "Alle Alben",
+  "musicEmpty": "Noch keine Musik. Der Verwalter legt unter Einstellungen › Bibliotheken eine Bibliothek der Art „Musik“ an.",
+  "musicAlbumCount": "{count, plural, =1{1 Album} other{{count} Alben}}",
+  "@musicAlbumCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "musicTrackCount": "{count, plural, =1{1 Stück} other{{count} Stücke}}",
+  "@musicTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "musicNowPlaying": "Jetzt läuft",
+  "musicNothing": "Nichts läuft",
+  "musicPickAlbum": "Wähle ein Album",
+  "musicFavorite": "Favorit",
+  "musicLyrics": "Songtext",
+  "musicShuffle": "Zufällige Reihenfolge",
+  "musicPrevious": "Zurück",
+  "musicNext": "Weiter",
+  "musicAlbum": "Album",
+  "musicSong": "Song",
+  "accountIntro": "Angemeldet als {username}.",
+  "@accountIntro": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "changePassword": "Passwort ändern",
+  "currentPassword": "Aktuelles Passwort",
+  "newPassword": "Neues Passwort",
+  "passwordChanged": "Passwort geändert. Auf anderen Geräten ist dieses Konto jetzt abgemeldet.",
+  "passwordChangeDisabled": "Für dieses Konto hat der Verwalter das Ändern des Passworts abgeschaltet.",
+  "playbackIntro": "Gilt für den Player auf diesem Gerät.",
+  "autoplayNext": "Nächste Folge von selbst",
+  "autoplayNextHint": "Nach dem Ende einer Folge läuft die nächste weiter.",
+  "preferredAudio": "Tonspur",
+  "preferredAudioHint": "Diese Sprache wählt der Player, wenn die Datei sie hat.",
+  "preferredSubtitles": "Untertitel",
+  "preferredSubtitlesHint": "In dieser Sprache einschalten, wenn die Datei sie hat.",
+  "languageOfFile": "Wie die Datei",
+  "homeIntro": "Welche Reihen „Für dich“ zeigt.",
+  "homeContinueHint": "Angefangene Filme und Folgen.",
+  "homeMusicHint": "Die neuesten Alben, sobald es Musik gibt.",
+  "aboutIntro": "{name}: selbst gehosteter Medienserver für Filme, Serien und Musik.",
+  "@aboutIntro": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutApp": "App",
+  "aboutServer": "Server",
+  "aboutLicense": "Lizenz",
+  "aboutSource": "Quelltext",
+  "aboutAttribution": "Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch zertifiziert. Metadaten stammen außerdem von TheTVDB und OMDb; bitte erwäge, dort fehlende Angaben zu ergänzen oder die Dienste zu unterstützen.",
+  "aboutLicenses": "Lizenzen der verwendeten Bausteine",
+  "sourcesIntro": "Schlüssel für die Dienste, von denen Beschreibungen, Besetzung, Bewertungen und Bilder kommen. Der Server zeigt einen Schlüssel nie wieder an.",
+  "sourceKey": "Schlüssel (API-Key)",
+  "sourceKeyOwn": "Eigener Schlüssel (API-Key)",
+  "sourceTvdbPin": "PIN deines TheTVDB-Abos",
+  "sourceKeySet": "Schlüssel eingetragen",
+  "sourceKeyMissing": "Kein Schlüssel",
+  "sourceOk": "Verbindung in Ordnung",
+  "sourceTmdbHint": "Kostenlos unter themoviedb.org › Einstellungen › API. Beide Arten von Schlüssel gehen. Liefert deutsche Texte, Besetzung, Bilder und Trailer.",
+  "sourceTvdbHint": "Für Serien. Ein Schlüssel gehört zu einem Projekt bei thetvdb.com. Verlangt er ein Abo, kommt die PIN aus deinem TheTVDB-Konto dazu.",
+  "sourceTvdbBuiltin": "Für Serien. Dieser Server bringt einen Schlüssel mit; ein eigener hat Vorrang. Verlangt der Schlüssel ein Abo, kommt die PIN aus deinem TheTVDB-Konto dazu.",
+  "sourceOmdbHint": "Kostenlos unter omdbapi.com. Liefert die Bewertungen von IMDb, Rotten Tomatoes und Metacritic.",
+  "sourceLanguage": "Sprache der Texte",
+  "sourceLanguageHint": "In dieser Sprache holt der Server Titel und Beschreibungen.",
+  "sourcesTest": "Verbindung prüfen",
+  "matchingIntro": "Titel mit dem Netz abgleichen und die eigene Metadaten-Datei pflegen. Gesperrte Felder ändert kein Abgleich.",
+  "matchOpenTitles": "{count, plural, =0{Alle Titel haben Metadaten} =1{1 Titel ohne Metadaten} other{{count} Titel ohne Metadaten}}",
+  "@matchOpenTitles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchOpenHint": "Der Reihe nach prüfen: Treffer wählen, Felder anhaken, übernehmen.",
+  "matchStart": "Abgleich starten",
+  "taskScan": "Alle Bibliotheken einlesen",
+  "taskEnrich": "Mit bekannten Nummern ergänzen",
+  "taskEnrichHint": "Für Titel, deren Nummer bei TMDB, IMDb oder TheTVDB schon bekannt ist (aus NFO oder Ordnername). Füllt nur leere Felder.",
+  "taskFiles": "Metadaten-Dateien schreiben",
+  "taskFilesHint": "Legt für jeden Titel couchowl.json neben die Medien. Braucht Schreibrecht auf den Medienordnern.",
+  "taskRun": "Starten",
+  "taskStarted": "Gestartet. Den Stand zeigt „Laufende Aufgaben“.",
+  "nfoClean": "Alte NFO-Dateien aufräumen",
+  "nfoCleanHint": "Entfernt die NFO von Jellyfin bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.",
+  "nfoPreview": "Vorschau",
+  "nfoNothing": "Es gibt keine NFO, die eine eigene Metadaten-Datei abgelöst hat.",
+  "nfoConfirmTitle": "{count, plural, =1{1 NFO-Datei entfernen?} other{{count} NFO-Dateien entfernen?}}",
+  "@nfoConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nfoConfirmText": "Die Dateien werden von der Platte gelöscht. Die Angaben stehen in den Metadaten-Dateien daneben.",
+  "nfoDeleted": "{deleted} entfernt, {failed} nicht löschbar.",
+  "@nfoDeleted": {
+    "placeholders": {
+      "deleted": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "usersIntro": "Jedes Konto hat seinen eigenen Stand, seine Merkliste und seine Einstellungen.",
+  "userAdd": "Konto anlegen",
+  "userEdit": "Konto ändern",
+  "userPasswordHint": "Leer lassen, um es nicht zu ändern",
+  "userMayChangePassword": "Darf das eigene Passwort ändern",
+  "userDeleteConfirm": "Konto „{name}“ entfernen?",
+  "@userDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "userDeleteHint": "Stand, Merkliste und Einstellungen dieses Kontos gehen verloren.",
+  "tasksIntro": "Arbeiten, die der Server im Hintergrund erledigt.",
+  "taskNever": "Noch nicht gelaufen",
+  "taskProgress": "{done} von {total}",
+  "@taskProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "taskDone": "{skipped, plural, =0{Fertig: {done} erledigt} other{Fertig: {done} erledigt, {skipped} übersprungen}}",
+  "@taskDone": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "backupIntro": "Kopien der Datenbank im Ordner „backups“ neben der Datenbank. Jeden Tag entsteht eine von selbst, die letzten zehn bleiben.",
+  "backupNow": "Jetzt sichern",
+  "backupNone": "Noch keine Sicherung.",
+  "backupRestoreHint": "Zurückspielen: Server anhalten, die gewünschte Sicherung als server.db in den Datenordner legen, Server starten. Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.",
+  "err_no_key": "Für diese Quelle ist kein Schlüssel eingetragen.",
+  "err_invalid_key": "Die Quelle lehnt den Schlüssel ab.",
+  "err_rate_limited": "Die Quelle bremst gerade: zu viele Anfragen. Später noch einmal.",
+  "err_source_unreachable": "Die Quelle antwortet nicht.",
+  "err_invalid_value": "Ein Wert passt nicht.",
+  "err_invalid_field": "Dieses Feld gibt es nicht.",
+  "err_invalid_query": "Der Suchtext ist zu lang.",
+  "err_task_running": "Diese Aufgabe läuft schon.",
+  "err_wrong_password": "Das aktuelle Passwort stimmt nicht.",
+  "err_password_change_disabled": "Für dieses Konto ist das Ändern des Passworts abgeschaltet.",
+  "err_cannot_demote_self": "Du kannst dir die Verwalter-Rolle nicht selbst nehmen.",
+  "err_cannot_delete_self": "Das eigene Konto lässt sich nicht entfernen.",
+  "err_user_not_found": "Dieses Konto gibt es nicht mehr."
 }

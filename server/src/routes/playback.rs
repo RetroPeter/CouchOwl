@@ -22,6 +22,14 @@ pub const TICKET_HEADER: &str = "x-stream-ticket";
 
 const NOT_FOUND: ApiError = ApiError::not_found("not_found");
 
+/// Wofür eine Karte gilt. Filme, Extras und Musik zählen ihre Nummern getrennt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    File(i64),
+    Extra(i64),
+    Track(i64),
+}
+
 #[derive(Serialize)]
 pub struct Ticket {
     ticket: String,
@@ -37,14 +45,38 @@ pub async fn ticket(
     _: CurrentUser,
     Path(file): Path<i64>,
 ) -> ApiResult<Json<Ticket>> {
-    sqlx::query_scalar::<_, i64>("SELECT id FROM files WHERE id = ?")
-        .bind(file)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or(NOT_FOUND)?;
+    issue(&state, "files", Target::File(file)).await
+}
+
+pub async fn extra_ticket(
+    State(state): State<AppState>,
+    _: CurrentUser,
+    Path(extra): Path<i64>,
+) -> ApiResult<Json<Ticket>> {
+    issue(&state, "extras", Target::Extra(extra)).await
+}
+
+pub async fn track_ticket(
+    State(state): State<AppState>,
+    _: CurrentUser,
+    Path(track): Path<i64>,
+) -> ApiResult<Json<Ticket>> {
+    issue(&state, "tracks", Target::Track(track)).await
+}
+
+/// `table` ist einer der drei festen Namen oben, nie etwas aus der Anfrage.
+async fn issue(state: &AppState, table: &'static str, target: Target) -> ApiResult<Json<Ticket>> {
+    let (Target::File(id) | Target::Extra(id) | Target::Track(id)) = target;
+    sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+        "SELECT id FROM {table} WHERE id = ?"
+    )))
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(NOT_FOUND)?;
     let ticket = random_token();
     let mut tickets = state.tickets.lock().map_err(|_| ApiError::INTERNAL)?;
-    remember(&mut tickets, crate::auth::digest(&ticket), file, now());
+    remember(&mut tickets, crate::auth::digest(&ticket), target, now());
     Ok(Json(Ticket {
         ticket,
         expires_in: TICKET_TTL,
@@ -54,7 +86,7 @@ pub async fn ticket(
 /// Legt eine Karte ab. Abgelaufene fliegen dabei hinaus; ist die Obergrenze erreicht,
 /// weicht die mit der kürzesten Restzeit. So kann ein angemeldetes Konto den
 /// Arbeitsspeicher nicht mit Karten füllen.
-fn remember(tickets: &mut HashMap<String, (i64, i64)>, digest: String, file: i64, now: i64) {
+fn remember(tickets: &mut HashMap<String, (Target, i64)>, digest: String, file: Target, now: i64) {
     tickets.retain(|_, (_, expires)| *expires > now);
     if tickets.len() >= MAX_TICKETS {
         let oldest = tickets
@@ -70,7 +102,7 @@ fn remember(tickets: &mut HashMap<String, (i64, i64)>, digest: String, file: i64
 
 /// Ob die Anfrage eine gültige Karte für diese Datei trägt: in der Kopfzeile, im Browser
 /// (dort kann ein Video keine Kopfzeilen schicken) als `?ticket=`.
-pub fn ticket_allows(state: &AppState, parts: &Parts, file: i64) -> bool {
+pub fn ticket_allows(state: &AppState, parts: &Parts, file: Target) -> bool {
     let from_query = || {
         parts
             .uri
@@ -264,7 +296,7 @@ mod tests {
     fn tickets_stay_bounded_and_expire() {
         let mut tickets = HashMap::new();
         for i in 0..MAX_TICKETS as i64 + 5 {
-            remember(&mut tickets, format!("karte-{i}"), 1, i);
+            remember(&mut tickets, format!("karte-{i}"), Target::File(1), i);
         }
         assert_eq!(tickets.len(), MAX_TICKETS);
         // Die ältesten sind gewichen, die jüngste ist da
@@ -274,7 +306,7 @@ mod tests {
         remember(
             &mut tickets,
             "spät".into(),
-            2,
+            Target::Track(2),
             MAX_TICKETS as i64 + TICKET_TTL + 10,
         );
         assert_eq!(tickets.len(), 1);

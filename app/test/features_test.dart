@@ -1,0 +1,760 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:couchowl/core/app_info.dart';
+import 'package:couchowl/core/app_settings.dart';
+import 'package:couchowl/core/music.dart';
+import 'package:couchowl/core/playback.dart';
+import 'package:couchowl/core/session.dart';
+import 'package:couchowl/main.dart';
+import 'package:couchowl/pages/player_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Ein echter kleiner Webserver in der Rolle unseres Servers, angemeldet als Verwalter.
+/// Er merkt sich, was die App schickt.
+class _Server {
+  _Server._(this._http);
+  final HttpServer _http;
+
+  /// Methode, Pfad und Inhalt jeder ändernden Anfrage
+  final sent = <(String, String, Object?)>[];
+  Map<String, Object?> preferences = {};
+  Set<String> locked = {'title'};
+
+  String get url => 'http://127.0.0.1:${_http.port}';
+
+  static Future<_Server> start() async {
+    final s = _Server._(await HttpServer.bind('127.0.0.1', 0));
+    s._http.listen(s._answer);
+    return s;
+  }
+
+  Future<void> close() => _http.close(force: true);
+
+  Object? body(String method, String path) =>
+      sent.lastWhere((s) => s.$1 == method && s.$2 == path).$3;
+
+  Future<void> _answer(HttpRequest r) async {
+    final text = await utf8.decodeStream(r);
+    final path = r.uri.path.replaceFirst('/api/v1', '');
+    final data = text.isEmpty ? null : jsonDecode(text);
+    if (r.method != 'GET') sent.add((r.method, path, data));
+    void json(Object data, [int status = 200]) => r.response
+      ..statusCode = status
+      ..headers.contentType = ContentType.json
+      ..write(jsonEncode(data));
+    switch ((r.method, path)) {
+      case ('GET', '/system'):
+        json({
+          'name': 'CouchOwl',
+          'id': 'x',
+          'version': '0.0.2',
+          'setup_required': false,
+        });
+      case ('GET', '/system/login-page'):
+        json({'accounts': <Object>[], 'wall': <Object>[]});
+      case ('GET', '/me'):
+        json({
+          'id': 1,
+          'username': 'peter',
+          'display_name': 'Peter',
+          'is_admin': true,
+        });
+      case ('GET', '/me/preferences'):
+        json(preferences);
+      case ('PATCH', '/me/preferences'):
+        preferences = {
+          ...preferences,
+          ...(data as Map).cast<String, Object?>(),
+        };
+        r.response.statusCode = 204;
+      case ('GET', '/libraries'):
+        json([
+          {
+            'id': 1,
+            'name': 'Filme',
+            'kind': 'movies',
+            'path': 'Filme',
+            'titles': 1,
+            'scan': {'running': false, 'finished': 1},
+          },
+        ]);
+      case ('GET', '/titles'):
+        json([_film]);
+      case ('GET', '/continue'):
+        json(<Object>[]);
+      case ('GET', '/titles/7'):
+        json({
+          ..._film,
+          'plot': 'Ein Kopfgeld und eine Wüste.',
+          'rating': 7.4,
+          'ratings': {'tmdb': 7.4, 'imdb': 7.1, 'rt': 83.0},
+          'studios': ['Kaltwerk Film'],
+          'trailer': 'https://www.youtube.com/watch?v=abc',
+          'locked': locked.toList(),
+          'has_nfo': true,
+          'matched': true,
+          'tmdb_id': '603',
+          'people': [
+            {
+              'kind': 'director',
+              'name': 'Mara Holt',
+              'role': null,
+              'image': null,
+            },
+            {
+              'kind': 'actor',
+              'name': 'Jonas Kessler',
+              'role': 'Cole',
+              'image': null,
+            },
+            {
+              'kind': 'actor',
+              'name': 'Alba Ruiz',
+              'role': 'Inés',
+              'image': null,
+            },
+          ],
+          'extras': [
+            {'id': 5, 'kind': 'trailer', 'name': 'Trailer', 'size': 1000},
+            {'id': 6, 'kind': 'extra', 'name': 'Am Set', 'size': 2000},
+          ],
+          'files': [
+            {
+              'id': 3,
+              'name': 'Rostrot.mkv',
+              'size': 4000,
+              'position_s': 0,
+              'seen': false,
+              'media': {
+                'duration_s': 6720.0,
+                'video': {'codec': 'hevc', 'width': 3840, 'height': 1600},
+                'audio': <Object>[],
+                'subtitles': <Object>[],
+                'chapters': [
+                  {'start_s': 0.0, 'title': 'Aufbruch'},
+                  {'start_s': 1230.0, 'title': null},
+                ],
+              },
+            },
+          ],
+          'seasons': <Object>[],
+        });
+      case ('GET', '/settings/metadata'):
+        json(_sources);
+      case ('PUT', '/settings/metadata'):
+        json({..._sources, 'omdb_key_set': true});
+      case ('GET', '/titles/7/match'):
+        json({
+          'query': 'Rostrot',
+          'candidates': [
+            {
+              'source': 'tmdb',
+              'id': '603',
+              'title': 'Rostrot',
+              'year': 2022,
+              'image': null,
+            },
+            {
+              'source': 'omdb',
+              'id': 'tt1',
+              'title': 'Rostrot – Der Film',
+              'year': 1998,
+              'image': null,
+            },
+          ],
+          'errors': <Object>[],
+          'any_source': true,
+        });
+      case ('GET', '/titles/7/match/tmdb/603'):
+        json({
+          'source': 'tmdb',
+          'id': '603',
+          'title': 'Rostrot – Drei Tage',
+          'year': 2022,
+          'plot': 'Drei Tage bis zur Grenze.',
+          'genres': ['Western', 'Drama'],
+          'studios': ['Kaltwerk Film'],
+          'ratings': {'tmdb': 7.6},
+          'people': <Object>[],
+          'episodes': 0,
+        });
+      case ('POST', '/titles/7/match'):
+        json({'file_written': true});
+      case ('PATCH', '/titles/7'):
+        locked = ((data as Map)['locked'] as List).cast<String>().toSet();
+        json({'file_written': true});
+      case ('GET', '/search'):
+        json({
+          'titles': [
+            {
+              'id': 7,
+              'kind': 'movie',
+              'title': 'Rostrot',
+              'year': 2022,
+              'has_poster': false,
+            },
+          ],
+          'episodes': <Object>[],
+          'people': [
+            {
+              'name': 'Jonas Kessler',
+              'kind': 'actor',
+              'titles': 1,
+              'title_id': 7,
+              'image': null,
+            },
+          ],
+          'albums': <Object>[],
+          'tracks': [
+            {
+              'id': 11,
+              'album_id': 1,
+              'title': 'Rost und Regen',
+              'artist': 'Vektor 84',
+              'album': 'Blaue Stunde',
+              'has_cover': false,
+            },
+          ],
+        });
+      case ('GET', '/music/albums'):
+        json([_album]);
+      case ('GET', '/music/albums/1'):
+        json({
+          ..._album,
+          'tracks_list': [
+            {
+              'id': 11,
+              'title': 'Spiegelsee',
+              'artist': 'Vektor 84',
+              'disc_no': 1,
+              'track_no': 1,
+              'duration_s': 239.0,
+              'codec': 'flac',
+            },
+            {
+              'id': 12,
+              'title': 'Neonfluss',
+              'artist': 'Vektor 84',
+              'disc_no': 1,
+              'track_no': 2,
+              'duration_s': 252.0,
+              'codec': 'flac',
+            },
+          ],
+        });
+      case ('POST', '/tracks/11/ticket') || ('POST', '/tracks/12/ticket'):
+        json({'ticket': 'karte', 'expires_in': 100});
+      case ('GET', '/tasks'):
+        json([
+          {
+            'id': 'scan',
+            'running': false,
+            'finished': 5,
+            'done': 2,
+            'total': 2,
+            'skipped': 0,
+          },
+          {
+            'id': 'enrich',
+            'running': false,
+            'done': 0,
+            'total': 0,
+            'skipped': 0,
+          },
+          {
+            'id': 'files',
+            'running': false,
+            'done': 0,
+            'total': 0,
+            'skipped': 0,
+          },
+        ]);
+      case ('POST', '/tasks/enrich'):
+        r.response.statusCode = 202;
+      case ('GET', '/backups'):
+        json([
+          {
+            'name': 'couchowl-1798560000.db',
+            'created': 1798560000,
+            'size': 3145728,
+          },
+        ]);
+      case ('GET', '/users'):
+        json([
+          {
+            'id': 1,
+            'username': 'peter',
+            'display_name': 'Peter',
+            'is_admin': true,
+          },
+          {
+            'id': 2,
+            'username': 'kind',
+            'display_name': 'Kind',
+            'is_admin': false,
+          },
+        ]);
+      default:
+        json({'code': 'not_found'}, 404);
+    }
+    await r.response.close();
+  }
+}
+
+const _sources = {
+  'tmdb_key_set': true,
+  'omdb_key_set': false,
+  'tvdb_key_set': false,
+  'tvdb_builtin': true,
+  'tvdb_pin_set': false,
+  'language': 'de',
+};
+
+const _album = {
+  'id': 1,
+  'name': 'Blaue Stunde',
+  'artist': 'Vektor 84',
+  'year': 2024,
+  'has_cover': false,
+  'tracks': 2,
+  'added_at': 10,
+};
+
+const _film = {
+  'id': 7,
+  'library_id': 1,
+  'kind': 'movie',
+  'title': 'Rostrot',
+  'year': 2022,
+  'age': 12,
+  'runtime_min': 112,
+  'color': null,
+  'genres': ['Western'],
+  'added_at': 0,
+  'has_poster': false,
+  'has_backdrop': false,
+  'has_plot': true,
+  'seen': false,
+  'watchlist': false,
+};
+
+/// Spielt nichts ab, merkt sich aber, was es öffnen sollte.
+class _FakeEngine implements AudioEngine {
+  static final opened = <String>[];
+  final _playing = StreamController<bool>.broadcast();
+  final _completed = StreamController<bool>.broadcast();
+
+  static _FakeEngine? last;
+  _FakeEngine() {
+    last = this;
+  }
+
+  void finish() => _completed.add(true);
+
+  @override
+  Stream<Duration> get position => const Stream.empty();
+  @override
+  Stream<Duration> get duration => const Stream.empty();
+  @override
+  Stream<bool> get playing => _playing.stream;
+  @override
+  Stream<bool> get completed => _completed.stream;
+  @override
+  Future<void> open(String url, Map<String, String>? headers) async {
+    opened.add('$url ${headers?['x-stream-ticket']}');
+  }
+
+  @override
+  Future<void> play() async => _playing.add(true);
+  @override
+  Future<void> pause() async => _playing.add(false);
+  @override
+  Future<void> seek(Duration to) async {}
+  @override
+  Future<void> dispose() async {}
+}
+
+void main() {
+  late _Server server;
+
+  setUpAll(() async {
+    PackageInfo.setMockInitialValues(
+      appName: appName,
+      packageName: 'test',
+      version: '0.0.2',
+      buildNumber: '2',
+      buildSignature: '',
+    );
+    await loadAppInfo();
+    final font = File('assets/fonts/Manrope.ttf').readAsBytesSync();
+    await (FontLoader(
+      'Manrope',
+    )..addFont(Future.value(ByteData.sublistView(font)))).load();
+    audioEngineBuilder = _FakeEngine.new;
+  });
+
+  /// Startet die App angemeldet und wartet die echten Anfragen ab.
+  Future<AppSettings> open(
+    WidgetTester tester,
+    Size size, {
+    Map<String, Object?> preferences = const {},
+  }) async {
+    HttpOverrides.global = null;
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    server = (await tester.runAsync(_Server.start))!..preferences = preferences;
+    addTearDown(() => tester.runAsync(server.close));
+    addTearDown(() => tester.runAsync(MusicPlayer.instance.stop));
+    SharedPreferences.setMockInitialValues({
+      'appearance': 'dark',
+      'locale': 'de',
+      'server_url': server.url,
+    });
+    FlutterSecureStorage.setMockInitialValues({
+      'refresh_token': 'r',
+      'access_token': 'a',
+    });
+    final (session, settings) = (await tester.runAsync(
+      () async => (await Session.load(), await AppSettings.load()),
+    ))!;
+    await tester.pumpWidget(MediaApp(session: session, settings: settings));
+    await settle(tester);
+    await settle(tester);
+    return settings;
+  }
+
+  Future<void> openFilm(WidgetTester tester) async {
+    await tester.tap(find.text('Filme').first);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp('^Rostrot')).first);
+    await settle(tester);
+    await settle(tester);
+  }
+
+  appTest('Titelseite: Bewertungen, Besetzung, Kapitel, Extras, Trailer', (
+    tester,
+  ) async {
+    PlayRequest? played;
+    playerBuilder = (request) {
+      played = request;
+      return const Scaffold(body: Text('Player'));
+    };
+    addTearDown(() => playerBuilder = PlayerPage.new);
+    await open(tester, const Size(1440, 900));
+    await openFilm(tester);
+
+    // Jede Quelle mit ihrer Bewertung; Rotten Tomatoes in Prozent
+    expect(find.text('7,4 TMDB', findRichText: true), findsOneWidget);
+    expect(find.text('7,1 IMDb', findRichText: true), findsOneWidget);
+    expect(
+      find.text('83 % Rotten Tomatoes', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('Jonas Kessler'), findsOneWidget);
+    expect(find.text('Cole'), findsOneWidget);
+    expect(find.text('Mara Holt'), findsOneWidget);
+    expect(find.text('TMDB · OMDb · NFO'), findsOneWidget);
+
+    // Der Trailer neben dem Film hat Vorrang vor dem im Netz
+    await tester.tap(find.text('Trailer'));
+    await settle(tester);
+    expect(played!.items.single.file.isExtra, true);
+    expect(played!.items.single.file.apiPath, '/extras/5');
+    Navigator.of(tester.element(find.text('Player'))).pop();
+    await settle(tester);
+    await settle(tester);
+
+    // Ein Kapitel startet den Film an seiner Stelle
+    await tester.tap(find.text('Kapitel'));
+    await settle(tester);
+    expect(find.text('Aufbruch'), findsOneWidget);
+    await tester.ensureVisible(find.text('Kapitel 2'));
+    await tester.tap(find.text('Kapitel 2'));
+    await settle(tester);
+    expect(played!.startAt, const Duration(seconds: 1230));
+    expect(played!.items.single.file.apiPath, '/files/3');
+    Navigator.of(tester.element(find.text('Player'))).pop();
+    await settle(tester);
+    await settle(tester);
+
+    await tester.tap(find.text('Extras'));
+    await settle(tester);
+    expect(find.text('Am Set'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Abgleich: gesperrtes Feld bleibt, Auswahl geht an den Server', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await openFilm(tester);
+    await tester.tap(find.byTooltip('Mehr Aktionen'));
+    await settle(tester);
+    await tester.tap(find.text('Online abgleichen').last);
+    await settle(tester);
+    await settle(tester);
+
+    expect(find.text('Titel + Jahr passen'), findsOneWidget);
+    expect(find.text('nur Titel ähnlich'), findsOneWidget);
+    // Nur was sich ändern würde: Beschreibung, Genres, Bewertungen; der Titel ist gesperrt
+    expect(find.text('Drei Tage bis zur Grenze.'), findsOneWidget);
+    expect(find.text('gesperrt, wird nicht geändert'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Kaltwerk Film'),
+      ),
+      findsNothing,
+      reason: 'gleich, also ausgeblendet',
+    );
+    expect(find.text('3 übernehmen & weiter'), findsOneWidget);
+
+    // Genres abwählen
+    // Kästchen der Reihe nach: alle zeigen, Titel (gesperrt), Beschreibung, Genres …
+    await tester.tap(find.byType(Checkbox).at(3));
+    await settle(tester);
+    await tester.tap(find.text('2 übernehmen & weiter'));
+    await settle(tester);
+    await settle(tester);
+    final sent = server.body('POST', '/titles/7/match') as Map;
+    expect(
+      (sent['source'], sent['id'], sent['write_file']),
+      ('tmdb', '603', true),
+    );
+    expect((sent['fields'] as List).toSet(), {'plot', 'ratings'});
+    // Der einzige Titel der Reihe: Der Dialog ist zu
+    expect(find.text('Vergleich'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Bearbeiten: Geändertes sperrt sich, Schloss lässt sich öffnen', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await openFilm(tester);
+    await tester.tap(find.bySemanticsLabel('Metadaten bearbeiten'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Jahr'), '2021');
+    // Die Sperre des Titels von Hand aufheben
+    await tester.tap(find.byTooltip('Sperre aufheben'));
+    await tester.pump();
+    await tester.tap(find.text('Speichern'));
+    await settle(tester);
+    await settle(tester);
+    final sent = server.body('PATCH', '/titles/7') as Map;
+    expect(sent['year'], 2021);
+    expect(sent.containsKey('title'), false, reason: 'nicht geändert');
+    expect((sent['locked'] as List).toSet(), {'year'});
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Suche über alles öffnet den Treffer', (tester) async {
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.bySemanticsLabel('Suche'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'rost');
+    await tester.pump(const Duration(milliseconds: 300));
+    await settle(tester);
+    expect(find.text('Bester Treffer · Film'), findsOneWidget);
+    expect(find.text('1 Titel in deiner Bibliothek'), findsOneWidget);
+    expect(find.text('Song · Vektor 84 · Blaue Stunde'), findsOneWidget);
+    // Nur Personen
+    await tester.tap(find.text('Personen').first);
+    await settle(tester);
+    expect(find.text('Bester Treffer · Film'), findsNothing);
+    await tester.tap(find.text('Jonas Kessler'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Ein Kopfgeld und eine Wüste.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+    appTest('Musik: Album abspielen und weiter, ${size.width.round()} breit', (
+      tester,
+    ) async {
+      _FakeEngine.opened.clear();
+      await open(tester, size);
+      await tester.tap(
+        size.width > 600
+            ? find.text('Musik').first
+            : find.bySemanticsLabel('Musik'),
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('Neu in der Sammlung'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Blaue Stunde, Vektor 84').first);
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('Vektor 84 · 2024 · 2 Stücke'), findsOneWidget);
+      await tester.tap(find.text('Spiegelsee'));
+      await settle(tester);
+      // Mit Karte, nie mit dem Zugriffstoken
+      expect(
+        _FakeEngine.opened.single,
+        '${server.url}/api/v1/tracks/11/stream karte',
+      );
+      final player = MusicPlayer.instance;
+      expect(
+        (player.current!.track.title, player.playing),
+        ('Spiegelsee', true),
+      );
+      expect(player.upNext.single.track.title, 'Neonfluss');
+      // Am Ende des Stücks läuft das nächste
+      _FakeEngine.last!.finish();
+      await settle(tester);
+      expect(player.current!.track.title, 'Neonfluss');
+      expect(_FakeEngine.opened.last, contains('/tracks/12/stream'));
+      expect(find.text('Neonfluss'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  appTest('Einstellungen: Quellen, Aufgaben, Sicherung, Benutzer', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Einstellungen'));
+    await settle(tester);
+
+    await tester.tap(find.text('Metadaten-Quellen'));
+    await settle(tester);
+    expect(
+      find.text('Schlüssel eingetragen'),
+      findsNWidgets(2),
+      reason: 'TMDB und der mitgelieferte von TheTVDB',
+    );
+    expect(find.text('Kein Schlüssel'), findsOneWidget);
+    // Die Felder sind leer: Der Server gibt keinen Schlüssel heraus
+    final fields = tester.widgetList<TextField>(find.byType(TextField));
+    expect(
+      fields.every((f) => f.controller!.text.isEmpty && f.obscureText),
+      true,
+    );
+    await tester.enterText(find.byType(TextField).at(3), 'omdb-neu');
+    await tester.ensureVisible(find.text('Speichern'));
+    await tester.tap(find.text('Speichern'));
+    await settle(tester);
+    // Nur das ausgefüllte Feld geht mit
+    expect(server.body('PUT', '/settings/metadata'), {'omdb_key': 'omdb-neu'});
+    expect(find.text('Kein Schlüssel'), findsNothing);
+
+    await tester.tap(find.text('Laufende Aufgaben'));
+    await settle(tester);
+    expect(find.text('Fertig: 2 erledigt'), findsOneWidget);
+    expect(find.text('Noch nicht gelaufen'), findsNWidgets(2));
+    await tester.tap(find.text('Starten').at(1));
+    await settle(tester);
+    expect(server.sent.last.$2, '/tasks/enrich');
+
+    await tester.tap(find.text('Sicherung'));
+    await settle(tester);
+    expect(
+      find.textContaining('couchowl-1798560000.db · 3,0 MB'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Benutzer'));
+    await settle(tester);
+    expect(find.text('kind · Benutzer'), findsOneWidget);
+    // Das eigene Konto lässt sich nicht entfernen
+    expect(find.byTooltip('Entfernen'), findsOneWidget);
+
+    await tester.tap(find.text('Abgleich & Schlösser'));
+    await settle(tester);
+    expect(find.text('Alle Titel haben Metadaten'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Auf allen Geräten gleich: Einstellungen wandern mit dem Konto', (
+    tester,
+  ) async {
+    // Das Konto hat den Schalter an: Die App übernimmt beim Start, was dort liegt
+    final settings = await open(
+      tester,
+      const Size(390, 844),
+      preferences: {
+        'sync': true,
+        'appearance': 'light',
+        'accent': 1,
+        'glow_strength': 1,
+      },
+    );
+    expect(
+      (settings.appearance, settings.accent, settings.glow),
+      (Appearance.light, 1, 1.0),
+    );
+    expect(settings.sameOnAllDevices, true);
+    // Eine Änderung geht einzeln zum Server
+    await tester.runAsync(() => settings.setAutoplayNext(false));
+    expect(server.preferences['autoplay_next'], false);
+    // Ausschalten: Der Server erfährt es, danach bleibt alles auf dem Gerät
+    await tester.runAsync(() => settings.setSameOnAllDevices(false));
+    expect(server.preferences['sync'], false);
+    await tester.runAsync(() => settings.setAccent(2));
+    expect(server.preferences['accent'], 1);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Ohne den Schalter bleibt das Gerät bei seinen Einstellungen', (
+    tester,
+  ) async {
+    final settings = await open(
+      tester,
+      const Size(390, 844),
+      preferences: {'appearance': 'light'},
+    );
+    expect(settings.appearance, Appearance.dark);
+    await tester.runAsync(() => settings.setAccent(2));
+    expect(server.sent.where((s) => s.$2 == '/me/preferences'), isEmpty);
+  });
+
+  appTest('Handy: Bereiche der Einstellungen öffnen eigene Seiten', (
+    tester,
+  ) async {
+    await open(tester, const Size(360, 640));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Einstellungen'));
+    await settle(tester);
+    for (final area in ['Konto', 'Wiedergabe', 'Startseite anpassen', 'Über']) {
+      await tester.ensureVisible(find.text(area).first);
+      await tester.tap(find.text(area).first);
+      await settle(tester);
+      // Erst wenn die neue Seite ganz da ist, liegt die alte nicht mehr darunter
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull, reason: area);
+      await tester.tap(find.text('Zurück').first);
+      await settle(tester);
+      // Der Übergang zurück braucht länger als die Antworten des Servers
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+  });
+}
+
+void appTest(String name, Future<void> Function(WidgetTester) body) =>
+    testWidgets(name, (tester) async {
+      await body(tester);
+      await tester.pump(const Duration(seconds: 16));
+    });
+
+/// Echte Netzantworten kommen nur außerhalb der Testuhr an.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}

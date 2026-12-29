@@ -71,6 +71,9 @@ class _PlayerPageState extends State<PlayerPage> {
   /// Stelle unter dem Finger, solange an der Leiste gezogen wird
   double? _dragging;
   bool _controls = true;
+
+  /// Die Vorgaben für Ton und Untertitel sind für diese Datei schon angewendet
+  bool _preferred = false;
   bool _leaving = false;
   Timer? _hide;
   Timer? _saver;
@@ -102,7 +105,10 @@ class _PlayerPageState extends State<PlayerPage> {
     });
     on(stream.buffer, (v) => _buffer = v);
     on(stream.buffering, (v) => _buffering = v);
-    on(stream.tracks, (v) => _tracks = v);
+    on(stream.tracks, (v) {
+      _tracks = v;
+      _applyPreferred();
+    });
     // Der Abspielkern meldet auch Kleinigkeiten (ein Untertitel, den er nicht lesen kann).
     // Als gescheitert gilt nur, was gar nicht erst anläuft.
     on(stream.error, (v) {
@@ -146,18 +152,24 @@ class _PlayerPageState extends State<PlayerPage> {
     try {
       // Eine Karte nur für diese Datei: Das Zugriffstoken liefe mitten im Film ab
       final ticket =
-          (await _api.post<Json>('/files/${file.id}/ticket'))['ticket']
-              as String;
+          (await _api.post<Json>('${file.apiPath}/ticket'))['ticket'] as String;
       if (!mounted) return;
-      final url = '${_api.baseUrl}/files/${file.id}/stream';
+      final url = '${_api.baseUrl}${file.apiPath}/stream';
+      // Ein Sprung zu einem Kapitel gilt nur für die erste Datei des Auftrags
+      final jump = _index == widget.request.index
+          ? widget.request.startAt
+          : null;
+      _preferred = false;
       await _player.open(
         Media(
           // Im Browser kann ein Video keine Kopfzeilen schicken
           kIsWeb ? '$url?ticket=$ticket' : url,
           httpHeaders: kIsWeb ? null : {'x-stream-ticket': ticket},
-          start: file.positionS > _resumeFrom
-              ? Duration(milliseconds: (file.positionS * 1000).round())
-              : null,
+          start:
+              jump ??
+              (file.positionS > _resumeFrom
+                  ? Duration(milliseconds: (file.positionS * 1000).round())
+                  : null),
         ),
       );
     } on Object catch (e) {
@@ -165,9 +177,34 @@ class _PlayerPageState extends State<PlayerPage> {
     }
   }
 
+  /// Wählt einmal je Datei die Spuren nach „Einstellungen › Wiedergabe“: die bevorzugte
+  /// Tonspur, falls die Datei sie hat, und Untertitel in der gewünschten Sprache.
+  void _applyPreferred() {
+    // Bis die Datei gelesen ist, kennt der Kern nur „automatisch“ und „keine“
+    if (_preferred ||
+        !_tracks.audio.any((t) => t.id != 'auto' && t.id != 'no')) {
+      return;
+    }
+    _preferred = true;
+    final settings = context.app.settings;
+    bool speaks(String? language, String wanted) =>
+        wanted.isNotEmpty &&
+        language != null &&
+        MediaInfo.languageName(language) == MediaInfo.languageName(wanted);
+    final audio = _tracks.audio
+        .where((t) => speaks(t.language, settings.audioLanguage))
+        .firstOrNull;
+    final subtitle = _tracks.subtitle
+        .where((t) => speaks(t.language, settings.subtitleLanguage))
+        .firstOrNull;
+    if (audio != null) _player.setAudioTrack(audio);
+    if (subtitle != null) _player.setSubtitleTrack(subtitle);
+  }
+
   /// Meldet die Stelle an den Server. Fehler stören das Abspielen nicht.
   Future<void> _save() async {
-    if (_duration <= Duration.zero) return;
+    // Trailer und Zusatzmaterial merken sich keine Stelle
+    if (_duration <= Duration.zero || _item.file.isExtra) return;
     try {
       await _api.put<void>('/files/${_item.file.id}/progress', {
         'position_s': _position.inMilliseconds / 1000,
@@ -181,7 +218,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<void> _finished() async {
     await _save();
     if (!mounted) return;
-    if (_next == null) return _leave();
+    if (_next == null || !context.app.settings.autoplayNext) return _leave();
     setState(() => _index++);
     await _open();
   }
@@ -633,6 +670,17 @@ class _PlayerPageState extends State<PlayerPage> {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
+                              if (_item.file.media?.chapterAt(at / 1000)
+                                  case (final number, final chapter)?)
+                                TextSpan(
+                                  text: chapter.title == null
+                                      ? '  ·  ${l.chapterNumber(number)}'
+                                      : '  ·  ${l.chapterNamed(number, chapter.title!)}',
+                                  style: const TextStyle(
+                                    color: soft,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                             ],
                           ),
                           style: const TextStyle(

@@ -16,7 +16,7 @@ pub struct Library {
     name: String,
     kind: String,
     path: String,
-    /// Titel, die es auf der Platte gibt
+    /// Titel, die es auf der Platte gibt; bei Musik die Alben
     titles: i64,
     scan: ScanReport,
 }
@@ -25,6 +25,7 @@ type Row = (i64, String, String, String, String, i64);
 
 const SELECT: &str = "SELECT l.id, l.name, l.kind, l.path, l.scan,
     (SELECT COUNT(*) FROM titles t WHERE t.library_id = l.id AND t.missing_since IS NULL)
+    + (SELECT COUNT(*) FROM albums a WHERE a.library_id = l.id)
     FROM libraries l";
 
 fn library((id, name, kind, path, scan, titles): Row) -> Library {
@@ -64,7 +65,7 @@ pub async fn create(
     if name.is_empty() || name.chars().count() > 100 {
         return Err(ApiError::bad_request("invalid_name"));
     }
-    if !["movies", "shows"].contains(&new.kind.as_str()) {
+    if !["movies", "shows", "music"].contains(&new.kind.as_str()) {
         return Err(ApiError::bad_request("invalid_kind"));
     }
     let path = new.path.trim_matches('/');

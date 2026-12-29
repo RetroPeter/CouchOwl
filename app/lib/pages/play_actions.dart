@@ -14,7 +14,21 @@ class TitleActions {
     required this.play,
     required this.setSeen,
     required this.setWatchlist,
+    required this.open,
+    required this.edit,
+    required this.match,
+    required this.trailer,
   });
+
+  /// Spielt einen eigenen Auftrag: ein Kapitel, ein Extra
+  final Future<void> Function(PlayRequest request) open;
+
+  /// „Metadaten bearbeiten“ und „Online abgleichen“; nur für den Verwalter
+  final Future<void> Function() edit;
+  final Future<void> Function() match;
+
+  /// Der Trailer neben dem Film, sonst der im Netz; `null`: Es gibt keinen
+  final Future<void> Function()? trailer;
 
   /// Ohne Angabe geht es dort weiter, wo das Konto steht
   final Future<void> Function({int? fileId, bool random}) play;

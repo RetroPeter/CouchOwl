@@ -21,8 +21,9 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht ganz am Anfang (Version 0.0.1). Vieles fehlt noch, und der Player ist bisher
-> auf keinem echten Gerät erprobt. Für den Alltag ist es noch nicht gedacht.
+> CouchOwl steht am Anfang (Version 0.0.2). Der Player ist bisher auf keinem echten Gerät
+> erprobt, und der Abgleich mit TMDB, TheTVDB und OMDb ist nur gegen nachgebaute Antworten
+> der Dienste getestet. Für den Alltag ist es noch nicht gedacht.
 
 <p align="center"><img src="docs/screenshots/web-de.png" width="760" alt="Weboberfläche: Startseite"></p>
 
@@ -37,6 +38,20 @@
 - **Vorhandene Metadaten weiternutzen:** Der Server liest die NFO-Dateien und Bilder, die
   Jellyfin neben die Dateien gelegt hat (Titel, Beschreibung, Freigabe, Genres, Plakat,
   Hintergrundbild, Folgenbilder).
+- **Metadaten aus dem Netz:** Abgleich mit TMDB, TheTVDB und OMDb. Du wählst den Treffer und
+  hakst Feld für Feld an, was übernommen wird: Beschreibung, Besetzung, Bewertungen, Bilder,
+  Trailer, Namen der Folgen. Titel mit bekannter Nummer ergänzt der Server auf Wunsch selbst,
+  ohne etwas zu überschreiben.
+- **Bearbeiten und sperren:** Angaben von Hand ändern. Ein gesperrtes Feld ändert kein Abgleich
+  mehr.
+- **Eigene Metadaten-Datei:** Der Server schreibt `couchowl.json` neben Film oder Serie und liest
+  sie beim Einlesen wieder. Die alten NFO-Dateien lassen sich danach auf Knopfdruck entfernen,
+  mit Vorschau.
+- **Musik:** eigene Bibliothek, Alben und Künstler aus den Angaben in den Dateien (zum Beispiel
+  von MusicBrainz Picard eingetragen), Warteschlange, Zufall.
+- **Suche über alles:** Filme, Serien, Folgen, Personen, Alben und Stücke.
+- **Trailer, Kapitel und Extras:** Trailer neben dem Film oder aus dem Netz, Sprung zu einem
+  Kapitel, Zusatzmaterial aus den üblichen Ordnern (`Trailers`, `Featurettes` …).
 - **Abspielen ohne Umrechnen (Direct Play):** Die Datei kommt unverändert beim Gerät an. Die App
   spielt sie mit einem eingebauten Abspielkern, mit Wahl von Tonspur und Untertiteln.
 - **Weiterschauen:** Stand je Konto, Fortsetzen an der letzten Stelle, „Als Nächstes“ bei Serien,
@@ -46,20 +61,23 @@
 - **Anmeldeseite „Wer schaut heute?“:** Im Heimnetz zeigt die App die Konten als Kacheln vor
   einer Wand aus deinen Titeln. Von außen fragt sie nur nach Benutzername und Passwort.
 - **Darstellung:** Dunkel, OLED und Hell, vier Akzentfarben, und jede Titelseite färbt sich nach
-  ihrem Plakat.
+  ihrem Plakat. Auf Wunsch gelten die Einstellungen auf allen Geräten des Kontos.
+- **Verwaltung:** Benutzer, Hintergrund-Aufgaben mit Fortschritt, tägliche Sicherung der
+  Datenbank.
 - **Handy, Tablet, Browser:** eigene Aufteilung für das Handy, für das Tablet hochkant und für
   breite Bildschirme.
 - **Deutsch und Englisch.**
 
 **Was noch fehlt**
 
-- Metadaten aus dem Netz (TMDB, TVDB, OMDb) und das Bearbeiten von Hand
-- Suche
-- Musik
 - Umrechnen für Geräte, die ein Format nicht abspielen können (Transkodierung). Im Browser läuft
   deshalb nur, was der Browser selbst kennt.
 - App für den Fernseher
-- Sicherungen, Verwaltung laufender Aufgaben, weitere Einstellungen
+- Musik im Hintergrund mit Bedienung auf dem Sperrbildschirm; Bilder, die nur in der
+  Musikdatei stecken (ein `cover.jpg` im Ordner des Albums wird gezeigt)
+- Playlists, Favoriten und Mischungen bei der Musik
+- Sicherung aus der App zurückspielen (von Hand: Server anhalten, Sicherung als `server.db` in
+  den Ordner `config` legen)
 
 ## Installieren
 
@@ -107,15 +125,36 @@ anpassen, dann `docker compose up -d`.
   (Heimnetz, VPN).
 - **Konten auf der Anmeldeseite:** Die Kacheln mit den Kontonamen und die Wand aus Titeln zeigt
   der Server nur Geräten im Heimnetz. Beides lässt sich in den Einstellungen abschalten.
-- Der Ordner `config` enthält die Datenbank und gehört in die Datensicherung.
+- Der Ordner `config` enthält die Datenbank und gehört in die Datensicherung. Der Server legt
+  dort unter `backups` jeden Tag selbst eine Kopie ab und behält die letzten zehn.
+- **Schlüssel der Metadaten-Quellen:** Sie stehen in der Datenbank und damit auch in den
+  Sicherungen. Die App bekommt sie nie wieder zu sehen.
+
+### Metadaten-Quellen einrichten
+
+Unter *Einstellungen › Metadaten-Quellen* trägt der Verwalter die Schlüssel ein:
+
+- **TMDB:** kostenlos unter themoviedb.org › Einstellungen › API.
+- **OMDb:** kostenlos unter omdbapi.com; liefert die Bewertungen von IMDb, Rotten Tomatoes und
+  Metacritic.
+- **TheTVDB:** Ein Schlüssel gehört dort zu einem Projekt. Das fertige Image kann einen
+  Schlüssel des Projekts mitbringen; ein eigener im Feld hat Vorrang. Verlangt der Schlüssel
+  ein Abo, kommt die PIN aus dem eigenen TheTVDB-Konto dazu.
+
+Damit der Server `couchowl.json` schreiben und alte NFO entfernen kann, braucht er Schreibrecht
+auf den Medienordnern: in `docker-compose.yml` das `:ro` hinter dem Ordner weglassen. Ohne
+Schreibrecht bleiben die Angaben in der Datenbank.
 
 ## Datenschutz
 
 **Die App** spricht nur mit deinem eigenen Server. Keine Werbung, keine Nutzungsanalyse, keine
 Absturzberichte.
 
-**Der Server** sammelt keine Daten für Dritte und ruft in dieser Version nichts aus dem Internet
-ab. Bei jeder Anmeldung und jedem Fehlversuch schreibt er Benutzername und IP-Adresse in sein
+**Der Server** sammelt keine Daten für Dritte. Ins Internet geht er nur, wenn der Verwalter
+Schlüssel für Metadaten-Quellen eingetragen hat, und dann nur zu TMDB, TheTVDB und OMDb: Er
+schickt den Titel oder die Nummer eines Films oder einer Serie und holt Texte und Bilder. Die
+Bilder liefert danach der eigene Server aus; die App lädt nichts von fremden Rechnern. Der
+Trailer aus dem Netz öffnet sich erst auf einen Tipp, außerhalb der App. Bei jeder Anmeldung und jedem Fehlversuch schreibt er Benutzername und IP-Adresse in sein
 Protokoll; die Einträge bleiben so lange, wie Docker das Container-Protokoll aufbewahrt.
 
 ## Build (GitHub Actions)
@@ -125,7 +164,8 @@ Alle Builds starten nur mit einer neuen Version: Ein veröffentlichtes Release l
 
 `.github/workflows/docker.yml` baut das Server-Image. Vorher laufen `cargo clippy` (Warnungen
 gelten als Fehler) und `cargo test`. Das Image wird unter `ghcr.io/retropeter/couchowl` mit
-`latest` und der Versionsnummer veröffentlicht.
+`latest` und der Versionsnummer veröffentlicht. Gibt es das Repository-Secret `TVDB_API_KEY`,
+steckt dieser Schlüssel im Programm des Images; ohne das Secret baut alles genauso.
 
 `android-release.yml` baut die signierte APK und hängt sie mit Prüfsumme an das Release.
 
@@ -164,7 +204,11 @@ server/src/library.rs      Einlesen einer Bibliothek in die Datenbank
 server/src/nfo.rs          NFO-Dateien von Jellyfin lesen
 server/src/probe.rs        technische Daten einer Datei über ffprobe
 server/src/color.rs        Farbe eines Titels aus seinem Plakat
-server/src/routes/         Anmeldeseite, Bibliotheken, Titel, Wiedergabe, Benutzer
+server/src/meta/           TMDB, TheTVDB, OMDb: suchen, holen, übernehmen, Bilder laden
+server/src/sidecar.rs      die eigene Metadaten-Datei couchowl.json
+server/src/music.rs        Musik einlesen und zu Alben ordnen
+server/src/routes/         Anmeldeseite, Bibliotheken, Titel, Wiedergabe, Benutzer, Abgleich,
+                           Suche, Musik, Aufgaben, Sicherungen
 server/migrations/         Datenbankstruktur
 server/tests/              Tests der API
 app/lib/core/              Verbindung zum Server, Anmeldung, Datenmodell

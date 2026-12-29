@@ -3,11 +3,14 @@ pub mod color;
 pub mod config;
 pub mod error;
 pub mod library;
+pub mod meta;
+pub mod music;
 pub mod netguard;
 pub mod nfo;
 pub mod probe;
 pub mod routes;
 pub mod scan;
+pub mod sidecar;
 pub mod state;
 pub mod throttle;
 pub mod wall;
@@ -15,8 +18,11 @@ pub mod web;
 
 use axum::Router;
 use axum::http::{HeaderValue, header};
+use axum::routing::{delete, patch};
 use axum::routing::{get, post, put};
-use routes::{libraries, login_page, playback, system, titles, users};
+use routes::{
+    backups, libraries, login_page, metadata, playback, search, system, tasks, titles, users,
+};
 use tower_http::set_header::SetResponseHeaderLayer;
 
 /// An diesem Namen unter `/system` erkennt die App den Server (dort `Api.serverName`).
@@ -43,10 +49,44 @@ pub fn app(state: state::AppState) -> Router {
         )
         .route("/libraries", get(libraries::list).post(libraries::create))
         .route("/libraries/folders", get(libraries::folders))
-        .route("/libraries/{id}", axum::routing::delete(libraries::delete))
+        .route("/libraries/{id}", delete(libraries::delete))
         .route("/libraries/{id}/scan", post(libraries::scan))
         .route("/titles", get(titles::list))
-        .route("/titles/{id}", get(titles::get_one))
+        .route(
+            "/titles/{id}",
+            get(titles::get_one).patch(metadata::edit_title),
+        )
+        .route(
+            "/titles/{id}/match",
+            get(metadata::match_search).post(metadata::match_apply),
+        )
+        .route(
+            "/titles/{id}/match/{source}/{remote}",
+            get(metadata::match_preview),
+        )
+        .route("/titles/{id}/metadata-file", post(metadata::write_file))
+        .route("/episodes/{id}", patch(metadata::edit_episode))
+        .route(
+            "/settings/metadata",
+            get(metadata::get_sources).put(metadata::put_sources),
+        )
+        .route("/settings/metadata/test", post(metadata::test_sources))
+        .route("/meta/image", get(metadata::remote_image))
+        .route("/images/{name}", get(metadata::stored_image))
+        .route("/maintenance/nfo", get(metadata::nfo_preview))
+        .route("/maintenance/nfo/delete", post(metadata::nfo_delete))
+        .route("/search", get(search::search))
+        .route("/music/albums", get(routes::music::albums))
+        .route("/music/albums/{id}", get(routes::music::album))
+        .route("/music/albums/{id}/cover", get(routes::music::cover))
+        .route("/tracks/{id}/stream", get(routes::music::stream))
+        .route("/tracks/{id}/ticket", post(playback::track_ticket))
+        .route("/extras/{id}/stream", get(titles::extra_stream))
+        .route("/extras/{id}/ticket", post(playback::extra_ticket))
+        .route("/tasks", get(tasks::list))
+        .route("/tasks/{name}", post(tasks::run))
+        .route("/backups", get(backups::list).post(backups::create))
+        .route("/backups/{name}", delete(backups::delete))
         .route("/titles/{id}/poster", get(titles::poster))
         .route("/titles/{id}/backdrop", get(titles::backdrop))
         .route("/episodes/{id}/thumb", get(titles::episode_thumb))

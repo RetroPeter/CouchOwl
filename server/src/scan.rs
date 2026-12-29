@@ -10,6 +10,23 @@ const VIDEO: [&str; 12] = [
     "mkv", "mp4", "m4v", "avi", "mov", "ts", "m2ts", "wmv", "webm", "mpg", "mpeg", "flv",
 ];
 const IMAGE: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
+const AUDIO: [&str; 11] = [
+    "mp3", "flac", "m4a", "ogg", "opus", "wav", "aac", "wma", "aiff", "ape", "wv",
+];
+/// Ordner mit Zusatzmaterial, wie Jellyfin und Plex sie kennen
+const EXTRA_FOLDERS: [&str; 9] = [
+    "trailers",
+    "trailer",
+    "featurettes",
+    "behind the scenes",
+    "deleted scenes",
+    "interviews",
+    "shorts",
+    "clips",
+    "other",
+];
+/// Tiefer sucht das Einlesen keine Musik: Künstler / Album / CD und etwas Luft
+const MAX_MUSIC_DEPTH: usize = 6;
 /// Tiefer liegen keine Folgen: Serie / Staffel / Unterordner
 const MAX_DEPTH: usize = 3;
 
@@ -33,7 +50,30 @@ pub struct FoundTitle {
     pub nfo: Option<String>,
     pub poster: Option<String>,
     pub backdrop: Option<String>,
+    /// Die eigene Metadaten-Datei, falls sie da ist
+    pub sidecar: Option<String>,
     pub files: Vec<FoundFile>,
+    pub extras: Vec<FoundExtra>,
+}
+
+/// Trailer oder Zusatzmaterial neben einem Titel
+#[derive(Debug, Default, PartialEq)]
+pub struct FoundExtra {
+    pub path: String,
+    /// `trailer` oder `extra`
+    pub kind: &'static str,
+    pub name: String,
+    pub size: i64,
+}
+
+/// Ein Musikstück, wie es auf der Platte liegt
+#[derive(Debug, Default, PartialEq)]
+pub struct FoundTrack {
+    pub path: String,
+    pub size: i64,
+    pub mtime: i64,
+    /// Bild im selben Ordner
+    pub cover: Option<String>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -74,6 +114,63 @@ fn stem(name: &str) -> &str {
 fn is_extra(name: &str) -> bool {
     let lower = stem(name).to_lowercase();
     lower.ends_with("-trailer") || lower.ends_with("-sample") || lower == "sample"
+}
+
+fn is_trailer(name: &str) -> bool {
+    stem(name).to_lowercase().ends_with("-trailer")
+}
+
+fn is_extra_folder(name: &str) -> bool {
+    EXTRA_FOLDERS.contains(&name.to_lowercase().as_str())
+}
+
+fn extra(root: &Path, path: String, kind: &'static str, name: &str) -> Option<FoundExtra> {
+    let size = i64::try_from(std::fs::metadata(root.join(&path)).ok()?.len()).ok()?;
+    Some(FoundExtra {
+        path,
+        kind,
+        name: name.to_owned(),
+        size,
+    })
+}
+
+/// Trailer neben den Dateien (`…-trailer.mkv`) und alles aus den Zusatzordnern.
+fn extras(root: &Path, prefix: &str, inside: &[(String, bool)]) -> Vec<FoundExtra> {
+    let mut out = Vec::new();
+    for (name, is_dir) in inside {
+        if !is_dir {
+            if extension_in(name, &VIDEO) && is_trailer(name) {
+                out.extend(extra(root, format!("{prefix}{name}"), "trailer", "Trailer"));
+            }
+            continue;
+        }
+        if !is_extra_folder(name) {
+            continue;
+        }
+        let kind = if name.to_lowercase().starts_with("trailer") {
+            "trailer"
+        } else {
+            "extra"
+        };
+        for (file, is_dir) in entries(&root.join(format!("{prefix}{name}"))).unwrap_or_default() {
+            if !is_dir && extension_in(&file, &VIDEO) {
+                out.extend(extra(
+                    root,
+                    format!("{prefix}{name}/{file}"),
+                    kind,
+                    stem(&file),
+                ));
+            }
+        }
+    }
+    out
+}
+
+fn sidecar(present: &[(String, bool)], prefix: &str, wanted: &str) -> Option<String> {
+    present
+        .iter()
+        .find(|(name, is_dir)| !is_dir && name.eq_ignore_ascii_case(wanted))
+        .map(|(name, _)| format!("{prefix}{name}"))
 }
 
 /// „Akte X (1993) [tvdbid-77398]“ → Name, Jahr und IDs.
@@ -203,6 +300,15 @@ pub fn walk(root: &Path, kind: LibraryKind) -> std::io::Result<Found> {
                     "",
                     &[&format!("{base}-fanart"), &format!("{base}-backdrop")],
                 );
+                title.sidecar = sidecar(&top, "", &format!("{base}.{}", crate::sidecar::FILE));
+                title.extras = top
+                    .iter()
+                    .filter(|(n, d)| {
+                        !d && extension_in(n, &VIDEO)
+                            && stem(n).eq_ignore_ascii_case(&format!("{base}-trailer"))
+                    })
+                    .filter_map(|(n, _)| extra(root, n.clone(), "trailer", "Trailer"))
+                    .collect();
                 title.files.extend(file(root, name.clone()));
                 found.titles.push(title);
             }
@@ -234,6 +340,8 @@ fn movie_folder(root: &Path, name: &str, found: &mut Found) {
     title.nfo = nfo(&inside, &prefix, "movie").or_else(|| nfo(&inside, &prefix, stem(first)));
     title.poster = image(&inside, &prefix, &["folder", "poster", "cover", "movie"]);
     title.backdrop = image(&inside, &prefix, &["backdrop", "fanart"]);
+    title.sidecar = sidecar(&inside, &prefix, crate::sidecar::FILE);
+    title.extras = extras(root, &prefix, &inside);
     // Mehrere Videodateien im Ordner sind Fassungen desselben Films
     title.files = videos
         .iter()
@@ -252,6 +360,8 @@ fn show_folder(root: &Path, name: &str, found: &mut Found) {
     title.nfo = nfo(&inside, &prefix, "tvshow");
     title.poster = image(&inside, &prefix, &["folder", "poster", "cover"]);
     title.backdrop = image(&inside, &prefix, &["backdrop", "fanart"]);
+    title.sidecar = sidecar(&inside, &prefix, crate::sidecar::FILE);
+    title.extras = extras(root, &prefix, &inside);
     episodes(root, &prefix, None, 1, &inside, &mut title, found);
     if !title.files.is_empty() {
         title.files.sort_by_key(|f| f.episode);
@@ -271,6 +381,10 @@ fn episodes(
     for (name, is_dir) in inside {
         let path = format!("{prefix}{name}");
         if *is_dir {
+            // Zusatzmaterial ist keine Folge
+            if is_extra_folder(name) {
+                continue;
+            }
             if depth < MAX_DEPTH
                 && let Ok(below) = entries(&root.join(&path))
             {
@@ -300,6 +414,42 @@ fn episodes(
         entry.nfo = nfo(inside, prefix, base);
         entry.thumb = image(inside, prefix, &[&format!("{base}-thumb")]);
         title.files.push(entry);
+    }
+}
+
+/// Alle Musikstücke unter `root`, mit dem Bild ihres Ordners.
+pub fn walk_music(root: &Path) -> std::io::Result<Vec<FoundTrack>> {
+    let mut found = Vec::new();
+    music_folder(root, "", 0, &entries(root)?, &mut found);
+    Ok(found)
+}
+
+fn music_folder(
+    root: &Path,
+    prefix: &str,
+    depth: usize,
+    inside: &[(String, bool)],
+    found: &mut Vec<FoundTrack>,
+) {
+    let cover = image(inside, prefix, &["cover", "folder", "front", "album"]);
+    for (name, is_dir) in inside {
+        let path = format!("{prefix}{name}");
+        if *is_dir {
+            if depth < MAX_MUSIC_DEPTH
+                && let Ok(below) = entries(&root.join(&path))
+            {
+                music_folder(root, &format!("{path}/"), depth + 1, &below, found);
+            }
+        } else if extension_in(name, &AUDIO)
+            && let Some(file) = file(root, path)
+        {
+            found.push(FoundTrack {
+                path: file.path,
+                size: file.size,
+                mtime: file.mtime,
+                cover: cover.clone(),
+            });
+        }
     }
 }
 

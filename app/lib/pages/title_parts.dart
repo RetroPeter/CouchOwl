@@ -215,9 +215,10 @@ class _Field extends StatelessWidget {
 
 /// Karte „Details“. Regie und Studio kommen mit TMDB.
 class DetailsCard extends StatelessWidget {
-  const DetailsCard(this.media, {super.key});
+  const DetailsCard(this.media, {super.key, required this.title});
 
   final MediaInfo? media;
+  final TitleDetail title;
 
   @override
   Widget build(BuildContext context) {
@@ -225,10 +226,10 @@ class DetailsCard extends StatelessWidget {
     final skin = context.skin;
     final dash = l.unknownValue;
     final rows = [
-      (l.director, dash),
-      (l.studio, dash),
+      (title.isShow ? l.creator : l.director, title.directors),
+      (l.studio, title.studios.join(', ')),
       (l.detailFile, [?media?.videoCodec, ?media?.resolution].join(' · ')),
-      (l.sources, l.ratingFromNfo),
+      (l.sources, title.sourceNames),
     ];
     return _Card(
       heading: l.details,

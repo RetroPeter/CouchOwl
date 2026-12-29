@@ -44,24 +44,46 @@ pub fn build(candidates: Vec<Candidate>, max_age: u8, min_titles: u32, seed: u64
     images
 }
 
-/// Die Titel der Bibliothek, aus denen die Wand entsteht. Die Bilder sind Pfade ab dem
-/// Medienordner.
-// shortcut: Plakate ohne Schriftzug gibt es erst mit TMDB; bis dahin nur das
-// Hintergrundbild neben der Datei, das die App hochkant beschneidet.
-pub async fn candidates(db: &sqlx::SqlitePool) -> sqlx::Result<Vec<Candidate>> {
-    let rows: Vec<(Option<i64>, String, String)> = sqlx::query_as(
-        "SELECT t.age, l.path, t.backdrop FROM titles t JOIN libraries l ON l.id = t.library_id
-         WHERE t.missing_since IS NULL AND t.backdrop IS NOT NULL",
+/// Die Titel der Bibliothek, aus denen die Wand entsteht. Die Bilder sind vollständige
+/// Pfade: das Plakat ohne Schriftzug aus dem Abgleich (im Datenordner), sonst das
+/// Hintergrundbild neben der Datei oder das geladene, das die App hochkant beschneidet.
+pub async fn candidates(state: &crate::state::AppState) -> sqlx::Result<Vec<Candidate>> {
+    type Row = (
+        Option<i64>,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    );
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT t.age, l.path, t.backdrop, t.backdrop_dl, t.textless_dl
+         FROM titles t JOIN libraries l ON l.id = t.library_id
+         WHERE t.missing_since IS NULL
+           AND COALESCE(t.backdrop, t.backdrop_dl, t.textless_dl) IS NOT NULL",
     )
-    .fetch_all(db)
+    .fetch_all(&state.db)
     .await?;
+    let images = crate::meta::images::dir(state);
+    let stored = |name: String| images.join(name).to_string_lossy().into_owned();
     Ok(rows
         .into_iter()
-        .map(|(age, library, backdrop)| Candidate {
-            age: age.and_then(|a| u8::try_from(a).ok()),
-            textless_poster: None,
-            backdrop_crop: Some(format!("{library}/{backdrop}")),
-        })
+        .map(
+            |(age, library, backdrop, backdrop_dl, textless)| Candidate {
+                age: age.and_then(|a| u8::try_from(a).ok()),
+                textless_poster: textless.map(stored),
+                backdrop_crop: backdrop
+                    .map(|b| {
+                        state
+                            .cfg
+                            .media_dir
+                            .join(&library)
+                            .join(b)
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .or(backdrop_dl.map(stored)),
+            },
+        )
         .collect())
 }
 

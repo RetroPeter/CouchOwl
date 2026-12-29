@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import '../core/library_query.dart';
 import '../core/media.dart';
 import '../core/models.dart';
+import '../core/music.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
@@ -14,7 +15,9 @@ import 'home_sections.dart';
 import 'libraries_page.dart';
 import 'library_view.dart';
 import 'login_settings_page.dart';
+import 'music_page.dart';
 import 'play_actions.dart';
+import 'search_page.dart';
 import 'settings_page.dart';
 import 'title_page.dart';
 
@@ -40,8 +43,13 @@ class _HomePageState extends State<HomePage> {
 
   static const _watchlist = 4;
 
-  /// 0 Für dich, 1 Filme, 2 Serien, 4 Merkliste; Musik (3) gibt es noch nicht
+  static const _music = 3;
+
+  /// 0 Für dich, 1 Filme, 2 Serien, 3 Musik, 4 Merkliste
   int _tab = 0;
+
+  /// Die Titel der Bibliothek, sobald sie geladen sind: für die Suche
+  List<TitleSummary> _known = const [];
 
   /// Filter und Sortierung, je Reiter eigene
   final _queries = {
@@ -58,6 +66,8 @@ class _HomePageState extends State<HomePage> {
     for (final query in _queries.values) {
       query.addListener(_queryChanged);
     }
+    // Hat das Konto „Auf allen Geräten gleich“ an, gelten seine Einstellungen auch hier
+    context.app.settings.attach(context.app.session.api);
   }
 
   @override
@@ -124,6 +134,7 @@ class _HomePageState extends State<HomePage> {
               '/titles/${withBackdrop[day % withBackdrop.length].id}',
             ),
           );
+    _known = titles;
     return (
       libraries: [for (final l in libraryList) Library.fromJson(l as Json)],
       titles: titles,
@@ -200,6 +211,8 @@ class _HomePageState extends State<HomePage> {
           l.logout,
           () {
             ApiImage.clear();
+            context.app.settings.detach();
+            MusicPlayer.instance.stop();
             session.logout();
           },
         ),
@@ -214,7 +227,6 @@ class _HomePageState extends State<HomePage> {
         l.navWatchlist,
       ],
       selected: _tab,
-      enabled: const {0, 1, 2, _watchlist},
       onSelect: select,
     );
     return Scaffold(
@@ -243,6 +255,7 @@ class _HomePageState extends State<HomePage> {
                   1 => l.kindMovies,
                   2 => l.kindShows,
                   _watchlist => l.navWatchlist,
+                  _music => l.navMusic,
                   _ => l.navForYou,
                 };
                 final shown = query?.apply(ofKind) ?? const <TitleSummary>[];
@@ -282,10 +295,31 @@ class _HomePageState extends State<HomePage> {
                                     ),
                                     const SizedBox(width: 16),
                                     if (layout == Layout.wide) ...[
-                                      NotYet(
-                                        child: _SearchField(hint: l.searchHint),
+                                      // Das Feld öffnet die Suche; getippt wird dort
+                                      Semantics(
+                                        button: true,
+                                        label: l.navSearch,
+                                        excludeSemantics: true,
+                                        child: GestureDetector(
+                                          onTap: () =>
+                                              openSearch(context, _known),
+                                          child: AbsorbPointer(
+                                            child: _SearchField(
+                                              hint: l.searchHint,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                       const SizedBox(width: 28),
+                                    ] else ...[
+                                      GhostCircle(
+                                        icon: Icons.search,
+                                        label: l.navSearch,
+                                        size: 46,
+                                        onTap: () =>
+                                            openSearch(context, _known),
+                                      ),
+                                      const SizedBox(width: 12),
                                     ],
                                     profile,
                                   ],
@@ -338,6 +372,8 @@ class _HomePageState extends State<HomePage> {
                                   : null,
                             ),
                           )
+                        else if (_tab == _music)
+                          box(MusicView(edge: edge))
                         else if (query == null)
                           box(
                             phone
@@ -379,6 +415,7 @@ class _HomePageState extends State<HomePage> {
                                   _ => l.countTitles(shown.length),
                                 },
                                 layout: layout,
+                                onSearch: () => openSearch(context, _known),
                               ),
                             ),
                           ),
@@ -445,8 +482,10 @@ class _HomePageState extends State<HomePage> {
                         bottom: navBottom,
                         child: BottomNav(
                           // Die Merkliste hat unten keinen Reiter
-                          selected: _tab > 2 ? -1 : _tab,
-                          onSelect: select,
+                          selected: _tab > _music ? -1 : _tab,
+                          onSelect: (i) => i == BottomNav.search
+                              ? openSearch(context, _known)
+                              : select(i),
                         ),
                       ),
                   ],

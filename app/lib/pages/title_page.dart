@@ -8,11 +8,16 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'edit_title_page.dart';
 import 'home_sections.dart';
+import 'match_page.dart';
 import 'play_actions.dart';
 import 'player_page.dart';
 import 'title_parts.dart';
 import 'title_phone.dart';
+import 'title_tabs.dart';
 
 /// Ein Film oder eine Serie nach dem Entwurf „Ambient“: großes Hintergrundbild, Plakat
 /// und Kopf, darunter links die Reihen und rechts Wiedergabe und Details. Die Seite färbt
@@ -63,6 +68,30 @@ class _TitlePageState extends State<TitlePage> {
     setWatchlist: (on) async {
       await putTitleState(context, widget.id, 'watchlist', {'on': on});
       await _reload();
+    },
+    open: (request) async {
+      await openPlayer(context, request);
+      await _reload();
+    },
+    edit: () async {
+      if (await openEditTitle(context, title)) await _reload();
+    },
+    match: () async {
+      if (await openMatch(context, [widget.id])) await _reload();
+    },
+    trailer: switch ((
+      title.extras.where((e) => e.isTrailer).firstOrNull,
+      title.trailer,
+    )) {
+      (final local?, _) => () => openPlayer(
+        context,
+        extraRequest(title, local),
+      ),
+      (_, final url?) => () => launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      ),
+      _ => null,
     },
   );
 
@@ -186,23 +215,7 @@ class _Body extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        // Bisher kennt der Server nur die Bewertung aus der NFO; die anderen Quellen
-        // stehen schon an ihrem Platz.
-        Wrap(
-          spacing: 20,
-          children: [
-            Rating(
-              title.rating?.toStringAsFixed(1).replaceAll('.', ','),
-              l.ratingFromNfo,
-            ),
-            if (show)
-              const NotYet(child: Rating(null, 'TVDB'))
-            else ...const [
-              NotYet(child: Rating(null, 'IMDb')),
-              NotYet(child: Rating(null, 'OMDb')),
-            ],
-          ],
-        ),
+        TitleRatings(title),
         if (title.plot case final plot?) ...[
           const SizedBox(height: 14),
           ConstrainedBox(
@@ -231,7 +244,9 @@ class _Body extends StatelessWidget {
                 onTap: () => actions.play(random: true),
               )
             else
-              NotYet(child: GhostPill(l.trailer)),
+              actions.trailer == null
+                  ? NotYet(child: GhostPill(l.trailer))
+                  : GhostPill(l.trailer, onTap: actions.trailer),
             GhostCircle(
               icon: title.watchlist ? Icons.bookmark : Icons.add,
               label: title.watchlist ? l.watchlistRemove : l.watchlistAdd,
@@ -247,67 +262,27 @@ class _Body extends StatelessWidget {
                 active: title.seen,
                 onTap: () => actions.setSeen(!title.seen),
               ),
-              NotYet(
-                child: GhostCircle(
-                  icon: Icons.edit_outlined,
-                  label: l.editMetadata,
-                  size: 52,
-                ),
-              ),
             ],
+            if (context.app.session.user?.isAdmin ?? false)
+              GhostCircle(
+                icon: Icons.edit_outlined,
+                label: l.editMetadata,
+                size: 52,
+                onTap: actions.edit,
+              ),
           ],
         ),
       ],
     );
 
-    final rows = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: PillTabs(
-            labels: [l.tabOverview, l.tabCast, l.tabChapters, l.tabExtras],
-            selected: 0,
-            enabled: const {0},
-          ),
-        ),
-        const SizedBox(height: 28),
-        RowHeading(l.tabCast),
-        const SizedBox(height: 14),
-        // Die Besetzung kommt mit TMDB
-        NotYet(
-          child: SizedBox(
-            height: 130,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: 6,
-              separatorBuilder: (_, _) => const SizedBox(width: 18),
-              itemBuilder: (_, _) => const SizedBox(
-                width: 96,
-                child: Column(
-                  children: [
-                    Blank(width: 84, height: 84, circle: true),
-                    SizedBox(height: 10),
-                    Blank(width: 70, height: 10, radius: 5),
-                    SizedBox(height: 6),
-                    Blank(width: 48, height: 8, radius: 4),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        SimilarRow(title, library: library),
-      ],
-    );
+    final rows = TitleTabs(title, library: library, actions: actions);
 
     final aside = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PlaybackCard(file),
         const SizedBox(height: 16),
-        DetailsCard(media),
+        DetailsCard(media, title: title),
       ],
     );
 
@@ -388,13 +363,8 @@ class _Body extends StatelessWidget {
                           ),
                         ),
                       ),
-                      NotYet(
-                        child: GhostCircle(
-                          icon: Icons.more_horiz,
-                          label: l.moreActions,
-                          size: 46,
-                        ),
-                      ),
+                      if (context.app.session.user?.isAdmin ?? false)
+                        TitleMenu(actions),
                     ],
                   ),
                   const SizedBox(height: 80),
@@ -506,6 +476,79 @@ class SimilarRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Die Bewertungen je Quelle; ohne Abgleich die eine aus der NFO.
+class TitleRatings extends StatelessWidget {
+  const TitleRatings(this.title, {super.key});
+
+  final TitleDetail title;
+
+  @override
+  Widget build(BuildContext context) {
+    String number(double v, {bool whole = false}) => whole
+        ? v.round().toString()
+        : v.toStringAsFixed(1).replaceAll('.', ',');
+    // In der Reihenfolge des Entwurfs; unbekannte Quellen am Ende
+    const order = ['tmdb', 'imdb', 'rt', 'metacritic', 'tvdb'];
+    int rank(String source) =>
+        order.contains(source) ? order.indexOf(source) : order.length;
+    final ratings = Map.fromEntries(
+      title.ratings.entries.toList()
+        ..sort((a, b) => rank(a.key).compareTo(rank(b.key))),
+    );
+    return Wrap(
+      spacing: 20,
+      runSpacing: 6,
+      children: [
+        if (ratings.isEmpty)
+          Rating(
+            title.rating == null ? null : number(title.rating!),
+            context.l.ratingFromNfo,
+          ),
+        for (final e in ratings.entries)
+          Rating(
+            e.key == 'rt'
+                ? '${number(e.value, whole: true)} %'
+                : number(e.value, whole: e.key == 'metacritic'),
+            sourceName(e.key),
+          ),
+      ],
+    );
+  }
+}
+
+/// Das Menü „⋯“ des Verwalters: abgleichen und bearbeiten.
+class TitleMenu extends StatelessWidget {
+  const TitleMenu(this.actions, {super.key, this.size = 46});
+
+  final TitleActions actions;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    return PopupMenuButton<VoidCallback>(
+      tooltip: l.moreActions,
+      onSelected: (run) => run(),
+      color: skin.panel,
+      itemBuilder: (_) => [
+        PopupMenuItem(value: actions.match, child: Text(l.matchOnline)),
+        PopupMenuItem(value: actions.edit, child: Text(l.editMetadata)),
+      ],
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: skin.background.withValues(alpha: .35),
+          border: Border.all(color: skin.text.withValues(alpha: .25)),
+        ),
+        child: Icon(Icons.more_horiz, size: 20, color: skin.text),
       ),
     );
   }

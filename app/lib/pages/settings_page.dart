@@ -4,14 +4,82 @@ import '../core/app_settings.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
-import '../widgets/ambient.dart';
+import '../widgets/setting_parts.dart';
 import 'libraries_page.dart';
 import 'login_settings_page.dart';
+import 'settings_admin.dart';
+import 'settings_panels.dart';
 
-/// Einstellungen nach dem Entwurf: links die Bereiche, rechts „Darstellung“.
-/// Bereiche ohne Seite stehen schon in der Liste, blass und ohne Funktion.
-class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key});
+/// Die Bereiche der Einstellungen. Bibliotheken und Anmeldeseite haben eigene Seiten.
+enum SettingsArea {
+  account,
+  appearance,
+  playback,
+  home,
+  libraries,
+  sources,
+  matching,
+  users,
+  loginPage,
+  tasks,
+  backup,
+  about;
+
+  /// Nur für den Verwalter
+  bool get adminOnly => const {
+    libraries,
+    sources,
+    matching,
+    users,
+    loginPage,
+    tasks,
+    backup,
+  }.contains(this);
+
+  Widget get panel => switch (this) {
+    account => const AccountPanel(),
+    appearance => const _Appearance(),
+    playback => const PlaybackPanel(),
+    home => const HomePanel(),
+    sources => const SourcesPanel(),
+    matching => const MatchingPanel(),
+    users => const UsersPanel(),
+    tasks => const TasksPanel(),
+    backup => const BackupPanel(),
+    about => const AboutPanel(),
+    libraries => const LibrariesPage(),
+    loginPage => const LoginSettingsPage(),
+  };
+
+  /// Eigene Seite mit eigenem Kopf statt eines Bereichs rechts
+  bool get ownPage => this == libraries || this == loginPage;
+}
+
+/// Einstellungen nach dem Entwurf: links die Bereiche, rechts der gewählte. Auf dem
+/// Handy öffnet jeder Bereich seine eigene Seite.
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key, this.area = SettingsArea.appearance});
+
+  final SettingsArea area;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  late SettingsArea _area = widget.area;
+
+  void _select(SettingsArea area, {required bool wide}) {
+    if (wide && !area.ownPage) {
+      setState(() => _area = area);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => area.ownPage ? area.panel : _AreaPage(area),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,36 +101,45 @@ class SettingsPage extends StatelessWidget {
                           ),
                         ),
                       ),
-                      child: const SingleChildScrollView(
-                        padding: EdgeInsets.symmetric(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 28,
                         ),
-                        child: _Areas(),
+                        child: _Areas(
+                          selected: _area,
+                          onSelect: (a) => _select(a, wide: true),
+                        ),
                       ),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: SingleChildScrollView(
-                        padding: EdgeInsets.symmetric(
+                        // Ein neuer Bereich beginnt oben und mit frischem Zustand
+                        key: ValueKey(_area),
+                        padding: const EdgeInsets.symmetric(
                           horizontal: 56,
                           vertical: 40,
                         ),
-                        child: _Appearance(),
+                        child: _area.panel,
                       ),
                     ),
                   ],
                 )
               // Schmal: erst die Darstellung, darunter die Bereiche
-              : const SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(20, 12, 20, 32),
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _Back(),
-                      SizedBox(height: 8),
-                      _Appearance(),
-                      SizedBox(height: 28),
-                      _Areas(showBack: false),
+                      const _Back(),
+                      const SizedBox(height: 8),
+                      const _Appearance(),
+                      const SizedBox(height: 28),
+                      _Areas(
+                        showBack: false,
+                        selected: SettingsArea.appearance,
+                        onSelect: (a) => _select(a, wide: false),
+                      ),
                     ],
                   ),
                 ),
@@ -70,6 +147,28 @@ class SettingsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ein Bereich als eigene Seite, für schmale Bildschirme.
+class _AreaPage extends StatelessWidget {
+  const _AreaPage(this.area);
+
+  final SettingsArea area;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: GlowBackground(
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [const _Back(), const SizedBox(height: 8), area.panel],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Back extends StatelessWidget {
@@ -90,45 +189,47 @@ class _Back extends StatelessWidget {
   }
 }
 
-/// Die Liste der Bereiche.
+/// Die Liste der Bereiche. Was nur der Verwalter darf, sehen andere Konten nicht.
 class _Areas extends StatelessWidget {
-  const _Areas({this.showBack = true});
+  const _Areas({
+    required this.selected,
+    required this.onSelect,
+    this.showBack = true,
+  });
 
   final bool showBack;
+  final SettingsArea selected;
+  final ValueChanged<SettingsArea> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
     final admin = context.app.session.user?.isAdmin ?? false;
-    void open(Widget page) => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => page));
+    Widget area(SettingsArea area, String label) => area.adminOnly && !admin
+        ? const SizedBox.shrink()
+        : _Area(label, selected: area == selected, onTap: () => onSelect(area));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showBack) ...[const _Back(), const SizedBox(height: 14)],
         _Section(l.sectionPersonal),
-        _Area(l.navAccount),
-        _Area(l.appearance, selected: true),
-        _Area(l.playback),
-        _Area(l.navCustomizeHome),
-        _Section(l.sectionLibrary),
-        _Area(
-          l.menuLibraries,
-          onTap: admin ? () => open(const LibrariesPage()) : null,
-        ),
-        _Area(l.navMetadataSources),
-        _Area(l.navMatching),
+        area(SettingsArea.account, l.navAccount),
+        area(SettingsArea.appearance, l.appearance),
+        area(SettingsArea.playback, l.playback),
+        area(SettingsArea.home, l.navCustomizeHome),
+        if (admin) ...[
+          _Section(l.sectionLibrary),
+          area(SettingsArea.libraries, l.menuLibraries),
+          area(SettingsArea.sources, l.navMetadataSources),
+          area(SettingsArea.matching, l.navMatching),
+        ],
         _Section(l.sectionServer),
-        _Area(l.navUsers),
+        area(SettingsArea.users, l.navUsers),
         // Nicht im Entwurf: Die Einstellungen der Anmeldeseite brauchen einen Platz
-        _Area(
-          l.loginSettingsTitle,
-          onTap: admin ? () => open(const LoginSettingsPage()) : null,
-        ),
-        _Area(l.navTasks),
-        _Area(l.navBackup),
-        _Area(l.navAbout),
+        area(SettingsArea.loginPage, l.loginSettingsTitle),
+        area(SettingsArea.tasks, l.navTasks),
+        area(SettingsArea.backup, l.navBackup),
+        area(SettingsArea.about, l.navAbout),
       ],
     );
   }
@@ -155,18 +256,16 @@ class _Section extends StatelessWidget {
 }
 
 class _Area extends StatelessWidget {
-  const _Area(this.label, {this.selected = false, this.onTap});
+  const _Area(this.label, {required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
-
-  /// Ohne: Diesen Bereich gibt es noch nicht.
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    final row = Material(
+    return Material(
       color: selected ? skin.text.withValues(alpha: .09) : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
@@ -187,7 +286,6 @@ class _Area extends StatelessWidget {
         ),
       ),
     );
-    return selected || onTap != null ? row : NotYet(child: row);
   }
 }
 
@@ -260,16 +358,16 @@ class _Appearance extends StatelessWidget {
           ),
           child: Column(
             children: [
-              _Line(
+              SettingLine(
                 l.colorFromTitle,
                 l.colorFromTitleHint,
-                control: _Switch(
+                control: SettingSwitch(
                   label: l.colorFromTitle,
                   on: settings.titleColor,
                   onTap: () => settings.setTitleColor(!settings.titleColor),
                 ),
               ),
-              _Line(
+              SettingLine(
                 l.glowStrength,
                 l.glowStrengthHint,
                 control: SizedBox(
@@ -282,7 +380,7 @@ class _Appearance extends StatelessWidget {
                   ),
                 ),
               ),
-              _Line(
+              SettingLine(
                 l.fixedAccent,
                 l.fixedAccentHint,
                 control: Row(
@@ -299,7 +397,7 @@ class _Appearance extends StatelessWidget {
                 ),
               ),
               // Nicht im Entwurf: Die Sprache war bisher nur auf der Anmeldeseite wählbar
-              _Line(
+              SettingLine(
                 l.languageSetting,
                 l.languageHint,
                 control: SegmentedButton<String>(
@@ -324,11 +422,16 @@ class _Appearance extends StatelessWidget {
                   onSelectionChanged: (v) => settings.setLanguage(v.first),
                 ),
               ),
-              _Line(
+              SettingLine(
                 l.sameOnAllDevices,
                 l.sameOnAllDevicesHint,
                 last: true,
-                control: NotYet(child: _Switch(on: false, onTap: () {})),
+                control: SettingSwitch(
+                  label: l.sameOnAllDevices,
+                  on: settings.sameOnAllDevices,
+                  onTap: () =>
+                      settings.setSameOnAllDevices(!settings.sameOnAllDevices),
+                ),
               ),
             ],
           ),
@@ -471,111 +574,6 @@ class _Mini extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// Zeile der Einstellungskarte: Name und Erklärung links, Bedienelement rechts.
-class _Line extends StatelessWidget {
-  const _Line(
-    this.title,
-    this.hint, {
-    required this.control,
-    this.last = false,
-  });
-
-  final String title;
-  final String hint;
-  final Widget control;
-  final bool last;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 72),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: last
-            ? null
-            : Border(
-                bottom: BorderSide(color: skin.text.withValues(alpha: .06)),
-              ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final text = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(hint, style: TextStyle(fontSize: 13, color: skin.muted)),
-            ],
-          );
-          // Auf dem Handy rutscht das Bedienelement unter den Text
-          return box.maxWidth < 520
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [text, const SizedBox(height: 8), control],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: text),
-                    const SizedBox(width: 16),
-                    control,
-                  ],
-                );
-        },
-      ),
-    );
-  }
-}
-
-class _Switch extends StatelessWidget {
-  const _Switch({required this.on, required this.onTap, this.label});
-
-  /// Für Vorlesehilfen; fehlt nur bei Schaltern, die noch nichts tun
-  final String? label;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return Semantics(
-      label: label,
-      toggled: on,
-      onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 52,
-          height: 30,
-          padding: const EdgeInsets.all(3),
-          alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-          decoration: ShapeDecoration(
-            color: on ? skin.fill : skin.text.withValues(alpha: .18),
-            shape: const StadiumBorder(),
-          ),
-          child: const SizedBox.square(
-            dimension: 24,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _AccentDot extends StatelessWidget {

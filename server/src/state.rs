@@ -14,7 +14,13 @@ pub struct AppState {
     pub limits: Arc<LoginLimits>,
     pub guard: Arc<NetGuard>,
     /// Karten für den Player: Prüfsumme der Karte → Datei und Ablaufzeit
-    pub tickets: Arc<Mutex<HashMap<String, (i64, i64)>>>,
+    pub tickets: Arc<Mutex<HashMap<String, (crate::routes::playback::Target, i64)>>>,
+    /// Für die Metadaten-Quellen und ihre Bilder
+    pub http: reqwest::Client,
+    /// Anmeldung bei TheTVDB: Prüfsumme von Schlüssel und PIN, dazu das Token
+    pub tvdb_token: Arc<tokio::sync::Mutex<Option<(String, String)>>>,
+    /// Stand der Aufgaben des Verwalters
+    pub tasks: Arc<Mutex<HashMap<&'static str, crate::routes::tasks::TaskStatus>>>,
 }
 
 impl AppState {
@@ -62,8 +68,18 @@ impl AppState {
         )
         .execute(&db)
         .await?;
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(20))
+            .connect_timeout(Duration::from_secs(8))
+            // Keine Weiterleitungen: Geladen wird nur von den Rechnern der Quellen selbst
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(concat!("CouchOwl/", env!("CARGO_PKG_VERSION")))
+            .build()?;
         Ok(Self {
             db,
+            http,
+            tvdb_token: Arc::default(),
+            tasks: Arc::default(),
             cfg: Arc::new(cfg),
             limits: Arc::default(),
             guard: Arc::new(guard),

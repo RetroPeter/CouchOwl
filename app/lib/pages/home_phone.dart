@@ -14,8 +14,11 @@ import 'home_sections.dart' show ResumeRow;
 class BottomNav extends StatelessWidget {
   const BottomNav({super.key, required this.selected, required this.onSelect});
 
-  /// 0 Für dich, 1 Filme, 2 Serien
+  /// 0 Für dich, 1 Filme, 2 Serien, 3 Musik
   final int selected;
+
+  /// Die Suche ist kein Reiter: Wer sie antippt, bekommt [search] gemeldet
+  static const search = 4;
   final ValueChanged<int> onSelect;
 
   static const height = 64.0;
@@ -28,9 +31,8 @@ class BottomNav extends StatelessWidget {
       (l.navForYou, Icons.home_outlined, true),
       (l.kindMovies, Icons.movie_outlined, true),
       (l.kindShows, Icons.tv, true),
-      // Musik und Suche gibt es noch nicht
-      (l.navMusic, Icons.music_note_outlined, false),
-      (l.navSearch, Icons.search, false),
+      (l.navMusic, Icons.music_note_outlined, true),
+      (l.navSearch, Icons.search, true),
     ];
     return DecoratedBox(
       decoration: const ShapeDecoration(

@@ -3,6 +3,7 @@
 use crate::auth::CurrentUser;
 use crate::error::{ApiError, ApiResult};
 use crate::probe::MediaInfo;
+use crate::routes::playback::Target;
 use crate::state::AppState;
 use axum::Json;
 use axum::extract::{FromRequestParts, Path, Query, Request, State};
@@ -41,7 +42,8 @@ pub struct TitleSummary {
 
 const SUMMARY: &str =
     "SELECT id, library_id, kind, title, year, age, runtime_min, color, genres, added_at,
-    poster IS NOT NULL AS has_poster, backdrop IS NOT NULL AS has_backdrop,
+    (poster IS NOT NULL OR poster_dl IS NOT NULL) AS has_poster,
+    (backdrop IS NOT NULL OR backdrop_dl IS NOT NULL) AS has_backdrop,
     plot IS NOT NULL AS has_plot,
     (SELECT MAX(json_extract(f.probe, '$.video.width')) FROM files f
       WHERE f.title_id = titles.id) AS video_width,
@@ -94,9 +96,41 @@ pub struct TitleDetail {
     tmdb_id: Option<String>,
     imdb_id: Option<String>,
     tvdb_id: Option<String>,
+    /// Bewertungen je Quelle: `tmdb`, `imdb`, `rt`, `metacritic`, `tvdb`
+    ratings: sqlx::types::Json<std::collections::BTreeMap<String, f64>>,
+    studios: sqlx::types::Json<Vec<String>>,
+    /// Adresse des Trailers im Netz
+    trailer: Option<String>,
+    /// Felder, die ein Abgleich nicht ändert
+    locked: sqlx::types::Json<Vec<String>>,
+    /// Aus einer NFO von Jellyfin gelesen
+    has_nfo: bool,
+    /// Schon einmal mit einer Quelle abgeglichen
+    matched: bool,
+    people: Vec<Person>,
+    /// Trailer und Zusatzmaterial neben den Dateien
+    extras: Vec<Extra>,
     /// Filme: die Fassungen. Serien: leer, die Dateien hängen an den Folgen.
     files: Vec<File>,
     seasons: Vec<Season>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct Person {
+    kind: String,
+    name: String,
+    role: Option<String>,
+    /// Name des Bilds unter `/images/<Name>`
+    image: Option<String>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct Extra {
+    id: i64,
+    /// `trailer` oder `extra`
+    kind: String,
+    name: String,
+    size: i64,
 }
 
 #[derive(Serialize)]
@@ -130,16 +164,23 @@ pub struct Episode {
     files: Vec<File>,
 }
 
-type DetailRow = (
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<f64>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-);
+#[derive(sqlx::FromRow)]
+struct DetailRow {
+    original_title: Option<String>,
+    plot: Option<String>,
+    tagline: Option<String>,
+    rating: Option<f64>,
+    premiered: Option<String>,
+    tmdb_id: Option<String>,
+    imdb_id: Option<String>,
+    tvdb_id: Option<String>,
+    ratings: sqlx::types::Json<std::collections::BTreeMap<String, f64>>,
+    studios: sqlx::types::Json<Vec<String>>,
+    trailer: Option<String>,
+    locked: sqlx::types::Json<Vec<String>>,
+    has_nfo: bool,
+    matched: bool,
+}
 
 pub async fn get_one(
     State(state): State<AppState>,
@@ -156,11 +197,26 @@ pub async fn get_one(
     .await?
     .ok_or(ApiError::not_found("not_found"))?;
     let d: DetailRow = sqlx::query_as(
-        "SELECT original_title, plot, tagline, rating, premiered,
-                tmdb_id, imdb_id, tvdb_id FROM titles WHERE id = ?",
+        "SELECT original_title, plot, tagline, rating, premiered, tmdb_id, imdb_id, tvdb_id,
+                ratings, studios, trailer, locked, nfo_mtime IS NOT NULL AS has_nfo,
+                matched_at IS NOT NULL AS matched
+         FROM titles WHERE id = ?",
     )
     .bind(id)
     .fetch_one(db)
+    .await?;
+    let people = sqlx::query_as(
+        "SELECT kind, name, role, image_dl AS image FROM people WHERE title_id = ?
+         ORDER BY kind, ord",
+    )
+    .bind(id)
+    .fetch_all(db)
+    .await?;
+    let extras = sqlx::query_as(
+        "SELECT id, kind, name, size FROM extras WHERE title_id = ? ORDER BY kind DESC, name",
+    )
+    .bind(id)
+    .fetch_all(db)
     .await?;
 
     type FileRow = (i64, String, i64, Option<String>, Option<i64>, f64, bool);
@@ -201,7 +257,8 @@ pub async fn get_one(
         bool,
     );
     let episodes: Vec<EpisodeRow> = sqlx::query_as(
-        "SELECT id, season, episode, name, plot, aired, thumb IS NOT NULL
+        "SELECT id, season, episode, name, plot, aired,
+                thumb IS NOT NULL OR thumb_dl IS NOT NULL
          FROM episodes WHERE title_id = ? ORDER BY season, episode",
     )
     .bind(id)
@@ -230,14 +287,22 @@ pub async fn get_one(
 
     Ok(Json(TitleDetail {
         summary,
-        original_title: d.0,
-        plot: d.1,
-        tagline: d.2,
-        rating: d.3,
-        premiered: d.4,
-        tmdb_id: d.5,
-        imdb_id: d.6,
-        tvdb_id: d.7,
+        original_title: d.original_title,
+        plot: d.plot,
+        tagline: d.tagline,
+        rating: d.rating,
+        premiered: d.premiered,
+        tmdb_id: d.tmdb_id,
+        imdb_id: d.imdb_id,
+        tvdb_id: d.tvdb_id,
+        ratings: d.ratings,
+        studios: d.studios,
+        trailer: d.trailer,
+        locked: d.locked,
+        has_nfo: d.has_nfo,
+        matched: d.matched,
+        people,
+        extras,
         files,
         seasons,
     }))
@@ -273,15 +338,38 @@ pub async fn serve(
 /// Bilder ändern sich selten; nur der angemeldete Browser darf sie behalten
 const IMAGE_CACHE: &str = "private, max-age=86400";
 
-async fn title_image(state: &AppState, id: i64, column: &str, req: Request) -> ApiResult<Response> {
-    let found = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT l.path, t.{column} FROM titles t JOIN libraries l ON l.id = t.library_id
-         WHERE t.id = ?"
-    )))
-    .bind(id)
-    .fetch_optional(&state.db)
-    .await?;
-    serve(state, found, req, IMAGE_CACHE).await
+/// Das Bild neben der Datei, sonst das aus dem Netz geladene. `column` ist `poster` oder
+/// `backdrop`, nie etwas aus der Anfrage.
+async fn title_image(
+    state: &AppState,
+    id: i64,
+    column: &'static str,
+    req: Request,
+) -> ApiResult<Response> {
+    let found: Option<(String, Option<String>, Option<String>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT l.path, t.{column}, t.{column}_dl FROM titles t
+             JOIN libraries l ON l.id = t.library_id WHERE t.id = ?"
+        )))
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
+    local_or_stored(state, found, req).await
+}
+
+async fn local_or_stored(
+    state: &AppState,
+    found: Option<(String, Option<String>, Option<String>)>,
+    req: Request,
+) -> ApiResult<Response> {
+    match found {
+        Some((library, None, Some(stored))) => {
+            let _ = library;
+            super::metadata::serve_stored(state, &stored, req).await
+        }
+        Some((library, local, _)) => serve(state, Some((library, local)), req, IMAGE_CACHE).await,
+        None => Err(ApiError::not_found("not_found")),
+    }
 }
 
 pub async fn poster(
@@ -309,13 +397,13 @@ pub async fn episode_thumb(
     req: Request,
 ) -> ApiResult<Response> {
     let found = sqlx::query_as(
-        "SELECT l.path, e.thumb FROM episodes e JOIN titles t ON t.id = e.title_id
+        "SELECT l.path, e.thumb, e.thumb_dl FROM episodes e JOIN titles t ON t.id = e.title_id
          JOIN libraries l ON l.id = t.library_id WHERE e.id = ?",
     )
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
-    serve(&state, found, req, IMAGE_CACHE).await
+    local_or_stored(&state, found, req).await
 }
 
 /// Die Mediendatei selbst, unverändert (Direct Play). Zugang mit Anmeldung oder mit einer
@@ -326,7 +414,7 @@ pub async fn stream(
     req: Request,
 ) -> ApiResult<Response> {
     let (mut parts, body) = req.into_parts();
-    if !super::playback::ticket_allows(&state, &parts, id) {
+    if !super::playback::ticket_allows(&state, &parts, Target::File(id)) {
         CurrentUser::from_request_parts(&mut parts, &state).await?;
     }
     let req = Request::from_parts(parts, body);
@@ -338,4 +426,24 @@ pub async fn stream(
     .fetch_optional(&state.db)
     .await?;
     serve(&state, found, req, "no-store").await
+}
+
+/// Ein Trailer oder Zusatzmaterial, unverändert.
+pub async fn extra_stream(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    req: Request,
+) -> ApiResult<Response> {
+    let (mut parts, body) = req.into_parts();
+    if !super::playback::ticket_allows(&state, &parts, Target::Extra(id)) {
+        CurrentUser::from_request_parts(&mut parts, &state).await?;
+    }
+    let found = sqlx::query_as(
+        "SELECT l.path, x.path FROM extras x JOIN libraries l ON l.id = x.library_id
+         WHERE x.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
+    serve(&state, found, Request::from_parts(parts, body), "no-store").await
 }

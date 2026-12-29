@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/media.dart';
+import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
@@ -8,6 +9,7 @@ import '../widgets/api_image.dart';
 import 'play_actions.dart';
 import 'title_page.dart';
 import 'title_parts.dart';
+import 'title_tabs.dart';
 
 /// Film oder Serie auf dem Handy nach der Canvas-Seite „Handy & iPad“: Hintergrundbild
 /// oben, darunter Kopf, großer Abspielknopf und die Abschnitte untereinander.
@@ -112,13 +114,18 @@ class PhoneTitle extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const BackCircle(),
-                            NotYet(
-                              child: GhostCircle(
-                                icon: show ? Icons.more_horiz : Icons.cast,
-                                label: show ? l.moreActions : l.castToTv,
-                                size: 46,
+                            // Verwalter: abgleichen und bearbeiten; sonst der Platz
+                            // für den Fernseher, der später kommt
+                            if (context.app.session.user?.isAdmin ?? false)
+                              TitleMenu(actions)
+                            else
+                              NotYet(
+                                child: GhostCircle(
+                                  icon: Icons.cast,
+                                  label: l.castToTv,
+                                  size: 46,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -206,16 +213,7 @@ class PhoneTitle extends StatelessWidget {
                                           ],
                                         ),
                                         const SizedBox(height: 8),
-                                        // Die anderen Quellen kommen mit TMDB und OMDb
-                                        Wrap(
-                                          spacing: 14,
-                                          children: [
-                                            Rating(rating, l.ratingFromNfo),
-                                            const NotYet(
-                                              child: Rating(null, 'IMDb'),
-                                            ),
-                                          ],
-                                        ),
+                                        TitleRatings(title),
                                       ],
                                     ),
                                   ),
@@ -263,14 +261,19 @@ class PhoneTitle extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                           child: Row(
                             children: [
-                              // Trailer und Bearbeiten kommen mit TMDB
                               Expanded(
-                                child: NotYet(
-                                  child: _Action(
-                                    Icons.smart_display_outlined,
-                                    l.trailer,
-                                  ),
-                                ),
+                                child: actions.trailer == null
+                                    ? NotYet(
+                                        child: _Action(
+                                          Icons.smart_display_outlined,
+                                          l.trailer,
+                                        ),
+                                      )
+                                    : _Action(
+                                        Icons.smart_display_outlined,
+                                        l.trailer,
+                                        onTap: actions.trailer,
+                                      ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -293,9 +296,19 @@ class PhoneTitle extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: NotYet(
-                                  child: _Action(Icons.edit_outlined, l.edit),
-                                ),
+                                child:
+                                    context.app.session.user?.isAdmin ?? false
+                                    ? _Action(
+                                        Icons.edit_outlined,
+                                        l.edit,
+                                        onTap: actions.edit,
+                                      )
+                                    : NotYet(
+                                        child: _Action(
+                                          Icons.edit_outlined,
+                                          l.edit,
+                                        ),
+                                      ),
                               ),
                             ],
                           ),
@@ -332,38 +345,70 @@ class PhoneTitle extends StatelessWidget {
                             ),
                           ),
                         ),
-                        // Die Besetzung kommt mit TMDB. Die Reihe läuft wie im Entwurf über den
-                        // rechten Rand hinaus.
-                        NotYet(
-                          child: SizedBox(
-                            height: 74,
+                        // Die Reihe läuft wie im Entwurf über den rechten Rand hinaus.
+                        // Ohne Abgleich stehen leere Kreise an ihrem Platz.
+                        if (title.cast.isNotEmpty)
+                          SizedBox(
+                            height: 96,
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
-                              physics: const NeverScrollableScrollPhysics(),
                               padding: side,
-                              itemCount: 6,
+                              itemCount: title.cast.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(width: 8),
-                              itemBuilder: (_, _) => const SizedBox(
+                              itemBuilder: (_, i) => SizedBox(
                                 width: 64,
                                 child: Column(
                                   children: [
-                                    Blank(width: 56, height: 56, circle: true),
-                                    SizedBox(height: 8),
-                                    Blank(width: 48, height: 9, radius: 5),
+                                    PersonAvatar(title.cast[i], size: 56),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      title.cast[i].name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
                                   ],
                                 ),
                               ),
                             ),
+                          )
+                        else
+                          NotYet(
+                            child: SizedBox(
+                              height: 74,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                physics: const NeverScrollableScrollPhysics(),
+                                padding: side,
+                                itemCount: 6,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (_, _) => const SizedBox(
+                                  width: 64,
+                                  child: Column(
+                                    children: [
+                                      Blank(
+                                        width: 56,
+                                        height: 56,
+                                        circle: true,
+                                      ),
+                                      SizedBox(height: 8),
+                                      Blank(width: 48, height: 9, radius: 5),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
                         Padding(
                           padding: side,
                           child: SimilarRow(title, library: library),
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-                          child: DetailsCard(media),
+                          child: DetailsCard(media, title: title),
                         ),
                       ],
                       const SizedBox(height: 40),

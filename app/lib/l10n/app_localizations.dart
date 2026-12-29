@@ -1395,6 +1395,1002 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Der Stand ließ sich nicht speichern.'**
   String get err_invalid_position;
+
+  /// No description provided for @close.
+  ///
+  /// In de, this message translates to:
+  /// **'Schließen'**
+  String get close;
+
+  /// No description provided for @save.
+  ///
+  /// In de, this message translates to:
+  /// **'Speichern'**
+  String get save;
+
+  /// No description provided for @saved.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichert.'**
+  String get saved;
+
+  /// No description provided for @kindMovie.
+  ///
+  /// In de, this message translates to:
+  /// **'Film'**
+  String get kindMovie;
+
+  /// No description provided for @kindShow.
+  ///
+  /// In de, this message translates to:
+  /// **'Serie'**
+  String get kindShow;
+
+  /// No description provided for @creator.
+  ///
+  /// In de, this message translates to:
+  /// **'Idee'**
+  String get creator;
+
+  /// No description provided for @writer.
+  ///
+  /// In de, this message translates to:
+  /// **'Buch'**
+  String get writer;
+
+  /// No description provided for @chapterNumber.
+  ///
+  /// In de, this message translates to:
+  /// **'Kapitel {number}'**
+  String chapterNumber(int number);
+
+  /// No description provided for @chapterNamed.
+  ///
+  /// In de, this message translates to:
+  /// **'Kapitel {number} „{name}“'**
+  String chapterNamed(int number, String name);
+
+  /// No description provided for @fileNotWritable.
+  ///
+  /// In de, this message translates to:
+  /// **'Übernommen. Die Metadaten-Datei ließ sich nicht schreiben: Der Medienordner ist nur lesbar.'**
+  String get fileNotWritable;
+
+  /// No description provided for @matchOnline.
+  ///
+  /// In de, this message translates to:
+  /// **'Online abgleichen'**
+  String get matchOnline;
+
+  /// No description provided for @matchProgress.
+  ///
+  /// In de, this message translates to:
+  /// **'Abgleich prüfen · {current} von {total}'**
+  String matchProgress(int current, int total);
+
+  /// No description provided for @matchTvdbShows.
+  ///
+  /// In de, this message translates to:
+  /// **'TheTVDB (nur Serien)'**
+  String get matchTvdbShows;
+
+  /// No description provided for @matchLocalNfo.
+  ///
+  /// In de, this message translates to:
+  /// **'NFO lokal'**
+  String get matchLocalNfo;
+
+  /// No description provided for @matchSearchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Suche nach Titel oder ID'**
+  String get matchSearchHint;
+
+  /// No description provided for @matchSearchIds.
+  ///
+  /// In de, this message translates to:
+  /// **'Auch möglich: tmdb:12345, tvdb:12345 oder tt1234567'**
+  String get matchSearchIds;
+
+  /// No description provided for @matchNoKeys.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch ist kein Schlüssel für eine Quelle eingetragen. Das geht unter Einstellungen › Metadaten-Quellen.'**
+  String get matchNoKeys;
+
+  /// No description provided for @matchNoHits.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Treffer. Versuche es ohne Jahr oder mit dem Originaltitel.'**
+  String get matchNoHits;
+
+  /// No description provided for @matchExact.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel + Jahr passen'**
+  String get matchExact;
+
+  /// No description provided for @matchTitleOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'nur Titel ähnlich'**
+  String get matchTitleOnly;
+
+  /// No description provided for @matchCompare.
+  ///
+  /// In de, this message translates to:
+  /// **'Vergleich'**
+  String get matchCompare;
+
+  /// No description provided for @matchSameHidden.
+  ///
+  /// In de, this message translates to:
+  /// **'gleiche Werte ausgeblendet'**
+  String get matchSameHidden;
+
+  /// No description provided for @matchShowAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Felder zeigen'**
+  String get matchShowAll;
+
+  /// No description provided for @matchPickHit.
+  ///
+  /// In de, this message translates to:
+  /// **'Links einen Treffer wählen.'**
+  String get matchPickHit;
+
+  /// No description provided for @matchNothingNew.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Quelle weiß nichts, was hier nicht schon steht.'**
+  String get matchNothingNew;
+
+  /// No description provided for @matchNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt'**
+  String get matchNow;
+
+  /// No description provided for @matchNewFrom.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu von {source}'**
+  String matchNewFrom(String source);
+
+  /// No description provided for @matchLocked.
+  ///
+  /// In de, this message translates to:
+  /// **'gesperrt, wird nicht geändert'**
+  String get matchLocked;
+
+  /// No description provided for @matchTake.
+  ///
+  /// In de, this message translates to:
+  /// **'{field} übernehmen'**
+  String matchTake(String field);
+
+  /// No description provided for @matchHasCover.
+  ///
+  /// In de, this message translates to:
+  /// **'vorhanden'**
+  String get matchHasCover;
+
+  /// No description provided for @matchNewCover.
+  ///
+  /// In de, this message translates to:
+  /// **'neues Bild'**
+  String get matchNewCover;
+
+  /// No description provided for @matchCastMore.
+  ///
+  /// In de, this message translates to:
+  /// **'{names} und {count} weitere'**
+  String matchCastMore(String names, int count);
+
+  /// No description provided for @matchEpisodes.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Name und Beschreibung für 1 Folge} other{Namen und Beschreibungen für {count} Folgen}}'**
+  String matchEpisodes(int count);
+
+  /// No description provided for @matchWriteFile.
+  ///
+  /// In de, this message translates to:
+  /// **'Metadaten-Datei neben die Datei schreiben'**
+  String get matchWriteFile;
+
+  /// No description provided for @matchSkip.
+  ///
+  /// In de, this message translates to:
+  /// **'Überspringen'**
+  String get matchSkip;
+
+  /// No description provided for @matchApply.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} übernehmen & weiter'**
+  String matchApply(int count);
+
+  /// No description provided for @fieldCover.
+  ///
+  /// In de, this message translates to:
+  /// **'Cover'**
+  String get fieldCover;
+
+  /// No description provided for @fieldBackdrop.
+  ///
+  /// In de, this message translates to:
+  /// **'Hintergrundbild'**
+  String get fieldBackdrop;
+
+  /// No description provided for @fieldTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel'**
+  String get fieldTitle;
+
+  /// No description provided for @fieldOriginalTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Originaltitel'**
+  String get fieldOriginalTitle;
+
+  /// No description provided for @fieldYear.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahr'**
+  String get fieldYear;
+
+  /// No description provided for @fieldPlot.
+  ///
+  /// In de, this message translates to:
+  /// **'Beschreibung'**
+  String get fieldPlot;
+
+  /// No description provided for @fieldTagline.
+  ///
+  /// In de, this message translates to:
+  /// **'Untertitel des Films'**
+  String get fieldTagline;
+
+  /// No description provided for @fieldRatings.
+  ///
+  /// In de, this message translates to:
+  /// **'Bewertungen'**
+  String get fieldRatings;
+
+  /// No description provided for @fieldAge.
+  ///
+  /// In de, this message translates to:
+  /// **'Altersfreigabe'**
+  String get fieldAge;
+
+  /// No description provided for @fieldRuntime.
+  ///
+  /// In de, this message translates to:
+  /// **'Laufzeit'**
+  String get fieldRuntime;
+
+  /// No description provided for @fieldRuntimeMinutes.
+  ///
+  /// In de, this message translates to:
+  /// **'Laufzeit in Minuten'**
+  String get fieldRuntimeMinutes;
+
+  /// No description provided for @fieldPremiered.
+  ///
+  /// In de, this message translates to:
+  /// **'Erstveröffentlichung'**
+  String get fieldPremiered;
+
+  /// No description provided for @fieldEpisodes.
+  ///
+  /// In de, this message translates to:
+  /// **'Folgen'**
+  String get fieldEpisodes;
+
+  /// No description provided for @editLockHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein geschlossenes Schloss schützt das Feld: Ein Abgleich ändert es dann nicht mehr. Was du hier änderst, schließt sein Schloss von selbst.'**
+  String get editLockHint;
+
+  /// No description provided for @editCommaHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehrere mit Komma trennen'**
+  String get editCommaHint;
+
+  /// No description provided for @editDateHint.
+  ///
+  /// In de, this message translates to:
+  /// **'JJJJ-MM-TT'**
+  String get editDateHint;
+
+  /// No description provided for @editTrailerHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Adresse mit https://'**
+  String get editTrailerHint;
+
+  /// No description provided for @lockOpen.
+  ///
+  /// In de, this message translates to:
+  /// **'Sperre aufheben'**
+  String get lockOpen;
+
+  /// No description provided for @lockClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Feld sperren'**
+  String get lockClose;
+
+  /// No description provided for @searchAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles'**
+  String get searchAll;
+
+  /// No description provided for @searchTitles.
+  ///
+  /// In de, this message translates to:
+  /// **'Filme & Serien'**
+  String get searchTitles;
+
+  /// No description provided for @searchPeople.
+  ///
+  /// In de, this message translates to:
+  /// **'Personen'**
+  String get searchPeople;
+
+  /// No description provided for @searchEpisodes.
+  ///
+  /// In de, this message translates to:
+  /// **'Folgen'**
+  String get searchEpisodes;
+
+  /// No description provided for @searchNothing.
+  ///
+  /// In de, this message translates to:
+  /// **'Nichts gefunden.'**
+  String get searchNothing;
+
+  /// No description provided for @searchBest.
+  ///
+  /// In de, this message translates to:
+  /// **'Bester Treffer · {kind}'**
+  String searchBest(String kind);
+
+  /// No description provided for @searchPersonTitles.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Titel in deiner Bibliothek} other{{count} Titel in deiner Bibliothek}}'**
+  String searchPersonTitles(int count);
+
+  /// No description provided for @musicDiscover.
+  ///
+  /// In de, this message translates to:
+  /// **'Entdecken'**
+  String get musicDiscover;
+
+  /// No description provided for @musicAlbums.
+  ///
+  /// In de, this message translates to:
+  /// **'Alben'**
+  String get musicAlbums;
+
+  /// No description provided for @musicArtists.
+  ///
+  /// In de, this message translates to:
+  /// **'Künstler'**
+  String get musicArtists;
+
+  /// No description provided for @musicPlaylists.
+  ///
+  /// In de, this message translates to:
+  /// **'Playlists'**
+  String get musicPlaylists;
+
+  /// No description provided for @musicMixes.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dich gemischt'**
+  String get musicMixes;
+
+  /// No description provided for @musicNew.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu in der Sammlung'**
+  String get musicNew;
+
+  /// No description provided for @musicAllAlbums.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Alben'**
+  String get musicAllAlbums;
+
+  /// No description provided for @musicEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Musik. Der Verwalter legt unter Einstellungen › Bibliotheken eine Bibliothek der Art „Musik“ an.'**
+  String get musicEmpty;
+
+  /// No description provided for @musicAlbumCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Album} other{{count} Alben}}'**
+  String musicAlbumCount(int count);
+
+  /// No description provided for @musicTrackCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Stück} other{{count} Stücke}}'**
+  String musicTrackCount(int count);
+
+  /// No description provided for @musicNowPlaying.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt läuft'**
+  String get musicNowPlaying;
+
+  /// No description provided for @musicNothing.
+  ///
+  /// In de, this message translates to:
+  /// **'Nichts läuft'**
+  String get musicNothing;
+
+  /// No description provided for @musicPickAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle ein Album'**
+  String get musicPickAlbum;
+
+  /// No description provided for @musicFavorite.
+  ///
+  /// In de, this message translates to:
+  /// **'Favorit'**
+  String get musicFavorite;
+
+  /// No description provided for @musicLyrics.
+  ///
+  /// In de, this message translates to:
+  /// **'Songtext'**
+  String get musicLyrics;
+
+  /// No description provided for @musicShuffle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zufällige Reihenfolge'**
+  String get musicShuffle;
+
+  /// No description provided for @musicPrevious.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurück'**
+  String get musicPrevious;
+
+  /// No description provided for @musicNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Weiter'**
+  String get musicNext;
+
+  /// No description provided for @musicAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Album'**
+  String get musicAlbum;
+
+  /// No description provided for @musicSong.
+  ///
+  /// In de, this message translates to:
+  /// **'Song'**
+  String get musicSong;
+
+  /// No description provided for @accountIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Angemeldet als {username}.'**
+  String accountIntro(String username);
+
+  /// No description provided for @changePassword.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort ändern'**
+  String get changePassword;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktuelles Passwort'**
+  String get currentPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In de, this message translates to:
+  /// **'Neues Passwort'**
+  String get newPassword;
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In de, this message translates to:
+  /// **'Passwort geändert. Auf anderen Geräten ist dieses Konto jetzt abgemeldet.'**
+  String get passwordChanged;
+
+  /// No description provided for @passwordChangeDisabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dieses Konto hat der Verwalter das Ändern des Passworts abgeschaltet.'**
+  String get passwordChangeDisabled;
+
+  /// No description provided for @playbackIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Gilt für den Player auf diesem Gerät.'**
+  String get playbackIntro;
+
+  /// No description provided for @autoplayNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächste Folge von selbst'**
+  String get autoplayNext;
+
+  /// No description provided for @autoplayNextHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach dem Ende einer Folge läuft die nächste weiter.'**
+  String get autoplayNextHint;
+
+  /// No description provided for @preferredAudio.
+  ///
+  /// In de, this message translates to:
+  /// **'Tonspur'**
+  String get preferredAudio;
+
+  /// No description provided for @preferredAudioHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Sprache wählt der Player, wenn die Datei sie hat.'**
+  String get preferredAudioHint;
+
+  /// No description provided for @preferredSubtitles.
+  ///
+  /// In de, this message translates to:
+  /// **'Untertitel'**
+  String get preferredSubtitles;
+
+  /// No description provided for @preferredSubtitlesHint.
+  ///
+  /// In de, this message translates to:
+  /// **'In dieser Sprache einschalten, wenn die Datei sie hat.'**
+  String get preferredSubtitlesHint;
+
+  /// No description provided for @languageOfFile.
+  ///
+  /// In de, this message translates to:
+  /// **'Wie die Datei'**
+  String get languageOfFile;
+
+  /// No description provided for @homeIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Welche Reihen „Für dich“ zeigt.'**
+  String get homeIntro;
+
+  /// No description provided for @homeContinueHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Angefangene Filme und Folgen.'**
+  String get homeContinueHint;
+
+  /// No description provided for @homeMusicHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Die neuesten Alben, sobald es Musik gibt.'**
+  String get homeMusicHint;
+
+  /// No description provided for @aboutIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'{name}: selbst gehosteter Medienserver für Filme, Serien und Musik.'**
+  String aboutIntro(String name);
+
+  /// No description provided for @aboutApp.
+  ///
+  /// In de, this message translates to:
+  /// **'App'**
+  String get aboutApp;
+
+  /// No description provided for @aboutServer.
+  ///
+  /// In de, this message translates to:
+  /// **'Server'**
+  String get aboutServer;
+
+  /// No description provided for @aboutLicense.
+  ///
+  /// In de, this message translates to:
+  /// **'Lizenz'**
+  String get aboutLicense;
+
+  /// No description provided for @aboutSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Quelltext'**
+  String get aboutSource;
+
+  /// No description provided for @aboutAttribution.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch zertifiziert. Metadaten stammen außerdem von TheTVDB und OMDb; bitte erwäge, dort fehlende Angaben zu ergänzen oder die Dienste zu unterstützen.'**
+  String get aboutAttribution;
+
+  /// No description provided for @aboutLicenses.
+  ///
+  /// In de, this message translates to:
+  /// **'Lizenzen der verwendeten Bausteine'**
+  String get aboutLicenses;
+
+  /// No description provided for @sourcesIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlüssel für die Dienste, von denen Beschreibungen, Besetzung, Bewertungen und Bilder kommen. Der Server zeigt einen Schlüssel nie wieder an.'**
+  String get sourcesIntro;
+
+  /// No description provided for @sourceKey.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlüssel (API-Key)'**
+  String get sourceKey;
+
+  /// No description provided for @sourceKeyOwn.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigener Schlüssel (API-Key)'**
+  String get sourceKeyOwn;
+
+  /// No description provided for @sourceTvdbPin.
+  ///
+  /// In de, this message translates to:
+  /// **'PIN deines TheTVDB-Abos'**
+  String get sourceTvdbPin;
+
+  /// No description provided for @sourceKeySet.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlüssel eingetragen'**
+  String get sourceKeySet;
+
+  /// No description provided for @sourceKeyMissing.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Schlüssel'**
+  String get sourceKeyMissing;
+
+  /// No description provided for @sourceOk.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung in Ordnung'**
+  String get sourceOk;
+
+  /// No description provided for @sourceTmdbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Kostenlos unter themoviedb.org › Einstellungen › API. Beide Arten von Schlüssel gehen. Liefert deutsche Texte, Besetzung, Bilder und Trailer.'**
+  String get sourceTmdbHint;
+
+  /// No description provided for @sourceTvdbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Serien. Ein Schlüssel gehört zu einem Projekt bei thetvdb.com. Verlangt er ein Abo, kommt die PIN aus deinem TheTVDB-Konto dazu.'**
+  String get sourceTvdbHint;
+
+  /// No description provided for @sourceTvdbBuiltin.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Serien. Dieser Server bringt einen Schlüssel mit; ein eigener hat Vorrang. Verlangt der Schlüssel ein Abo, kommt die PIN aus deinem TheTVDB-Konto dazu.'**
+  String get sourceTvdbBuiltin;
+
+  /// No description provided for @sourceOmdbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Kostenlos unter omdbapi.com. Liefert die Bewertungen von IMDb, Rotten Tomatoes und Metacritic.'**
+  String get sourceOmdbHint;
+
+  /// No description provided for @sourceLanguage.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprache der Texte'**
+  String get sourceLanguage;
+
+  /// No description provided for @sourceLanguageHint.
+  ///
+  /// In de, this message translates to:
+  /// **'In dieser Sprache holt der Server Titel und Beschreibungen.'**
+  String get sourceLanguageHint;
+
+  /// No description provided for @sourcesTest.
+  ///
+  /// In de, this message translates to:
+  /// **'Verbindung prüfen'**
+  String get sourcesTest;
+
+  /// No description provided for @matchingIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel mit dem Netz abgleichen und die eigene Metadaten-Datei pflegen. Gesperrte Felder ändert kein Abgleich.'**
+  String get matchingIntro;
+
+  /// No description provided for @matchOpenTitles.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Alle Titel haben Metadaten} =1{1 Titel ohne Metadaten} other{{count} Titel ohne Metadaten}}'**
+  String matchOpenTitles(int count);
+
+  /// No description provided for @matchOpenHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Reihe nach prüfen: Treffer wählen, Felder anhaken, übernehmen.'**
+  String get matchOpenHint;
+
+  /// No description provided for @matchStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Abgleich starten'**
+  String get matchStart;
+
+  /// No description provided for @taskScan.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Bibliotheken einlesen'**
+  String get taskScan;
+
+  /// No description provided for @taskEnrich.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit bekannten Nummern ergänzen'**
+  String get taskEnrich;
+
+  /// No description provided for @taskEnrichHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Titel, deren Nummer bei TMDB, IMDb oder TheTVDB schon bekannt ist (aus NFO oder Ordnername). Füllt nur leere Felder.'**
+  String get taskEnrichHint;
+
+  /// No description provided for @taskFiles.
+  ///
+  /// In de, this message translates to:
+  /// **'Metadaten-Dateien schreiben'**
+  String get taskFiles;
+
+  /// No description provided for @taskFilesHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Legt für jeden Titel couchowl.json neben die Medien. Braucht Schreibrecht auf den Medienordnern.'**
+  String get taskFilesHint;
+
+  /// No description provided for @taskRun.
+  ///
+  /// In de, this message translates to:
+  /// **'Starten'**
+  String get taskRun;
+
+  /// No description provided for @taskStarted.
+  ///
+  /// In de, this message translates to:
+  /// **'Gestartet. Den Stand zeigt „Laufende Aufgaben“.'**
+  String get taskStarted;
+
+  /// No description provided for @nfoClean.
+  ///
+  /// In de, this message translates to:
+  /// **'Alte NFO-Dateien aufräumen'**
+  String get nfoClean;
+
+  /// No description provided for @nfoCleanHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Entfernt die NFO von Jellyfin bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.'**
+  String get nfoCleanHint;
+
+  /// No description provided for @nfoPreview.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorschau'**
+  String get nfoPreview;
+
+  /// No description provided for @nfoNothing.
+  ///
+  /// In de, this message translates to:
+  /// **'Es gibt keine NFO, die eine eigene Metadaten-Datei abgelöst hat.'**
+  String get nfoNothing;
+
+  /// No description provided for @nfoConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 NFO-Datei entfernen?} other{{count} NFO-Dateien entfernen?}}'**
+  String nfoConfirmTitle(int count);
+
+  /// No description provided for @nfoConfirmText.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Dateien werden von der Platte gelöscht. Die Angaben stehen in den Metadaten-Dateien daneben.'**
+  String get nfoConfirmText;
+
+  /// No description provided for @nfoDeleted.
+  ///
+  /// In de, this message translates to:
+  /// **'{deleted} entfernt, {failed} nicht löschbar.'**
+  String nfoDeleted(int deleted, int failed);
+
+  /// No description provided for @usersIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Jedes Konto hat seinen eigenen Stand, seine Merkliste und seine Einstellungen.'**
+  String get usersIntro;
+
+  /// No description provided for @userAdd.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto anlegen'**
+  String get userAdd;
+
+  /// No description provided for @userEdit.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto ändern'**
+  String get userEdit;
+
+  /// No description provided for @userPasswordHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Leer lassen, um es nicht zu ändern'**
+  String get userPasswordHint;
+
+  /// No description provided for @userMayChangePassword.
+  ///
+  /// In de, this message translates to:
+  /// **'Darf das eigene Passwort ändern'**
+  String get userMayChangePassword;
+
+  /// No description provided for @userDeleteConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Konto „{name}“ entfernen?'**
+  String userDeleteConfirm(String name);
+
+  /// No description provided for @userDeleteHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Stand, Merkliste und Einstellungen dieses Kontos gehen verloren.'**
+  String get userDeleteHint;
+
+  /// No description provided for @tasksIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Arbeiten, die der Server im Hintergrund erledigt.'**
+  String get tasksIntro;
+
+  /// No description provided for @taskNever.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nicht gelaufen'**
+  String get taskNever;
+
+  /// No description provided for @taskProgress.
+  ///
+  /// In de, this message translates to:
+  /// **'{done} von {total}'**
+  String taskProgress(int done, int total);
+
+  /// No description provided for @taskDone.
+  ///
+  /// In de, this message translates to:
+  /// **'{skipped, plural, =0{Fertig: {done} erledigt} other{Fertig: {done} erledigt, {skipped} übersprungen}}'**
+  String taskDone(int done, int skipped);
+
+  /// No description provided for @backupIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Kopien der Datenbank im Ordner „backups“ neben der Datenbank. Jeden Tag entsteht eine von selbst, die letzten zehn bleiben.'**
+  String get backupIntro;
+
+  /// No description provided for @backupNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt sichern'**
+  String get backupNow;
+
+  /// No description provided for @backupNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Sicherung.'**
+  String get backupNone;
+
+  /// No description provided for @backupRestoreHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurückspielen: Server anhalten, die gewünschte Sicherung als server.db in den Datenordner legen, Server starten. Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.'**
+  String get backupRestoreHint;
+
+  /// No description provided for @err_no_key.
+  ///
+  /// In de, this message translates to:
+  /// **'Für diese Quelle ist kein Schlüssel eingetragen.'**
+  String get err_no_key;
+
+  /// No description provided for @err_invalid_key.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Quelle lehnt den Schlüssel ab.'**
+  String get err_invalid_key;
+
+  /// No description provided for @err_rate_limited.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Quelle bremst gerade: zu viele Anfragen. Später noch einmal.'**
+  String get err_rate_limited;
+
+  /// No description provided for @err_source_unreachable.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Quelle antwortet nicht.'**
+  String get err_source_unreachable;
+
+  /// No description provided for @err_invalid_value.
+  ///
+  /// In de, this message translates to:
+  /// **'Ein Wert passt nicht.'**
+  String get err_invalid_value;
+
+  /// No description provided for @err_invalid_field.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Feld gibt es nicht.'**
+  String get err_invalid_field;
+
+  /// No description provided for @err_invalid_query.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Suchtext ist zu lang.'**
+  String get err_invalid_query;
+
+  /// No description provided for @err_task_running.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Aufgabe läuft schon.'**
+  String get err_task_running;
+
+  /// No description provided for @err_wrong_password.
+  ///
+  /// In de, this message translates to:
+  /// **'Das aktuelle Passwort stimmt nicht.'**
+  String get err_wrong_password;
+
+  /// No description provided for @err_password_change_disabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Für dieses Konto ist das Ändern des Passworts abgeschaltet.'**
+  String get err_password_change_disabled;
+
+  /// No description provided for @err_cannot_demote_self.
+  ///
+  /// In de, this message translates to:
+  /// **'Du kannst dir die Verwalter-Rolle nicht selbst nehmen.'**
+  String get err_cannot_demote_self;
+
+  /// No description provided for @err_cannot_delete_self.
+  ///
+  /// In de, this message translates to:
+  /// **'Das eigene Konto lässt sich nicht entfernen.'**
+  String get err_cannot_delete_self;
+
+  /// No description provided for @err_user_not_found.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieses Konto gibt es nicht mehr.'**
+  String get err_user_not_found;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

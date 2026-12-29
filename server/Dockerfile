@@ -23,7 +23,12 @@ COPY server/Cargo.toml server/Cargo.lock ./
 RUN mkdir src && echo "fn main() {}" > src/main.rs && touch src/lib.rs && cargo fetch --locked
 COPY server/migrations migrations
 COPY server/src src
-RUN cargo build --release --locked && cp target/release/couchowl /couchowl
+# Der Schlüssel des Projekts für TheTVDB kommt beim Bauen als Geheimnis dazu und steht nur
+# im fertigen Programm, in keiner Schicht des Abbilds. Ohne ihn baut alles genauso; dann
+# trägt der Verwalter einen eigenen Schlüssel in den Einstellungen ein.
+RUN --mount=type=secret,id=tvdb_key,required=false \
+    COUCHOWL_TVDB_KEY="$(cat /run/secrets/tvdb_key 2>/dev/null || true)" \
+    cargo build --release --locked && cp target/release/couchowl /couchowl
 
 # ffprobe liest die technischen Daten der Dateien. Es kommt aus Debian, samt allen
 # Bibliotheken, die es lädt; so bleibt das Abbild unten ohne Shell und Paketmanager.

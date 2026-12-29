@@ -3,6 +3,7 @@
 
 use crate::error::{ApiError, ApiResult};
 use crate::scan::{Found, FoundFile, FoundTitle, LibraryKind};
+use crate::sidecar::{self, Sidecar, SidecarEpisode};
 use crate::state::AppState;
 use crate::{nfo, now, probe, scan};
 use serde::{Deserialize, Serialize};
@@ -102,6 +103,9 @@ async fn scan_library(state: &AppState, library: i64) -> Result<ScanReport, &'st
         .ok()
         .and_then(|r| r.started);
     let root = state.cfg.media_dir.join(&path);
+    if kind == "music" {
+        return crate::music::scan(state, library, &root, started).await;
+    }
     let kind = kind_of(&kind);
     let walk_root = root.clone();
     let found = tokio::task::spawn_blocking(move || scan::walk(&walk_root, kind))
@@ -154,6 +158,7 @@ async fn store(
     let mut paths: Vec<&String> = Vec::new();
     for title in &found.titles {
         paths.extend(&title.nfo);
+        paths.extend(&title.sidecar);
         paths.extend(title.files.iter().filter_map(|f| f.nfo.as_ref()));
     }
     let mut texts = HashMap::new();
@@ -174,8 +179,32 @@ async fn store(
             .await?
             .into_iter()
             .collect();
+    let mut old_extras: HashMap<String, i64> =
+        sqlx::query_as::<_, (String, i64)>("SELECT path, id FROM extras WHERE library_id = ?")
+            .bind(library)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .collect();
     for title in &found.titles {
-        let title_id = store_title(&mut tx, library, kind, title, &texts).await?;
+        let (title_id, own_episodes) = store_title(&mut tx, library, kind, title, &texts).await?;
+        for extra in &title.extras {
+            old_extras.remove(&extra.path);
+            sqlx::query(
+                "INSERT INTO extras (library_id, title_id, path, kind, name, size)
+                 VALUES (?, ?, ?, ?, ?, ?)
+                 ON CONFLICT(library_id, path) DO UPDATE SET title_id = excluded.title_id,
+                   kind = excluded.kind, name = excluded.name, size = excluded.size",
+            )
+            .bind(library)
+            .bind(title_id)
+            .bind(&extra.path)
+            .bind(extra.kind)
+            .bind(&extra.name)
+            .bind(extra.size)
+            .execute(&mut *tx)
+            .await?;
+        }
         for file in &title.files {
             let episode_id = match file.episode {
                 Some(numbers) => {
@@ -203,6 +232,27 @@ async fn store(
             .execute(&mut *tx)
             .await?;
         }
+        // Die eigene Datei kennt auch die Folgen; sie gilt vor deren NFO
+        for e in own_episodes {
+            sqlx::query(
+                "UPDATE episodes SET name = COALESCE(?, name), plot = COALESCE(?, plot),
+                   aired = COALESCE(?, aired) WHERE title_id = ? AND season = ? AND episode = ?",
+            )
+            .bind(e.name)
+            .bind(e.plot)
+            .bind(e.aired)
+            .bind(title_id)
+            .bind(e.season)
+            .bind(e.episode)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    for id in old_extras.into_values() {
+        sqlx::query("DELETE FROM extras WHERE id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
     }
     for id in old.into_values() {
         sqlx::query("DELETE FROM files WHERE id = ?")
@@ -275,14 +325,20 @@ async fn store_title(
     kind: LibraryKind,
     title: &FoundTitle,
     texts: &NfoTexts,
-) -> ApiResult<i64> {
+) -> ApiResult<(i64, Vec<SidecarEpisode>)> {
     let (kind_name, nfo_kind) = match kind {
         LibraryKind::Movies => ("movie", nfo::Kind::Movie),
         LibraryKind::Shows => ("show", nfo::Kind::Show),
     };
     // Schon bekannt: Name und Jahr bleiben (sie können aus NFO oder Abgleich stammen),
     // Bilder folgen der Platte, eine ID im Ordnernamen hat Vorrang.
-    let (id, nfo_mtime): (i64, Option<i64>) = sqlx::query_as(
+    type Known = (
+        i64,
+        Option<i64>,
+        Option<i64>,
+        sqlx::types::Json<Vec<String>>,
+    );
+    let (id, nfo_mtime, sidecar_mtime, locked): Known = sqlx::query_as(
         "INSERT INTO titles (library_id, kind, folder, title, year, tmdb_id, imdb_id, tvdb_id,
                              poster, backdrop, added_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -291,7 +347,7 @@ async fn store_title(
            tmdb_id = COALESCE(excluded.tmdb_id, tmdb_id),
            imdb_id = COALESCE(excluded.imdb_id, imdb_id),
            tvdb_id = COALESCE(excluded.tvdb_id, tvdb_id)
-         RETURNING id, nfo_mtime",
+         RETURNING id, nfo_mtime, sidecar_mtime, locked",
     )
     .bind(library)
     .bind(kind_name)
@@ -306,7 +362,49 @@ async fn store_title(
     .bind(now())
     .fetch_one(&mut **tx)
     .await?;
-    if let Some((mtime, n)) = changed_nfo(texts, title.nfo.as_ref(), nfo_mtime, nfo_kind) {
+    // Die eigene Datei gilt ganz und vor der NFO
+    if let Some((mtime, text)) = title.sidecar.as_ref().and_then(|p| texts.get(p))
+        && sidecar_mtime != Some(*mtime)
+        && let Some(own) = sidecar::parse(text)
+    {
+        return Ok((id, apply_sidecar(tx, id, own, *mtime).await?));
+    }
+    if title.sidecar.is_some() && sidecar_mtime.is_some() {
+        return Ok((id, Vec::new()));
+    }
+    if let Some((mtime, mut n)) = changed_nfo(texts, title.nfo.as_ref(), nfo_mtime, nfo_kind) {
+        // Von Hand gesperrte Felder ändert auch eine neue NFO nicht
+        let is_locked = |field: &str| locked.iter().any(|l| l == field);
+        if is_locked("title") {
+            n.title = None;
+        }
+        if is_locked("original_title") {
+            n.original_title = None;
+        }
+        if is_locked("year") {
+            n.year = None;
+        }
+        if is_locked("plot") {
+            n.plot = None;
+        }
+        if is_locked("tagline") {
+            n.tagline = None;
+        }
+        if is_locked("age") {
+            n.age = None;
+        }
+        if is_locked("runtime_min") {
+            n.runtime_min = None;
+        }
+        if is_locked("premiered") {
+            n.premiered = None;
+        }
+        if is_locked("genres") {
+            n.genres.clear();
+        }
+        if is_locked("ratings") {
+            n.rating = None;
+        }
         let genres =
             (!n.genres.is_empty()).then(|| serde_json::to_string(&n.genres).unwrap_or_default());
         sqlx::query(
@@ -341,7 +439,73 @@ async fn store_title(
         .execute(&mut **tx)
         .await?;
     }
-    Ok(id)
+    Ok((id, Vec::new()))
+}
+
+/// Übernimmt die eigene Metadaten-Datei ganz und liefert ihre Folgen zurück.
+async fn apply_sidecar(
+    tx: &mut Transaction<'_, Sqlite>,
+    id: i64,
+    own: Sidecar,
+    mtime: i64,
+) -> ApiResult<Vec<SidecarEpisode>> {
+    sqlx::query(
+        "UPDATE titles SET title = COALESCE(?, title), original_title = ?, year = ?, plot = ?,
+           tagline = ?, age = ?, runtime_min = ?, premiered = ?, genres = ?, studios = ?,
+           ratings = ?, rating = COALESCE(?, rating), trailer = ?,
+           tmdb_id = COALESCE(?, tmdb_id), imdb_id = COALESCE(?, imdb_id),
+           tvdb_id = COALESCE(?, tvdb_id), locked = ?, sidecar_mtime = ?
+         WHERE id = ?",
+    )
+    .bind(own.title.filter(|t| !t.trim().is_empty()))
+    .bind(own.original_title)
+    .bind(own.year)
+    .bind(own.plot)
+    .bind(own.tagline)
+    .bind(own.age)
+    .bind(own.runtime_min)
+    .bind(own.premiered)
+    .bind(sqlx::types::Json(own.genres))
+    .bind(sqlx::types::Json(own.studios))
+    .bind(sqlx::types::Json(&own.ratings))
+    .bind(
+        own.ratings
+            .get("tmdb")
+            .or_else(|| own.ratings.get("imdb"))
+            .copied(),
+    )
+    .bind(own.trailer)
+    .bind(own.tmdb_id)
+    .bind(own.imdb_id)
+    .bind(own.tvdb_id)
+    .bind(sqlx::types::Json(own.locked))
+    .bind(mtime)
+    .bind(id)
+    .execute(&mut **tx)
+    .await?;
+    // Kennt die Datenbank die Besetzung schon, bleibt sie samt ihren Bildern
+    let known: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM people WHERE title_id = ?)")
+        .bind(id)
+        .fetch_one(&mut **tx)
+        .await?;
+    if !known {
+        let mut order = HashMap::<String, i64>::new();
+        for person in own.people {
+            let ord = order.entry(person.kind.clone()).or_default();
+            sqlx::query(
+                "INSERT INTO people (title_id, kind, ord, name, role) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(&person.kind)
+            .bind(*ord)
+            .bind(&person.name)
+            .bind(&person.role)
+            .execute(&mut **tx)
+            .await?;
+            *ord += 1;
+        }
+    }
+    Ok(own.episodes)
 }
 
 async fn store_episode(

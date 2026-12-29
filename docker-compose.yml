@@ -30,8 +30,12 @@ services:
 
       # Deine Medien. Alles, was rechts unter /media steht, kannst du in der App als
       # Bibliothek auswählen. „:ro“ heißt nur lesen: Der Server ändert an deinen Dateien nichts.
+      # Soll er seine Metadaten-Datei (couchowl.json) neben die Filme und Serien schreiben
+      # und alte NFO-Dateien auf Knopfdruck entfernen dürfen, das „:ro“ dort weglassen.
+      # Ohne Schreibrecht bleiben die Angaben nur in der Datenbank.
       - /volume1/Filme:/media/Filme:ro
       - /volume1/Serien:/media/Serien:ro
+      # - /volume1/Musik:/media/Musik:ro
     environment:
       - TZ=Europe/Berlin
       # Läuft der Zugriff über den Reverse-Proxy der Synology (HTTPS), diese Zeile aktivieren:

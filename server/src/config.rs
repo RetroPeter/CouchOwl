@@ -17,6 +17,11 @@ pub struct Config {
     pub network: String,
     /// Hier liegen die Medienordner; Bibliotheken gibt es nur darunter.
     pub media_dir: PathBuf,
+    /// Adressen der Metadaten-Quellen; nur für Tests und eigene Zwischenspeicher zu ändern
+    pub tmdb_url: String,
+    pub tmdb_image_url: String,
+    pub tvdb_url: String,
+    pub omdb_url: String,
 }
 
 impl Default for Config {
@@ -28,6 +33,10 @@ impl Default for Config {
             trusted_proxies: String::new(),
             network: String::new(),
             media_dir: PathBuf::from("/media"),
+            tmdb_url: "https://api.themoviedb.org/3".into(),
+            tmdb_image_url: "https://image.tmdb.org/t/p".into(),
+            tvdb_url: "https://api4.thetvdb.com/v4".into(),
+            omdb_url: "https://www.omdbapi.com".into(),
         }
     }
 }

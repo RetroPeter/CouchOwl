@@ -16,6 +16,28 @@ pub struct MediaInfo {
     pub video: Option<Video>,
     pub audio: Vec<Audio>,
     pub subtitles: Vec<Subtitle>,
+    pub chapters: Vec<Chapter>,
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Chapter {
+    pub start_s: f64,
+    pub title: Option<String>,
+}
+
+/// Was in einem Musikstück steht (von Picard oder einem anderen Programm eingetragen)
+#[derive(Debug, Default, PartialEq)]
+pub struct AudioTags {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub album_artist: Option<String>,
+    pub track_no: Option<i64>,
+    pub disc_no: Option<i64>,
+    pub year: Option<i64>,
+    pub genre: Option<String>,
+    pub duration_s: Option<f64>,
+    pub codec: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -49,12 +71,23 @@ struct Raw {
     format: Option<RawFormat>,
     #[serde(default)]
     streams: Vec<RawStream>,
+    #[serde(default)]
+    chapters: Vec<RawChapter>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct RawChapter {
+    start_time: Option<String>,
+    tags: Tags,
 }
 
 #[derive(Deserialize)]
 struct RawFormat {
     duration: Option<String>,
     format_name: Option<String>,
+    #[serde(default)]
+    tags: Tags,
 }
 
 #[derive(Deserialize, Default)]
@@ -66,16 +99,31 @@ struct RawStream {
     height: Option<i64>,
     channels: Option<i64>,
     color_transfer: Option<String>,
-    tags: RawTags,
+    tags: Tags,
     disposition: RawDisposition,
     side_data_list: Vec<RawSideData>,
 }
 
+/// Die Namen der Felder schreibt jedes Format anders groß („ARTIST“, „Artist“, „artist“).
 #[derive(Deserialize, Default)]
-#[serde(default)]
-struct RawTags {
-    language: Option<String>,
-    title: Option<String>,
+#[serde(transparent)]
+struct Tags(std::collections::HashMap<String, serde_json::Value>);
+
+impl Tags {
+    fn get(&self, names: &[&str]) -> Option<String> {
+        self.0
+            .iter()
+            .find(|(key, _)| names.iter().any(|n| key.eq_ignore_ascii_case(n)))
+            .and_then(|(_, value)| value.as_str())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned)
+    }
+
+    /// „3“ oder „3/12“ → 3
+    fn number(&self, names: &[&str]) -> Option<i64> {
+        self.get(names)?.split('/').next()?.trim().parse().ok()
+    }
 }
 
 #[derive(Deserialize, Default)]
@@ -109,7 +157,8 @@ pub fn parse(json: &str) -> Option<MediaInfo> {
     for s in raw.streams {
         let codec = s.codec_name.unwrap_or_default();
         // „und“ heißt bei ffprobe: Sprache nicht angegeben
-        let language = s.tags.language.filter(|l| l != "und");
+        let language = s.tags.get(&["language"]).filter(|l| l != "und");
+        let title = s.tags.get(&["title"]);
         match s.codec_type.as_str() {
             // Eingebettete Coverbilder zählen als Videospur, sind aber keine
             "video" if info.video.is_none() && s.disposition.attached_pic == 0 => {
@@ -134,27 +183,78 @@ pub fn parse(json: &str) -> Option<MediaInfo> {
                 codec,
                 channels: s.channels.unwrap_or(0),
                 language,
-                title: s.tags.title,
+                title,
                 default: s.disposition.default == 1,
             }),
             "subtitle" => info.subtitles.push(Subtitle {
                 codec,
                 language,
-                title: s.tags.title,
+                title,
                 forced: s.disposition.forced == 1,
             }),
             _ => {}
         }
     }
+    info.chapters = raw
+        .chapters
+        .into_iter()
+        .filter_map(|c| {
+            Some(Chapter {
+                start_s: c.start_time?.parse().ok()?,
+                title: c.tags.get(&["title"]),
+            })
+        })
+        .collect();
     Some(info)
+}
+
+/// Liest die Angaben eines Musikstücks aus derselben Ausgabe. Bei Ogg und Opus stehen sie
+/// an der Tonspur statt an der Datei.
+pub fn parse_tags(json: &str) -> Option<AudioTags> {
+    let raw: Raw = serde_json::from_str(json).ok()?;
+    let audio = raw.streams.iter().find(|s| s.codec_type == "audio")?;
+    let format = raw.format.as_ref();
+    let get = |names: &[&str]| {
+        format
+            .and_then(|f| f.tags.get(names))
+            .or_else(|| audio.tags.get(names))
+    };
+    let number = |names: &[&str]| {
+        format
+            .and_then(|f| f.tags.number(names))
+            .or_else(|| audio.tags.number(names))
+    };
+    Some(AudioTags {
+        title: get(&["title"]),
+        artist: get(&["artist"]),
+        album: get(&["album"]),
+        album_artist: get(&["album_artist", "albumartist", "album artist"]),
+        track_no: number(&["track", "tracknumber"]),
+        disc_no: number(&["disc", "discnumber"]),
+        year: get(&["date", "year", "originaldate"])
+            .and_then(|d| d.get(..4)?.parse().ok())
+            .filter(|y| (1000..=2200).contains(y)),
+        genre: get(&["genre"]),
+        duration_s: format.and_then(|f| f.duration.as_deref()?.parse().ok()),
+        codec: audio.codec_name.clone(),
+    })
 }
 
 /// Fragt `ffprobe`. `None`: Programm fehlt, Datei unlesbar oder keine Mediendatei.
 pub async fn run(file: &Path) -> Option<MediaInfo> {
+    parse(&output(file).await?)
+}
+
+/// Wie [`run`], für Musik.
+pub async fn tags(file: &Path) -> Option<AudioTags> {
+    parse_tags(&output(file).await?)
+}
+
+async fn output(file: &Path) -> Option<String> {
     let mut command = tokio::process::Command::new("ffprobe");
     command
         .args(["-v", "quiet", "-print_format", "json"])
-        .args(["-show_format", "-show_streams"])
+        .args(["-show_format", "-show_streams", "-show_chapters"])
         .arg(file)
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
@@ -165,7 +265,7 @@ pub async fn run(file: &Path) -> Option<MediaInfo> {
     if !output.status.success() {
         return None;
     }
-    parse(std::str::from_utf8(&output.stdout).ok()?)
+    String::from_utf8(output.stdout).ok()
 }
 
 /// Gibt es `ffprobe` auf diesem System?
@@ -249,5 +349,43 @@ mod tests {
         assert_eq!(info.audio[0].language, None);
         assert_eq!(info.duration_s, None);
         assert_eq!(parse("kein json"), None);
+    }
+
+    #[test]
+    fn chapters_and_music_tags() {
+        let info = parse(
+            r#"{"streams":[],"chapters":[
+                {"start_time":"0.000000","tags":{"title":"Anfang"}},
+                {"start_time":"612.500000","tags":{}},
+                {"tags":{"title":"ohne Zeit"}}
+            ]}"#,
+        )
+        .unwrap();
+        assert_eq!(info.chapters.len(), 2);
+        assert_eq!(info.chapters[0].title.as_deref(), Some("Anfang"));
+        assert_eq!(
+            (info.chapters[1].start_s, &info.chapters[1].title),
+            (612.5, &None)
+        );
+
+        // FLAC schreibt die Namen groß, die Nummer als „3/12“
+        let tags = parse_tags(
+            r#"{"format":{"duration":"239.4","tags":{"ARTIST":"Vektor 84","ALBUM":"Blaue Stunde",
+                "TITLE":"Spiegelsee","track":"3/12","DATE":"2024-03-01","album_artist":"Vektor 84"}},
+               "streams":[{"codec_type":"audio","codec_name":"flac"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(tags.title.as_deref(), Some("Spiegelsee"));
+        assert_eq!((tags.track_no, tags.year), (Some(3), Some(2024)));
+        assert_eq!(tags.codec.as_deref(), Some("flac"));
+        // Ogg: Angaben an der Tonspur
+        let tags = parse_tags(
+            r#"{"format":{"duration":"10"},
+               "streams":[{"codec_type":"audio","codec_name":"opus","tags":{"Artist":"Ida Sand"}}]}"#,
+        )
+        .unwrap();
+        assert_eq!(tags.artist.as_deref(), Some("Ida Sand"));
+        // Ein Video ohne Tonspur ist kein Musikstück
+        assert_eq!(parse_tags(r#"{"streams":[{"codec_type":"video"}]}"#), None);
     }
 }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../core/media.dart';
+import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import 'music_page.dart';
 import 'play_actions.dart';
 
 /// Ohne Plakat steht der Name auf der Fläche.
@@ -117,7 +119,7 @@ class ForYou extends StatelessWidget {
           ),
         ),
         // „Weiterschauen“ erscheint, sobald etwas angefangen ist
-        if (resume.isNotEmpty) ...[
+        if (resume.isNotEmpty && context.app.settings.homeContinue) ...[
           Padding(
             padding: EdgeInsets.fromLTRB(edge, 36, edge, 14),
             child: RowHeading(
@@ -142,20 +144,7 @@ class ForYou extends StatelessWidget {
             onPlay: onPlay,
           ),
         ],
-        // Die Musikreihe des Entwurfs kommt mit der Musik; bis dahin leere Flächen
-        Padding(
-          padding: EdgeInsets.fromLTRB(edge, 36, edge, 14),
-          child: RowHeading(
-            l.musicMatching,
-            trailing: Text(l.musicMatchingSub, style: muted),
-          ),
-        ),
-        BlankRow(
-          edge: edge,
-          height: 172,
-          count: 8,
-          builder: (_) => const Blank(width: 172, height: 172),
-        ),
+        if (context.app.settings.homeMusic) HomeMusicRow(edge: edge),
       ],
     );
   }

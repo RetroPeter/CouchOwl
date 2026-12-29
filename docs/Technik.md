@@ -55,9 +55,30 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 
 - Der Player ist noch auf keinem echten Gerät gelaufen. Im Browser spielt er nur, was der Browser
   kennt; MKV mit HEVC oder DTS braucht die App oder später die Transkodierung.
-- Suche, Musik, Trailer, Kapitel und Extras; die übrigen Bereiche der Einstellungen.
-- TMDB und OMDb: Metadaten für Titel ohne NFO, Plakate ohne Schriftzug für die Plakatwand, Besetzung.
-- Eigene Metadaten-Datei schreiben und Jellyfin-NFO aufräumen; das wartet auf den Projektnamen.
+- Der Abgleich mit TMDB, TheTVDB und OMDb ist gegen nachgebaute Antworten getestet
+  (`server/tests/metadata.rs`), noch nicht gegen die Dienste selbst.
+- Musik spielt nur, solange die App offen ist. Bilder, die nur in der Musikdatei stecken, liest
+  der Server nicht (im Image liegt `ffprobe`, kein `ffmpeg`).
+- Playlists, Favoriten, Mischungen; Sicherung aus der App zurückspielen; Transkodierung;
+  Fernseher.
+
+## Seit 0.0.2
+
+- **Quellen:** `server/src/meta/`. Jede Quelle liefert dieselbe Form (`Candidate`, `Details`).
+  `apply.rs` übernimmt Feld für Feld und lässt gesperrte Felder stehen. Bilder lädt nur der
+  Server, nur von den Rechnern der Quellen, ohne Weiterleitungen, und legt sie unter
+  `images` im Datenordner ab. Ein Bild neben der Mediendatei hat Vorrang.
+- **Schlüssel:** in der Tabelle `settings` (`metadata`). `GET /settings/metadata` nennt nur, ob
+  einer da ist. Der Schlüssel des Projekts für TheTVDB kommt beim Bauen über
+  `COUCHOWL_TVDB_KEY` ins Programm.
+- **Eigene Datei:** `couchowl.json` (`server/src/sidecar.rs`). Sie gilt beim Einlesen ganz und
+  vor der NFO und trägt auch die Sperren. NFO werden nur dort entfernt, wo diese Datei liegt.
+- **Musik:** `tracks` und `albums`; Angaben über `ffprobe`, ohne Angaben aus den Ordnern
+  („Künstler/Album/Stück“).
+- **Karten:** je eine für Datei, Extra oder Musikstück; eine Karte öffnet nie etwas anderes.
+- **Aufgaben:** `scan`, `enrich`, `files` unter `/tasks`; Stand im Arbeitsspeicher.
+- **Sicherung:** `VACUUM INTO` nach `backups` im Datenordner, täglich und auf Knopfdruck, die
+  letzten zehn bleiben.
 
 ## Einlesen: was der Server schützt
 

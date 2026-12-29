@@ -93,14 +93,14 @@ pub struct LoginPage {
     wall: Vec<String>,
 }
 
-/// Die Bilder der Wand für diese Anfrage, als Pfade ab dem Medienordner. Leer außerhalb
+/// Die Bilder der Wand für diese Anfrage, als vollständige Pfade. Leer außerhalb
 /// des Heimnetzes, wenn die Wand aus ist oder die Bibliothek zu wenige Titel hat.
 async fn wall_files(state: &AppState, settings: LoginPageSettings) -> ApiResult<Vec<String>> {
     if !settings.show_wall {
         return Ok(Vec::new());
     }
     Ok(wall::build(
-        wall::candidates(&state.db).await?,
+        wall::candidates(state).await?,
         settings.wall_max_age,
         settings.wall_min_titles,
         // Jeden Tag neu gemischt
@@ -143,7 +143,7 @@ pub async fn wall_image(
     let Some(file) = wall_files(&state, settings).await?.into_iter().nth(index) else {
         return Err(missing);
     };
-    let mut response = ServeFile::new(state.cfg.media_dir.join(file))
+    let mut response = ServeFile::new(file)
         .oneshot(Request::from_parts(parts, body))
         .await
         .map_err(|_| ApiError::INTERNAL)?

@@ -40,6 +40,7 @@ async fn main() {
         }
     };
 
+    tokio::spawn(couchowl::routes::backups::daily(state.clone()));
     let bind = state.cfg.bind.clone();
     let listener = match tokio::net::TcpListener::bind(&bind).await {
         Ok(l) => l,

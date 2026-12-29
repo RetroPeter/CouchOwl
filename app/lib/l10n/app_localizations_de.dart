@@ -769,4 +769,619 @@ class LDe extends L {
 
   @override
   String get err_invalid_position => 'Der Stand ließ sich nicht speichern.';
+
+  @override
+  String get close => 'Schließen';
+
+  @override
+  String get save => 'Speichern';
+
+  @override
+  String get saved => 'Gespeichert.';
+
+  @override
+  String get kindMovie => 'Film';
+
+  @override
+  String get kindShow => 'Serie';
+
+  @override
+  String get creator => 'Idee';
+
+  @override
+  String get writer => 'Buch';
+
+  @override
+  String chapterNumber(int number) {
+    return 'Kapitel $number';
+  }
+
+  @override
+  String chapterNamed(int number, String name) {
+    return 'Kapitel $number „$name“';
+  }
+
+  @override
+  String get fileNotWritable =>
+      'Übernommen. Die Metadaten-Datei ließ sich nicht schreiben: Der Medienordner ist nur lesbar.';
+
+  @override
+  String get matchOnline => 'Online abgleichen';
+
+  @override
+  String matchProgress(int current, int total) {
+    return 'Abgleich prüfen · $current von $total';
+  }
+
+  @override
+  String get matchTvdbShows => 'TheTVDB (nur Serien)';
+
+  @override
+  String get matchLocalNfo => 'NFO lokal';
+
+  @override
+  String get matchSearchHint => 'Suche nach Titel oder ID';
+
+  @override
+  String get matchSearchIds =>
+      'Auch möglich: tmdb:12345, tvdb:12345 oder tt1234567';
+
+  @override
+  String get matchNoKeys =>
+      'Noch ist kein Schlüssel für eine Quelle eingetragen. Das geht unter Einstellungen › Metadaten-Quellen.';
+
+  @override
+  String get matchNoHits =>
+      'Keine Treffer. Versuche es ohne Jahr oder mit dem Originaltitel.';
+
+  @override
+  String get matchExact => 'Titel + Jahr passen';
+
+  @override
+  String get matchTitleOnly => 'nur Titel ähnlich';
+
+  @override
+  String get matchCompare => 'Vergleich';
+
+  @override
+  String get matchSameHidden => 'gleiche Werte ausgeblendet';
+
+  @override
+  String get matchShowAll => 'Alle Felder zeigen';
+
+  @override
+  String get matchPickHit => 'Links einen Treffer wählen.';
+
+  @override
+  String get matchNothingNew =>
+      'Die Quelle weiß nichts, was hier nicht schon steht.';
+
+  @override
+  String get matchNow => 'Jetzt';
+
+  @override
+  String matchNewFrom(String source) {
+    return 'Neu von $source';
+  }
+
+  @override
+  String get matchLocked => 'gesperrt, wird nicht geändert';
+
+  @override
+  String matchTake(String field) {
+    return '$field übernehmen';
+  }
+
+  @override
+  String get matchHasCover => 'vorhanden';
+
+  @override
+  String get matchNewCover => 'neues Bild';
+
+  @override
+  String matchCastMore(String names, int count) {
+    return '$names und $count weitere';
+  }
+
+  @override
+  String matchEpisodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Namen und Beschreibungen für $count Folgen',
+      one: 'Name und Beschreibung für 1 Folge',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get matchWriteFile => 'Metadaten-Datei neben die Datei schreiben';
+
+  @override
+  String get matchSkip => 'Überspringen';
+
+  @override
+  String matchApply(int count) {
+    return '$count übernehmen & weiter';
+  }
+
+  @override
+  String get fieldCover => 'Cover';
+
+  @override
+  String get fieldBackdrop => 'Hintergrundbild';
+
+  @override
+  String get fieldTitle => 'Titel';
+
+  @override
+  String get fieldOriginalTitle => 'Originaltitel';
+
+  @override
+  String get fieldYear => 'Jahr';
+
+  @override
+  String get fieldPlot => 'Beschreibung';
+
+  @override
+  String get fieldTagline => 'Untertitel des Films';
+
+  @override
+  String get fieldRatings => 'Bewertungen';
+
+  @override
+  String get fieldAge => 'Altersfreigabe';
+
+  @override
+  String get fieldRuntime => 'Laufzeit';
+
+  @override
+  String get fieldRuntimeMinutes => 'Laufzeit in Minuten';
+
+  @override
+  String get fieldPremiered => 'Erstveröffentlichung';
+
+  @override
+  String get fieldEpisodes => 'Folgen';
+
+  @override
+  String get editLockHint =>
+      'Ein geschlossenes Schloss schützt das Feld: Ein Abgleich ändert es dann nicht mehr. Was du hier änderst, schließt sein Schloss von selbst.';
+
+  @override
+  String get editCommaHint => 'Mehrere mit Komma trennen';
+
+  @override
+  String get editDateHint => 'JJJJ-MM-TT';
+
+  @override
+  String get editTrailerHint => 'Adresse mit https://';
+
+  @override
+  String get lockOpen => 'Sperre aufheben';
+
+  @override
+  String get lockClose => 'Feld sperren';
+
+  @override
+  String get searchAll => 'Alles';
+
+  @override
+  String get searchTitles => 'Filme & Serien';
+
+  @override
+  String get searchPeople => 'Personen';
+
+  @override
+  String get searchEpisodes => 'Folgen';
+
+  @override
+  String get searchNothing => 'Nichts gefunden.';
+
+  @override
+  String searchBest(String kind) {
+    return 'Bester Treffer · $kind';
+  }
+
+  @override
+  String searchPersonTitles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Titel in deiner Bibliothek',
+      one: '1 Titel in deiner Bibliothek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get musicDiscover => 'Entdecken';
+
+  @override
+  String get musicAlbums => 'Alben';
+
+  @override
+  String get musicArtists => 'Künstler';
+
+  @override
+  String get musicPlaylists => 'Playlists';
+
+  @override
+  String get musicMixes => 'Für dich gemischt';
+
+  @override
+  String get musicNew => 'Neu in der Sammlung';
+
+  @override
+  String get musicAllAlbums => 'Alle Alben';
+
+  @override
+  String get musicEmpty =>
+      'Noch keine Musik. Der Verwalter legt unter Einstellungen › Bibliotheken eine Bibliothek der Art „Musik“ an.';
+
+  @override
+  String musicAlbumCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Alben',
+      one: '1 Album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String musicTrackCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Stücke',
+      one: '1 Stück',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get musicNowPlaying => 'Jetzt läuft';
+
+  @override
+  String get musicNothing => 'Nichts läuft';
+
+  @override
+  String get musicPickAlbum => 'Wähle ein Album';
+
+  @override
+  String get musicFavorite => 'Favorit';
+
+  @override
+  String get musicLyrics => 'Songtext';
+
+  @override
+  String get musicShuffle => 'Zufällige Reihenfolge';
+
+  @override
+  String get musicPrevious => 'Zurück';
+
+  @override
+  String get musicNext => 'Weiter';
+
+  @override
+  String get musicAlbum => 'Album';
+
+  @override
+  String get musicSong => 'Song';
+
+  @override
+  String accountIntro(String username) {
+    return 'Angemeldet als $username.';
+  }
+
+  @override
+  String get changePassword => 'Passwort ändern';
+
+  @override
+  String get currentPassword => 'Aktuelles Passwort';
+
+  @override
+  String get newPassword => 'Neues Passwort';
+
+  @override
+  String get passwordChanged =>
+      'Passwort geändert. Auf anderen Geräten ist dieses Konto jetzt abgemeldet.';
+
+  @override
+  String get passwordChangeDisabled =>
+      'Für dieses Konto hat der Verwalter das Ändern des Passworts abgeschaltet.';
+
+  @override
+  String get playbackIntro => 'Gilt für den Player auf diesem Gerät.';
+
+  @override
+  String get autoplayNext => 'Nächste Folge von selbst';
+
+  @override
+  String get autoplayNextHint =>
+      'Nach dem Ende einer Folge läuft die nächste weiter.';
+
+  @override
+  String get preferredAudio => 'Tonspur';
+
+  @override
+  String get preferredAudioHint =>
+      'Diese Sprache wählt der Player, wenn die Datei sie hat.';
+
+  @override
+  String get preferredSubtitles => 'Untertitel';
+
+  @override
+  String get preferredSubtitlesHint =>
+      'In dieser Sprache einschalten, wenn die Datei sie hat.';
+
+  @override
+  String get languageOfFile => 'Wie die Datei';
+
+  @override
+  String get homeIntro => 'Welche Reihen „Für dich“ zeigt.';
+
+  @override
+  String get homeContinueHint => 'Angefangene Filme und Folgen.';
+
+  @override
+  String get homeMusicHint => 'Die neuesten Alben, sobald es Musik gibt.';
+
+  @override
+  String aboutIntro(String name) {
+    return '$name: selbst gehosteter Medienserver für Filme, Serien und Musik.';
+  }
+
+  @override
+  String get aboutApp => 'App';
+
+  @override
+  String get aboutServer => 'Server';
+
+  @override
+  String get aboutLicense => 'Lizenz';
+
+  @override
+  String get aboutSource => 'Quelltext';
+
+  @override
+  String get aboutAttribution =>
+      'Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch zertifiziert. Metadaten stammen außerdem von TheTVDB und OMDb; bitte erwäge, dort fehlende Angaben zu ergänzen oder die Dienste zu unterstützen.';
+
+  @override
+  String get aboutLicenses => 'Lizenzen der verwendeten Bausteine';
+
+  @override
+  String get sourcesIntro =>
+      'Schlüssel für die Dienste, von denen Beschreibungen, Besetzung, Bewertungen und Bilder kommen. Der Server zeigt einen Schlüssel nie wieder an.';
+
+  @override
+  String get sourceKey => 'Schlüssel (API-Key)';
+
+  @override
+  String get sourceKeyOwn => 'Eigener Schlüssel (API-Key)';
+
+  @override
+  String get sourceTvdbPin => 'PIN deines TheTVDB-Abos';
+
+  @override
+  String get sourceKeySet => 'Schlüssel eingetragen';
+
+  @override
+  String get sourceKeyMissing => 'Kein Schlüssel';
+
+  @override
+  String get sourceOk => 'Verbindung in Ordnung';
+
+  @override
+  String get sourceTmdbHint =>
+      'Kostenlos unter themoviedb.org › Einstellungen › API. Beide Arten von Schlüssel gehen. Liefert deutsche Texte, Besetzung, Bilder und Trailer.';
+
+  @override
+  String get sourceTvdbHint =>
+      'Für Serien. Ein Schlüssel gehört zu einem Projekt bei thetvdb.com. Verlangt er ein Abo, kommt die PIN aus deinem TheTVDB-Konto dazu.';
+
+  @override
+  String get sourceTvdbBuiltin =>
+      'Für Serien. Dieser Server bringt einen Schlüssel mit; ein eigener hat Vorrang. Verlangt der Schlüssel ein Abo, kommt die PIN aus deinem TheTVDB-Konto dazu.';
+
+  @override
+  String get sourceOmdbHint =>
+      'Kostenlos unter omdbapi.com. Liefert die Bewertungen von IMDb, Rotten Tomatoes und Metacritic.';
+
+  @override
+  String get sourceLanguage => 'Sprache der Texte';
+
+  @override
+  String get sourceLanguageHint =>
+      'In dieser Sprache holt der Server Titel und Beschreibungen.';
+
+  @override
+  String get sourcesTest => 'Verbindung prüfen';
+
+  @override
+  String get matchingIntro =>
+      'Titel mit dem Netz abgleichen und die eigene Metadaten-Datei pflegen. Gesperrte Felder ändert kein Abgleich.';
+
+  @override
+  String matchOpenTitles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Titel ohne Metadaten',
+      one: '1 Titel ohne Metadaten',
+      zero: 'Alle Titel haben Metadaten',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get matchOpenHint =>
+      'Der Reihe nach prüfen: Treffer wählen, Felder anhaken, übernehmen.';
+
+  @override
+  String get matchStart => 'Abgleich starten';
+
+  @override
+  String get taskScan => 'Alle Bibliotheken einlesen';
+
+  @override
+  String get taskEnrich => 'Mit bekannten Nummern ergänzen';
+
+  @override
+  String get taskEnrichHint =>
+      'Für Titel, deren Nummer bei TMDB, IMDb oder TheTVDB schon bekannt ist (aus NFO oder Ordnername). Füllt nur leere Felder.';
+
+  @override
+  String get taskFiles => 'Metadaten-Dateien schreiben';
+
+  @override
+  String get taskFilesHint =>
+      'Legt für jeden Titel couchowl.json neben die Medien. Braucht Schreibrecht auf den Medienordnern.';
+
+  @override
+  String get taskRun => 'Starten';
+
+  @override
+  String get taskStarted => 'Gestartet. Den Stand zeigt „Laufende Aufgaben“.';
+
+  @override
+  String get nfoClean => 'Alte NFO-Dateien aufräumen';
+
+  @override
+  String get nfoCleanHint =>
+      'Entfernt die NFO von Jellyfin bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.';
+
+  @override
+  String get nfoPreview => 'Vorschau';
+
+  @override
+  String get nfoNothing =>
+      'Es gibt keine NFO, die eine eigene Metadaten-Datei abgelöst hat.';
+
+  @override
+  String nfoConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count NFO-Dateien entfernen?',
+      one: '1 NFO-Datei entfernen?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nfoConfirmText =>
+      'Die Dateien werden von der Platte gelöscht. Die Angaben stehen in den Metadaten-Dateien daneben.';
+
+  @override
+  String nfoDeleted(int deleted, int failed) {
+    return '$deleted entfernt, $failed nicht löschbar.';
+  }
+
+  @override
+  String get usersIntro =>
+      'Jedes Konto hat seinen eigenen Stand, seine Merkliste und seine Einstellungen.';
+
+  @override
+  String get userAdd => 'Konto anlegen';
+
+  @override
+  String get userEdit => 'Konto ändern';
+
+  @override
+  String get userPasswordHint => 'Leer lassen, um es nicht zu ändern';
+
+  @override
+  String get userMayChangePassword => 'Darf das eigene Passwort ändern';
+
+  @override
+  String userDeleteConfirm(String name) {
+    return 'Konto „$name“ entfernen?';
+  }
+
+  @override
+  String get userDeleteHint =>
+      'Stand, Merkliste und Einstellungen dieses Kontos gehen verloren.';
+
+  @override
+  String get tasksIntro => 'Arbeiten, die der Server im Hintergrund erledigt.';
+
+  @override
+  String get taskNever => 'Noch nicht gelaufen';
+
+  @override
+  String taskProgress(int done, int total) {
+    return '$done von $total';
+  }
+
+  @override
+  String taskDone(int done, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: 'Fertig: $done erledigt, $skipped übersprungen',
+      zero: 'Fertig: $done erledigt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupIntro =>
+      'Kopien der Datenbank im Ordner „backups“ neben der Datenbank. Jeden Tag entsteht eine von selbst, die letzten zehn bleiben.';
+
+  @override
+  String get backupNow => 'Jetzt sichern';
+
+  @override
+  String get backupNone => 'Noch keine Sicherung.';
+
+  @override
+  String get backupRestoreHint =>
+      'Zurückspielen: Server anhalten, die gewünschte Sicherung als server.db in den Datenordner legen, Server starten. Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.';
+
+  @override
+  String get err_no_key => 'Für diese Quelle ist kein Schlüssel eingetragen.';
+
+  @override
+  String get err_invalid_key => 'Die Quelle lehnt den Schlüssel ab.';
+
+  @override
+  String get err_rate_limited =>
+      'Die Quelle bremst gerade: zu viele Anfragen. Später noch einmal.';
+
+  @override
+  String get err_source_unreachable => 'Die Quelle antwortet nicht.';
+
+  @override
+  String get err_invalid_value => 'Ein Wert passt nicht.';
+
+  @override
+  String get err_invalid_field => 'Dieses Feld gibt es nicht.';
+
+  @override
+  String get err_invalid_query => 'Der Suchtext ist zu lang.';
+
+  @override
+  String get err_task_running => 'Diese Aufgabe läuft schon.';
+
+  @override
+  String get err_wrong_password => 'Das aktuelle Passwort stimmt nicht.';
+
+  @override
+  String get err_password_change_disabled =>
+      'Für dieses Konto ist das Ändern des Passworts abgeschaltet.';
+
+  @override
+  String get err_cannot_demote_self =>
+      'Du kannst dir die Verwalter-Rolle nicht selbst nehmen.';
+
+  @override
+  String get err_cannot_delete_self =>
+      'Das eigene Konto lässt sich nicht entfernen.';
+
+  @override
+  String get err_user_not_found => 'Dieses Konto gibt es nicht mehr.';
 }

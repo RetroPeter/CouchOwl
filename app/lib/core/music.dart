@@ -1,0 +1,264 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:media_kit/media_kit.dart';
+
+import 'api.dart';
+import 'models.dart';
+
+/// Ein Album der Musikbibliothek (`/music/albums`).
+class Album {
+  Album.fromJson(Json j)
+    : id = j['id'] as int,
+      name = j['name'] as String,
+      artist = j['artist'] as String,
+      year = j['year'] as int?,
+      hasCover = j['has_cover'] as bool? ?? false,
+      tracks = j['tracks'] as int? ?? 0,
+      addedAt = j['added_at'] as int? ?? 0;
+
+  final int id;
+  final String name;
+  final String artist;
+  final int? year;
+  final bool hasCover;
+  final int tracks;
+  final int addedAt;
+
+  String get coverPath => '/music/albums/$id/cover';
+}
+
+class Track {
+  Track.fromJson(Json j)
+    : id = j['id'] as int,
+      title = j['title'] as String,
+      artist = j['artist'] as String,
+      discNo = j['disc_no'] as int? ?? 1,
+      trackNo = j['track_no'] as int?,
+      durationS = (j['duration_s'] as num?)?.toDouble(),
+      codec = j['codec'] as String?;
+
+  final int id;
+  final String title;
+  final String artist;
+  final int discNo;
+  final int? trackNo;
+  final double? durationS;
+  final String? codec;
+}
+
+/// „3:59“
+String trackClock(double? seconds) {
+  if (seconds == null) return '';
+  final total = seconds.round();
+  return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+}
+
+/// Ein Stück in der Warteschlange, mit seinem Album für Bild und Namen.
+class QueueItem {
+  const QueueItem(this.track, this.album);
+
+  final Track track;
+  final Album album;
+}
+
+/// Was den Ton tatsächlich abspielt. Tests setzen eine Attrappe ein: Der echte Kern
+/// braucht das Gerät.
+abstract class AudioEngine {
+  Stream<Duration> get position;
+  Stream<Duration> get duration;
+  Stream<bool> get playing;
+  Stream<bool> get completed;
+  Future<void> open(String url, Map<String, String>? headers);
+  Future<void> play();
+  Future<void> pause();
+  Future<void> seek(Duration to);
+  Future<void> dispose();
+}
+
+class _MediaKitEngine implements AudioEngine {
+  final _player = Player();
+
+  @override
+  Stream<Duration> get position => _player.stream.position;
+  @override
+  Stream<Duration> get duration => _player.stream.duration;
+  @override
+  Stream<bool> get playing => _player.stream.playing;
+  @override
+  Stream<bool> get completed => _player.stream.completed;
+  @override
+  Future<void> open(String url, Map<String, String>? headers) =>
+      _player.open(Media(url, httpHeaders: headers));
+  @override
+  Future<void> play() => _player.play();
+  @override
+  Future<void> pause() => _player.pause();
+  @override
+  Future<void> seek(Duration to) => _player.seek(to);
+  @override
+  Future<void> dispose() => _player.dispose();
+}
+
+AudioEngine Function() audioEngineBuilder = _MediaKitEngine.new;
+
+/// Der Musik-Player der App: eine Warteschlange, die über alle Seiten hinweg weiterläuft.
+// shortcut: spielt nur, solange die App offen ist; Wiedergabe im Hintergrund mit
+// Bedienung auf dem Sperrbildschirm braucht einen eigenen Dienst je Plattform.
+class MusicPlayer extends ChangeNotifier {
+  MusicPlayer._();
+
+  static final instance = MusicPlayer._();
+
+  AudioEngine? _engine;
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  Api? _api;
+
+  List<QueueItem> _queue = const [];
+  int _index = 0;
+  bool playing = false;
+  bool shuffle = false;
+  Duration position = Duration.zero;
+  Duration duration = Duration.zero;
+  String? error;
+
+  List<QueueItem> get queue => _queue;
+  QueueItem? get current => _index < _queue.length ? _queue[_index] : null;
+
+  /// Was nach dem laufenden Stück kommt
+  List<QueueItem> get upNext =>
+      _index + 1 < _queue.length ? _queue.sublist(_index + 1) : const [];
+
+  double get progress => duration > Duration.zero
+      ? (position.inMilliseconds / duration.inMilliseconds).clamp(0, 1)
+      : 0;
+
+  AudioEngine _start() {
+    final engine = audioEngineBuilder();
+    void on<T>(Stream<T> stream, void Function(T) apply) => _subscriptions.add(
+      stream.listen((value) {
+        apply(value);
+        notifyListeners();
+      }),
+    );
+    on(engine.position, (v) => position = v);
+    on(engine.duration, (v) => duration = v);
+    on(engine.playing, (v) => playing = v);
+    on(engine.completed, (done) {
+      if (done) unawaited(next());
+    });
+    return engine;
+  }
+
+  /// Spielt die Stücke ab [start]; ersetzt die Warteschlange.
+  Future<void> playQueue(
+    Api api,
+    List<QueueItem> items, {
+    int start = 0,
+  }) async {
+    if (items.isEmpty) return;
+    _api = api;
+    _queue = List.of(items);
+    if (shuffle) {
+      final first = _queue.removeAt(start);
+      _queue
+        ..shuffle(Random())
+        ..insert(0, first);
+      start = 0;
+    }
+    _index = start;
+    await _open();
+  }
+
+  Future<void> _open() async {
+    final item = current;
+    final api = _api;
+    if (item == null || api == null) return;
+    error = null;
+    position = duration = Duration.zero;
+    notifyListeners();
+    try {
+      // Eine Karte nur für dieses Stück, wie beim Film
+      final ticket =
+          (await api.post<Json>('/tracks/${item.track.id}/ticket'))['ticket']
+              as String;
+      // Inzwischen ein anderes Stück gewählt
+      if (!identical(current, item)) return;
+      final url = '${api.baseUrl}/tracks/${item.track.id}/stream';
+      final engine = _engine ??= _start();
+      await engine.open(
+        kIsWeb ? '$url?ticket=$ticket' : url,
+        kIsWeb ? null : {'x-stream-ticket': ticket},
+      );
+      await engine.play();
+    } on ApiException catch (e) {
+      error = e.code;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggle() async {
+    final engine = _engine;
+    if (engine == null) return;
+    await (playing ? engine.pause() : engine.play());
+  }
+
+  Future<void> next() async {
+    if (_index + 1 >= _queue.length) {
+      playing = false;
+      notifyListeners();
+      return;
+    }
+    _index++;
+    await _open();
+  }
+
+  /// Zurück zum Anfang des Stücks; kurz nach dem Anfang zum Stück davor.
+  Future<void> previous() async {
+    if (position > const Duration(seconds: 3) || _index == 0) {
+      await _engine?.seek(Duration.zero);
+      return;
+    }
+    _index--;
+    await _open();
+  }
+
+  Future<void> jumpTo(int queueIndex) async {
+    if (queueIndex < 0 || queueIndex >= _queue.length) return;
+    _index = queueIndex;
+    await _open();
+  }
+
+  Future<void> seek(double fraction) async {
+    await _engine?.seek(duration * fraction.clamp(0, 1));
+  }
+
+  /// Mischt, was nach dem laufenden Stück kommt, oder stellt nichts zurück: Die
+  /// ursprüngliche Reihenfolge kennt nur das Album.
+  void toggleShuffle() {
+    shuffle = !shuffle;
+    if (shuffle && _queue.length > _index + 2) {
+      final rest = _queue.sublist(_index + 1)..shuffle(Random());
+      _queue = [..._queue.sublist(0, _index + 1), ...rest];
+    }
+    notifyListeners();
+  }
+
+  /// Beim Abmelden: nichts vom vorigen Konto läuft weiter.
+  Future<void> stop() async {
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+    await _engine?.dispose();
+    _engine = null;
+    _api = null;
+    _queue = const [];
+    _index = 0;
+    playing = false;
+    position = duration = Duration.zero;
+    error = null;
+    notifyListeners();
+  }
+}

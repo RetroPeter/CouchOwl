@@ -21,8 +21,9 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the very beginning (version 0.0.1). A lot is still missing, and the player has
-> not been tried on a real device yet. It is not meant for everyday use yet.
+> CouchOwl is at the beginning (version 0.0.2). The player has not been tried on a real device
+> yet, and matching against TMDB, TheTVDB and OMDb has only been tested against rebuilt
+> responses of those services. It is not meant for everyday use yet.
 
 <p align="center"><img src="docs/screenshots/web-de.png" width="760" alt="Web interface: home"></p>
 
@@ -36,6 +37,20 @@
   nothing in your files.
 - **Reuses existing metadata:** the server reads the NFO files and images Jellyfin placed next to
   the files (title, description, age rating, genres, poster, backdrop, episode images).
+- **Metadata from the internet:** matching against TMDB, TheTVDB and OMDb. You pick the result
+  and tick field by field what gets applied: description, cast, ratings, images, trailer,
+  episode names. Titles with a known ID can be completed by the server on request, without
+  overwriting anything.
+- **Edit and lock:** change details by hand. A locked field is no longer changed by matching.
+- **Own metadata file:** the server writes `couchowl.json` next to the movie or show and reads
+  it again when scanning. The old NFO files can then be removed at the push of a button, with
+  a preview.
+- **Music:** its own library, albums and artists from the tags in the files (for example
+  written by MusicBrainz Picard), queue, shuffle.
+- **Search across everything:** movies, shows, episodes, people, albums and tracks.
+- **Trailers, chapters and extras:** trailer next to the movie or from the internet, jump to a
+  chapter, bonus material from the usual folders (`Trailers`, `Featurettes` …).
+- **Administration:** users, background tasks with progress, daily backup of the database.
 - **Playback without conversion (direct play):** the file reaches the device unchanged. The app
   plays it with a built-in playback engine, with a choice of audio track and subtitles.
 - **Continue watching:** position per account, resume where you stopped, "up next" for shows,
@@ -52,13 +67,14 @@
 
 **What is still missing**
 
-- Metadata from the internet (TMDB, TVDB, OMDb) and editing by hand
-- Search
-- Music
 - Conversion for devices that cannot play a format (transcoding). In the browser only formats
   the browser itself knows will play.
 - TV app
-- Backups, management of running tasks, more settings
+- Music in the background with lock-screen controls; cover art that only exists inside the
+  music file (a `cover.jpg` in the album folder is shown)
+- Playlists, favourites and mixes for music
+- Restoring a backup from the app (by hand: stop the server, put the backup into the `config`
+  folder as `server.db`)
 
 ## Installation
 
@@ -111,8 +127,11 @@ folders, then run `docker compose up -d`.
 
 **The app** only talks to your own server. No ads, no usage analytics, no crash reports.
 
-**The server** collects no data for third parties and fetches nothing from the internet in this
-version. On every sign-in and every failed attempt it writes user name and IP address to its
+**The server** collects no data for third parties. It only goes online if the administrator
+has entered keys for metadata sources, and then only to TMDB, TheTVDB and OMDb: it sends the
+title or ID of a movie or show and fetches texts and images. The images are then served by
+your own server; the app loads nothing from other hosts. A trailer from the internet only opens
+on a tap, outside the app. On every sign-in and every failed attempt it writes user name and IP address to its
 log; the entries stay as long as Docker keeps the container log.
 
 ## Build (GitHub Actions)

@@ -40,7 +40,11 @@ class LibraryHeader extends StatelessWidget {
     required this.titles,
     required this.count,
     required this.layout,
+    this.onSearch,
   });
+
+  /// Öffnet die Suche über alles (Knopf im Kopf am Handy)
+  final VoidCallback? onSearch;
 
   /// Wie viele Titel nach den Filtern bleiben, ausgeschrieben („8 Filme“)
   final String count;
@@ -156,8 +160,15 @@ class LibraryHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                // Die Suche braucht erst die Suche auf dem Server
-                const NotYet(child: _Round(Icons.search)),
+                Semantics(
+                  button: true,
+                  label: l.navSearch,
+                  child: InkWell(
+                    onTap: onSearch,
+                    customBorder: const CircleBorder(),
+                    child: const _Round(Icons.search),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 sortMenu,
               ],

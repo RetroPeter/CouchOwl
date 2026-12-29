@@ -1,6 +1,11 @@
+pub mod backups;
 pub mod libraries;
 pub mod login_page;
+pub mod metadata;
+pub mod music;
 pub mod playback;
+pub mod search;
 pub mod system;
+pub mod tasks;
 pub mod titles;
 pub mod users;

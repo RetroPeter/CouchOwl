@@ -20,11 +20,22 @@ be presented as the original.
 
 | Bestandteil / Component | Lizenz / License |
 | --- | --- |
-| Rust-Bibliotheken des Servers / Rust libraries of the server (axum, tokio, sqlx, serde, image, argon2, roxmltree u. a.) | MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 (je Paket, siehe `cargo metadata` / per package) |
+| Rust-Bibliotheken des Servers / Rust libraries of the server (axum, tokio, sqlx, serde, image, argon2, roxmltree, reqwest, rustls u. a.) | MIT, Apache-2.0, BSD, ISC, Zlib, Unicode-3.0 (je Paket, siehe `cargo metadata` / per package) |
 | SQLite (in den Server eingebaut / bundled) | Public Domain |
 | Schrift Manrope in der App / Manrope font in the app (`app/assets/licenses`) | SIL Open Font License 1.1 |
 | Schrift Fredoka im Schriftzug des Logos, als Formen / Fredoka font in the wordmark of the logo, as outlines | SIL Open Font License 1.1 |
 | media_kit (Abspielen in der App / playback in the app) | MIT |
 | mpv (libmpv) und FFmpeg, von media_kit mitgeliefert / shipped by media_kit (`media_kit_libs_video`) | je nach Bau LGPL-2.1 oder neuer bzw. GPL-2.0 oder neuer / depending on the build LGPL-2.1-or-later or GPL-2.0-or-later |
 | FFmpeg (ffprobe) samt Bibliotheken aus Debian 12 im Docker-Image des Servers / FFmpeg (ffprobe) with its libraries from Debian 12 in the server's Docker image | GPL-2.0 oder neuer und die Lizenzen der einzelnen Bibliotheken; Quelltexte bei Debian (`apt-get source ffmpeg`) / GPL-2.0-or-later and the licences of the individual libraries; sources at Debian |
-| Flutter und Dart-Pakete der App / Flutter and Dart packages of the app (dio, shared_preferences, flutter_secure_storage, package_info_plus u. a.) | BSD-3-Clause, MIT, Apache-2.0 (je Paket / per package, siehe `pubspec.lock`) |
+| Flutter und Dart-Pakete der App / Flutter and Dart packages of the app (dio, shared_preferences, flutter_secure_storage, package_info_plus, url_launcher u. a.) | BSD-3-Clause, MIT, Apache-2.0 (je Paket / per package, siehe `pubspec.lock`) |
+
+## Metadaten-Quellen / Metadata sources
+
+Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch
+zertifiziert. Metadaten stammen außerdem von TheTVDB und OMDb, sofern der Betreiber eines
+Servers dafür Schlüssel einträgt. Die Inhalte dieser Dienste gehören nicht zu CouchOwl und
+unterliegen deren Bedingungen.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata is also
+provided by TheTVDB and OMDb if the operator of a server enters keys for them. The content of
+these services is not part of CouchOwl and is subject to their terms.

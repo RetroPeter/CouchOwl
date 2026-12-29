@@ -1,5 +1,7 @@
 import 'dart:ui' show Color;
 
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 import 'models.dart';
 
 /// Eine Bibliothek des Servers (`/libraries`).
@@ -126,6 +128,27 @@ class TitleDetail extends TitleSummary {
       plot = j['plot'] as String?,
       tagline = j['tagline'] as String?,
       rating = (j['rating'] as num?)?.toDouble(),
+      premiered = j['premiered'] as String?,
+      tmdbId = j['tmdb_id'] as String?,
+      imdbId = j['imdb_id'] as String?,
+      tvdbId = j['tvdb_id'] as String?,
+      ratings = {
+        for (final e in (j['ratings'] as Map? ?? const {}).entries)
+          e.key as String: (e.value as num).toDouble(),
+      },
+      studios = (j['studios'] as List? ?? const []).cast<String>(),
+      trailer = j['trailer'] as String?,
+      locked = (j['locked'] as List? ?? const []).cast<String>().toSet(),
+      hasNfo = j['has_nfo'] as bool? ?? false,
+      matched = j['matched'] as bool? ?? false,
+      people = [
+        for (final p in j['people'] as List? ?? const [])
+          Person.fromJson(p as Json),
+      ],
+      extras = [
+        for (final e in j['extras'] as List? ?? const [])
+          Extra.fromJson(e as Json),
+      ],
       files = [
         for (final f in j['files'] as List) MediaFile.fromJson(f as Json),
       ],
@@ -138,10 +161,98 @@ class TitleDetail extends TitleSummary {
   final String? plot;
   final String? tagline;
   final double? rating;
+  final String? premiered;
+  final String? tmdbId;
+  final String? imdbId;
+  final String? tvdbId;
+
+  /// Bewertungen je Quelle: `tmdb`, `imdb`, `rt`, `metacritic`, `tvdb`
+  final Map<String, double> ratings;
+  final List<String> studios;
+
+  /// Adresse des Trailers im Netz
+  final String? trailer;
+
+  /// Felder, die ein Abgleich nicht ändert
+  final Set<String> locked;
+  final bool hasNfo;
+
+  /// Schon einmal mit einer Quelle abgeglichen
+  final bool matched;
+  final List<Person> people;
+
+  /// Trailer und Zusatzmaterial neben den Dateien
+  final List<Extra> extras;
+
+  List<Person> get cast => people.where((p) => p.kind == 'actor').toList();
+
+  /// Regie, bei Serien die Erfinder
+  String get directors => people
+      .where((p) => p.kind == 'director' || p.kind == 'creator')
+      .map((p) => p.name)
+      .join(', ');
+
+  /// Woher die Angaben stammen, z. B. „TMDB · OMDb · NFO“
+  String get sourceNames => [
+    if (tmdbId != null && matched) 'TMDB',
+    if (tvdbId != null && matched && tmdbId == null) 'TheTVDB',
+    if (ratings.keys.any(const {'imdb', 'rt', 'metacritic'}.contains)) 'OMDb',
+    if (hasNfo) 'NFO',
+  ].join(' · ');
 
   /// Fassungen eines Films; bei Serien leer
   final List<MediaFile> files;
   final List<Season> seasons;
+}
+
+/// Ein Mensch vor oder hinter der Kamera.
+class Person {
+  Person.fromJson(Json j)
+    : kind = j['kind'] as String,
+      name = j['name'] as String,
+      role = j['role'] as String?,
+      image = j['image'] as String?;
+
+  /// `actor`, `director`, `writer` oder `creator`
+  final String kind;
+  final String name;
+  final String? role;
+
+  /// Name des Bilds auf dem Server
+  final String? image;
+
+  String? get imagePath => image == null ? null : '/images/$image';
+
+  /// „KR“ für Keanu Reeves, für den Kreis ohne Bild
+  String get initials => name
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .take(2)
+      .map((part) => part.characters.first.toUpperCase())
+      .join();
+}
+
+/// Trailer oder Zusatzmaterial neben einem Titel.
+class Extra {
+  Extra.fromJson(Json j)
+    : id = j['id'] as int,
+      isTrailer = j['kind'] == 'trailer',
+      name = j['name'] as String,
+      size = j['size'] as int;
+
+  final int id;
+  final bool isTrailer;
+  final String name;
+  final int size;
+}
+
+class Chapter {
+  Chapter.fromJson(Json j)
+    : startS = (j['start_s'] as num).toDouble(),
+      title = j['title'] as String?;
+
+  final double startS;
+  final String? title;
 }
 
 class Season {
@@ -192,9 +303,25 @@ class MediaFile {
       size = j['size'] as int,
       positionS = (j['position_s'] as num?)?.toDouble() ?? 0,
       seen = j['seen'] as bool? ?? false,
+      isExtra = false,
       media = j['media'] == null
           ? null
           : MediaInfo.fromJson(j['media'] as Json);
+
+  /// Ein Trailer oder Zusatzmaterial: spielt wie eine Datei, merkt sich aber keinen Stand.
+  MediaFile.extra(Extra extra)
+    : id = extra.id,
+      name = extra.name,
+      size = extra.size,
+      positionS = 0,
+      seen = false,
+      isExtra = true,
+      media = null;
+
+  final bool isExtra;
+
+  /// Pfad auf dem Server, unter dem Karte, Datei und Stand liegen
+  String get apiPath => isExtra ? '/extras/$id' : '/files/$id';
 
   final int id;
   final String name;
@@ -255,6 +382,10 @@ class MediaInfo {
     : durationS = (j['duration_s'] as num?)?.toDouble(),
       _video = j['video'] as Json?,
       _audio = (j['audio'] as List).cast<Json>(),
+      chapters = [
+        for (final c in j['chapters'] as List? ?? const [])
+          Chapter.fromJson(c as Json),
+      ],
       subtitles = [
         for (final s in (j['subtitles'] as List).cast<Json>())
           [
@@ -267,6 +398,13 @@ class MediaInfo {
   final Json? _video;
   final List<Json> _audio;
   final List<String> subtitles;
+  final List<Chapter> chapters;
+
+  /// Nummer (ab 1) und Kapitel an dieser Stelle; `null` ohne Kapitel
+  (int, Chapter)? chapterAt(double seconds) {
+    final index = chapters.lastIndexWhere((c) => c.startS <= seconds);
+    return index < 0 ? null : (index + 1, chapters[index]);
+  }
 
   /// „4K“, „1080p“, „720p“ oder die Zeilenzahl. Breitbildfilme sind niedriger als
   /// 2160 Zeilen, deshalb zählt die Breite mit.

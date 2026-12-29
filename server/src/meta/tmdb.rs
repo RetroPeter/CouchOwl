@@ -1,0 +1,302 @@
+//! The Movie Database (TMDB), Schnittstelle Version 3.
+
+use super::{
+    Candidate, Details, EpisodeMeta, Keys, Kind, MetaError, MetaResult, Person, id, json, list,
+    text, year,
+};
+use crate::state::AppState;
+use serde_json::Value;
+
+/// So viele Darsteller übernimmt der Server je Titel
+const MAX_CAST: usize = 20;
+
+fn request(state: &AppState, keys: &Keys, path: &str) -> MetaResult<reqwest::RequestBuilder> {
+    let key = keys.tmdb().ok_or(MetaError::NoKey)?;
+    let request = state
+        .http
+        .get(format!("{}{path}", state.cfg.tmdb_url))
+        .query(&[("language", if keys.english() { "en-US" } else { "de-DE" })]);
+    // Der lange Schlüssel („API Read Access Token“) gehört in die Kopfzeile, der kurze in
+    // die Adresse
+    Ok(if key.len() > 60 {
+        request.bearer_auth(key)
+    } else {
+        request.query(&[("api_key", key)])
+    })
+}
+
+fn part(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Movie => "movie",
+        Kind::Show => "tv",
+    }
+}
+
+fn image(state: &AppState, size: &str, value: &Value, key: &str) -> Option<String> {
+    Some(format!(
+        "{}/{size}{}",
+        state.cfg.tmdb_image_url,
+        text(value, key)?
+    ))
+}
+
+fn title_of(v: &Value) -> Option<String> {
+    text(v, "title").or_else(|| text(v, "name"))
+}
+
+fn date_of(v: &Value) -> Option<String> {
+    text(v, "release_date").or_else(|| text(v, "first_air_date"))
+}
+
+fn candidate(state: &AppState, v: &Value) -> Option<Candidate> {
+    Some(Candidate {
+        source: "tmdb",
+        id: id(v, "id")?,
+        title: title_of(v)?,
+        original_title: text(v, "original_title").or_else(|| text(v, "original_name")),
+        year: year(date_of(v).as_deref()),
+        plot: text(v, "overview"),
+        image: image(state, "w185", v, "poster_path"),
+    })
+}
+
+pub async fn search(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    query: &str,
+    year: Option<i64>,
+) -> MetaResult<Vec<Candidate>> {
+    let year_key = match kind {
+        Kind::Movie => "year",
+        Kind::Show => "first_air_date_year",
+    };
+    let mut request = request(state, keys, &format!("/search/{}", part(kind)))?
+        .query(&[("query", query), ("include_adult", "false")]);
+    if let Some(year) = year {
+        request = request.query(&[(year_key, year)]);
+    }
+    let found = json(request).await?;
+    Ok(list(&found, "results")
+        .iter()
+        .filter_map(|v| candidate(state, v))
+        .take(10)
+        .collect())
+}
+
+/// Der Titel zu einer fremden Nummer (`imdb_id` oder `tvdb_id`).
+pub async fn find(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    source: &str,
+    external: &str,
+) -> MetaResult<Details> {
+    let found = json(
+        request(state, keys, &format!("/find/{external}"))?.query(&[("external_source", source)]),
+    )
+    .await?;
+    let results = match kind {
+        Kind::Movie => "movie_results",
+        Kind::Show => "tv_results",
+    };
+    let first = list(&found, results)
+        .first()
+        .and_then(|v| id(v, "id"))
+        .ok_or(MetaError::NotFound)?;
+    details(state, keys, kind, &first).await
+}
+
+/// Deutsche Altersfreigabe: bei Filmen je Veröffentlichung, bei Serien eine je Land.
+fn german_age(v: &Value, kind: Kind) -> Option<i64> {
+    let (block, country) = match kind {
+        Kind::Movie => ("release_dates", "DE"),
+        Kind::Show => ("content_ratings", "DE"),
+    };
+    let entry = list(v.get(block)?, "results")
+        .into_iter()
+        .find(|r| r.get("iso_3166_1").and_then(Value::as_str) == Some(country))?;
+    match kind {
+        Kind::Movie => list(&entry, "release_dates")
+            .iter()
+            .find_map(|r| super::age(&text(r, "certification")?)),
+        Kind::Show => super::age(&text(&entry, "rating")?),
+    }
+}
+
+fn people(state: &AppState, v: &Value) -> Vec<Person> {
+    let mut out = Vec::new();
+    for creator in list(v, "created_by") {
+        out.extend(text(&creator, "name").map(|name| Person {
+            kind: "creator".into(),
+            name,
+            role: None,
+            image: None,
+        }));
+    }
+    let Some(credits) = v.get("credits") else {
+        return out;
+    };
+    let crew = list(credits, "crew");
+    let job = |kind: &str, wanted: &dyn Fn(&Value) -> bool, max: usize| -> Vec<Person> {
+        crew.iter()
+            .filter(|c| wanted(c))
+            .filter_map(|c| text(c, "name"))
+            .take(max)
+            .map(|name| Person {
+                kind: kind.into(),
+                name,
+                role: None,
+                image: None,
+            })
+            .collect()
+    };
+    out.extend(job(
+        "director",
+        &|c| c.get("job").and_then(Value::as_str) == Some("Director"),
+        3,
+    ));
+    out.extend(job(
+        "writer",
+        &|c| c.get("department").and_then(Value::as_str) == Some("Writing"),
+        3,
+    ));
+    out.extend(list(credits, "cast").iter().take(MAX_CAST).filter_map(|c| {
+        Some(Person {
+            kind: "actor".into(),
+            name: text(c, "name")?,
+            role: text(c, "character"),
+            image: image(state, "w185", c, "profile_path"),
+        })
+    }));
+    out
+}
+
+/// Das am besten bewertete Plakat ohne Schriftzug (bei TMDB: ohne Sprache).
+fn textless(state: &AppState, v: &Value) -> Option<String> {
+    let posters = list(v.get("images")?, "posters");
+    let best = posters
+        .iter()
+        .filter(|p| p.get("iso_639_1").is_some_and(Value::is_null))
+        .max_by(|a, b| {
+            let score = |p: &Value| p.get("vote_average").and_then(Value::as_f64).unwrap_or(0.0);
+            score(a).total_cmp(&score(b))
+        })?;
+    image(state, "w780", best, "file_path")
+}
+
+fn trailer(v: &Value, english: bool) -> Option<String> {
+    let videos = list(v.get("videos")?, "results");
+    let wanted = if english { "en" } else { "de" };
+    let trailers: Vec<&Value> = videos
+        .iter()
+        .filter(|t| {
+            t.get("site").and_then(Value::as_str) == Some("YouTube")
+                && t.get("type").and_then(Value::as_str) == Some("Trailer")
+        })
+        .collect();
+    let pick = trailers
+        .iter()
+        .find(|t| t.get("iso_639_1").and_then(Value::as_str) == Some(wanted))
+        .or(trailers.first())?;
+    let key = text(pick, "key")?;
+    // Nur die Zeichen einer YouTube-Kennung, damit nichts Fremdes in der Adresse landet
+    key.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        .then(|| format!("https://www.youtube.com/watch?v={key}"))
+}
+
+pub async fn details(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    tmdb_id: &str,
+) -> MetaResult<Details> {
+    let extras = match kind {
+        Kind::Movie => "credits,images,videos,external_ids,release_dates",
+        Kind::Show => "credits,images,videos,external_ids,content_ratings",
+    };
+    let v = json(
+        request(state, keys, &format!("/{}/{tmdb_id}", part(kind)))?.query(&[
+            ("append_to_response", extras),
+            ("include_image_language", "de,en,null"),
+            ("include_video_language", "de,en"),
+        ]),
+    )
+    .await?;
+    let names = |key: &str| {
+        list(&v, key)
+            .iter()
+            .filter_map(|g| text(g, "name"))
+            .collect::<Vec<_>>()
+    };
+    let premiered = date_of(&v);
+    let mut ratings = std::collections::BTreeMap::new();
+    if v.get("vote_count").and_then(Value::as_i64).unwrap_or(0) > 0
+        && let Some(score) = v.get("vote_average").and_then(Value::as_f64)
+    {
+        ratings.insert("tmdb".to_owned(), (score * 10.0).round() / 10.0);
+    }
+    let external = v.get("external_ids").cloned().unwrap_or(Value::Null);
+    Ok(Details {
+        source: "tmdb",
+        id: tmdb_id.to_owned(),
+        title: title_of(&v),
+        original_title: text(&v, "original_title").or_else(|| text(&v, "original_name")),
+        year: year(premiered.as_deref()),
+        plot: text(&v, "overview"),
+        tagline: text(&v, "tagline"),
+        age: german_age(&v, kind),
+        runtime_min: v
+            .get("runtime")
+            .and_then(Value::as_i64)
+            .or_else(|| list(&v, "episode_run_time").first()?.as_i64())
+            .filter(|m| *m > 0),
+        premiered,
+        genres: names("genres"),
+        studios: names("production_companies").into_iter().take(3).collect(),
+        ratings,
+        people: people(state, &v),
+        poster: image(state, "w780", &v, "poster_path"),
+        textless: textless(state, &v),
+        backdrop: image(state, "w1280", &v, "backdrop_path"),
+        trailer: trailer(&v, keys.english()),
+        tmdb_id: Some(tmdb_id.to_owned()),
+        imdb_id: text(&v, "imdb_id").or_else(|| text(&external, "imdb_id")),
+        tvdb_id: id(&external, "tvdb_id"),
+    })
+}
+
+pub async fn episodes(
+    state: &AppState,
+    keys: &Keys,
+    tmdb_id: &str,
+    seasons: &[i64],
+) -> MetaResult<Vec<EpisodeMeta>> {
+    let mut out = Vec::new();
+    for season in seasons {
+        let found = match json(request(
+            state,
+            keys,
+            &format!("/tv/{tmdb_id}/season/{season}"),
+        )?)
+        .await
+        {
+            Ok(found) => found,
+            // Eine Staffel, die TMDB nicht kennt, hält die anderen nicht auf
+            Err(MetaError::NotFound) => continue,
+            Err(e) => return Err(e),
+        };
+        out.extend(list(&found, "episodes").iter().filter_map(|e| {
+            Some(EpisodeMeta {
+                season: *season,
+                episode: e.get("episode_number")?.as_i64()?,
+                name: text(e, "name"),
+                plot: text(e, "overview"),
+                aired: text(e, "air_date"),
+                still: image(state, "w300", e, "still_path"),
+            })
+        }));
+    }
+    Ok(out)
+}

@@ -22,7 +22,11 @@ class PlayRequest {
     required this.color,
     required this.items,
     this.index = 0,
+    this.startAt,
   });
+
+  /// Die erste Datei beginnt hier statt an ihrer gemerkten Stelle (Sprung zu einem Kapitel)
+  final Duration? startAt;
 
   /// Name des Films oder der Serie
   final String title;
