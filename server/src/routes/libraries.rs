@@ -39,9 +39,11 @@ fn library((id, name, kind, path, scan, titles): Row) -> Library {
 }
 
 pub async fn list(State(state): State<AppState>, _: CurrentUser) -> ApiResult<Json<Vec<Library>>> {
-    let rows: Vec<Row> = sqlx::query_as(&format!("{SELECT} ORDER BY l.name COLLATE NOCASE"))
-        .fetch_all(&state.db)
-        .await?;
+    let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{SELECT} ORDER BY l.name COLLATE NOCASE"
+    )))
+    .fetch_all(&state.db)
+    .await?;
     Ok(Json(rows.into_iter().map(library).collect()))
 }
 
@@ -86,7 +88,7 @@ pub async fn create(
 }
 
 async fn load(state: &AppState, id: i64) -> ApiResult<Library> {
-    let row: Option<Row> = sqlx::query_as(&format!("{SELECT} WHERE l.id = ?"))
+    let row: Option<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!("{SELECT} WHERE l.id = ?")))
         .bind(id)
         .fetch_optional(&state.db)
         .await?;

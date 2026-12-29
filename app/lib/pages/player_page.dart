@@ -96,11 +96,18 @@ class _PlayerPageState extends State<PlayerPage> {
     );
     final stream = _player.stream;
     on(stream.position, (v) => _position = v);
-    on(stream.duration, (v) => _duration = v);
+    on(stream.duration, (v) {
+      _duration = v;
+      if (v > Duration.zero) _error = null;
+    });
     on(stream.buffer, (v) => _buffer = v);
     on(stream.buffering, (v) => _buffering = v);
     on(stream.tracks, (v) => _tracks = v);
-    on(stream.error, (v) => _error = v);
+    // Der Abspielkern meldet auch Kleinigkeiten (ein Untertitel, den er nicht lesen kann).
+    // Als gescheitert gilt nur, was gar nicht erst anläuft.
+    on(stream.error, (v) {
+      if (_duration == Duration.zero) _error = v;
+    });
     on(stream.playing, (v) {
       _playing = v;
       _armHide();

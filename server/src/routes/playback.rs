@@ -9,11 +9,14 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// So lange gilt eine Karte: lang genug für jeden Film samt Pausen
 const TICKET_TTL: i64 = 12 * 60 * 60;
 /// Ab diesem Anteil der Laufzeit gilt eine Datei als gesehen (der Rest ist Abspann)
 const SEEN_AT: f64 = 0.9;
+/// Mehr Karten hält der Server nicht vor; die mit der kürzesten Restzeit weicht
+const MAX_TICKETS: usize = 10_000;
 /// Kopfzeile, in der die App die Karte schickt
 pub const TICKET_HEADER: &str = "x-stream-ticket";
 
@@ -40,14 +43,29 @@ pub async fn ticket(
         .await?
         .ok_or(NOT_FOUND)?;
     let ticket = random_token();
-    let t = now();
     let mut tickets = state.tickets.lock().map_err(|_| ApiError::INTERNAL)?;
-    tickets.retain(|_, (_, expires)| *expires > t);
-    tickets.insert(crate::auth::digest(&ticket), (file, t + TICKET_TTL));
+    remember(&mut tickets, crate::auth::digest(&ticket), file, now());
     Ok(Json(Ticket {
         ticket,
         expires_in: TICKET_TTL,
     }))
+}
+
+/// Legt eine Karte ab. Abgelaufene fliegen dabei hinaus; ist die Obergrenze erreicht,
+/// weicht die mit der kürzesten Restzeit. So kann ein angemeldetes Konto den
+/// Arbeitsspeicher nicht mit Karten füllen.
+fn remember(tickets: &mut HashMap<String, (i64, i64)>, digest: String, file: i64, now: i64) {
+    tickets.retain(|_, (_, expires)| *expires > now);
+    if tickets.len() >= MAX_TICKETS {
+        let oldest = tickets
+            .iter()
+            .min_by_key(|(_, (_, expires))| *expires)
+            .map(|(key, _)| key.clone());
+        if let Some(key) = oldest {
+            tickets.remove(&key);
+        }
+    }
+    tickets.insert(digest, (file, now + TICKET_TTL));
 }
 
 /// Ob die Anfrage eine gültige Karte für diese Datei trägt: in der Kopfzeile, im Browser
@@ -236,4 +254,29 @@ pub async fn continue_watching(
             .take(20)
             .collect(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tickets_stay_bounded_and_expire() {
+        let mut tickets = HashMap::new();
+        for i in 0..MAX_TICKETS as i64 + 5 {
+            remember(&mut tickets, format!("karte-{i}"), 1, i);
+        }
+        assert_eq!(tickets.len(), MAX_TICKETS);
+        // Die ältesten sind gewichen, die jüngste ist da
+        assert!(!tickets.contains_key("karte-0") && !tickets.contains_key("karte-4"));
+        assert!(tickets.contains_key(&format!("karte-{}", MAX_TICKETS + 4)));
+        // Nach Ablauf aller Karten bleibt nur die neue
+        remember(
+            &mut tickets,
+            "spät".into(),
+            2,
+            MAX_TICKETS as i64 + TICKET_TTL + 10,
+        );
+        assert_eq!(tickets.len(), 1);
+    }
 }

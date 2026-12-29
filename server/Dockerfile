@@ -25,11 +25,27 @@ COPY server/migrations migrations
 COPY server/src src
 RUN cargo build --release --locked && cp target/release/couchowl /couchowl
 
+# ffprobe liest die technischen Daten der Dateien. Es kommt aus Debian, samt allen
+# Bibliotheken, die es lädt; so bleibt das Abbild unten ohne Shell und Paketmanager.
+# Die Grundbibliotheken (glibc, libgcc, libstdc++) bringt das Abbild unten selbst mit.
+FROM debian:bookworm-slim AS ffprobe
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /out/lib \
+    && ldd /usr/bin/ffprobe | awk '$3 ~ /^\// {print $3}' \
+       | grep -Ev '/(libc|libm|libdl|libpthread|librt|libresolv|libgcc_s|libstdc\+\+)\.so' \
+       | xargs -I{} cp -L {} /out/lib/ \
+    && cp /usr/bin/ffprobe /out/ffprobe
+
 # distroless: nur glibc und Zertifikate, kein Paketmanager, keine Shell.
 FROM gcr.io/distroless/cc-debian12:nonroot
+COPY --from=ffprobe /out/ffprobe /usr/bin/ffprobe
+COPY --from=ffprobe /out/lib /opt/ffprobe/lib
 COPY --from=build /couchowl /couchowl
 COPY --from=web /app/build/web /web
-ENV COUCHOWL_DATA=/config \
+# Nur die Bibliotheken von ffprobe liegen dort; der Server selbst braucht keine davon
+ENV LD_LIBRARY_PATH=/opt/ffprobe/lib \
+    COUCHOWL_DATA=/config \
     COUCHOWL_MEDIA=/media \
     COUCHOWL_WEB=/web \
     COUCHOWL_BIND=0.0.0.0:7070

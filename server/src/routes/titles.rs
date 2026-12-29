@@ -71,10 +71,10 @@ pub async fn list(
     Query(q): Query<ListQuery>,
 ) -> ApiResult<Json<Vec<TitleSummary>>> {
     Ok(Json(
-        sqlx::query_as(&format!(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "{SUMMARY} WHERE missing_since IS NULL AND (?2 IS NULL OR library_id = ?2)
              ORDER BY title COLLATE NOCASE, year"
-        ))
+        )))
         .bind(user.id)
         .bind(q.library)
         .fetch_all(&state.db)
@@ -147,9 +147,9 @@ pub async fn get_one(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<TitleDetail>> {
     let db = &state.db;
-    let summary: TitleSummary = sqlx::query_as(&format!(
+    let summary: TitleSummary = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{SUMMARY} WHERE id = ?2 AND missing_since IS NULL"
-    ))
+    )))
     .bind(user.id)
     .bind(id)
     .fetch_optional(db)
@@ -274,10 +274,10 @@ pub async fn serve(
 const IMAGE_CACHE: &str = "private, max-age=86400";
 
 async fn title_image(state: &AppState, id: i64, column: &str, req: Request) -> ApiResult<Response> {
-    let found = sqlx::query_as(&format!(
+    let found = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT l.path, t.{column} FROM titles t JOIN libraries l ON l.id = t.library_id
          WHERE t.id = ?"
-    ))
+    )))
     .bind(id)
     .fetch_optional(&state.db)
     .await?;

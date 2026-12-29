@@ -21,6 +21,8 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - Jellyfin-NFO (`movie.nfo`, `tvshow.nfo`, `<Folge>.nfo`) und die Bilder neben den Dateien
   (`folder.jpg`, `backdrop.jpg`, `<Folge>-thumb.jpg`) werden übernommen. Geschrieben wird nichts.
 - Technische Daten je Datei über `ffprobe`: Laufzeit, Auflösung, HDR, Tonspuren, Untertitel.
+  Das Docker-Image bringt ffprobe aus Debian mit (`/usr/bin/ffprobe`, Bibliotheken unter
+  `/opt/ffprobe/lib`); Shell und Paketmanager hat es weiterhin nicht.
 - App: Startseite, Film- und Serienseite und Einstellungen nach dem Entwurf „Ambient“ (Leiste mit Reitern, „Heute für dich“,
   Kopf mit Marken, Karten „Wiedergabe“ und „Details“, „Ähnlich wie …“ nach Genre), Verwaltung der
   Bibliotheken. Was noch keine Funktion hat, steht blass an seinem Platz (`NotYet` in
@@ -56,8 +58,6 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - Suche, Musik, Trailer, Kapitel und Extras; die übrigen Bereiche der Einstellungen.
 - TMDB und OMDb: Metadaten für Titel ohne NFO, Plakate ohne Schriftzug für die Plakatwand, Besetzung.
 - Eigene Metadaten-Datei schreiben und Jellyfin-NFO aufräumen; das wartet auf den Projektnamen.
-- `ffprobe` im Docker-Image. Das Image enthält es noch nicht; ohne es fehlen die technischen Daten,
-  alles andere läuft. Zum Entwickeln genügt ein installiertes `ffmpeg`.
 
 ## Einlesen: was der Server schützt
 
