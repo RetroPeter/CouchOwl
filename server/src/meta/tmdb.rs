@@ -281,6 +281,15 @@ pub async fn details(
         tmdb_id: Some(tmdb_id.to_owned()),
         imdb_id: text(&v, "imdb_id").or_else(|| text(&external, "imdb_id")),
         tvdb_id: id(&external, "tvdb_id"),
+        season_posters: list(&v, "seasons")
+            .iter()
+            .filter_map(|s| {
+                Some((
+                    s.get("season_number")?.as_i64()?,
+                    image(state, "w780", s, "poster_path")?,
+                ))
+            })
+            .collect(),
     })
 }
 

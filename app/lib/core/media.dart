@@ -269,6 +269,7 @@ class Season {
   Season.fromJson(Json j)
     : number = j['season'] as int,
       hasCover = j['has_cover'] as bool? ?? false,
+      coverFile = j['cover_file'] as String?,
       episodes = [
         for (final e in j['episodes'] as List) Episode.fromJson(e as Json),
       ];
@@ -276,8 +277,11 @@ class Season {
   /// 0 = Specials
   final int number;
 
-  /// Für die Staffel ist ein eigenes Cover gewählt
+  /// Die Staffel hat ein Cover: gewählt, im Ordner oder vom Abgleich geholt
   final bool hasCover;
+
+  /// Name der Bilddatei im Ordner, wenn sie gerade als Cover gilt
+  final String? coverFile;
   final List<Episode> episodes;
 
   String coverPath(int titleId) => '/titles/$titleId/seasons/$number/cover';

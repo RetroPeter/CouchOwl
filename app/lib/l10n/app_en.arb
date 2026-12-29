@@ -642,5 +642,7 @@
   "@extrasVideos": {"placeholders": {"count": {"type": "int"}}},
   "picturesFor": "For",
   "picturesBeside": "next to the file · {file}",
-  "@picturesBeside": {"placeholders": {"file": {"type": "String"}}}
+  "@picturesBeside": {"placeholders": {"file": {"type": "String"}}},
+  "musicRepeat": "Repeat",
+  "musicCast": "Cast"
 }

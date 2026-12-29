@@ -1567,4 +1567,10 @@ class LDe extends L {
   String picturesBeside(String file) {
     return 'neben der Datei · $file';
   }
+
+  @override
+  String get musicRepeat => 'Wiederholen';
+
+  @override
+  String get musicCast => 'Übertragen';
 }

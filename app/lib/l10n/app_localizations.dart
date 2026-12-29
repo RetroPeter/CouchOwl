@@ -2649,6 +2649,18 @@ abstract class L {
   /// In de, this message translates to:
   /// **'neben der Datei · {file}'**
   String picturesBeside(String file);
+
+  /// No description provided for @musicRepeat.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederholen'**
+  String get musicRepeat;
+
+  /// No description provided for @musicCast.
+  ///
+  /// In de, this message translates to:
+  /// **'Übertragen'**
+  String get musicCast;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

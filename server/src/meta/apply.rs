@@ -126,6 +126,31 @@ pub async fn apply(
             .or(backdrop_dl);
     }
 
+    // Cover der Staffeln, die es hier gibt; ein von Hand gewähltes bleibt
+    let mut season_covers = Vec::new();
+    if options.fields.as_ref().is_none_or(|f| f.contains("cover")) && !d.season_posters.is_empty() {
+        let have: Vec<(i64, bool, bool)> = sqlx::query_as(
+            "SELECT e.season, COALESCE(a.picked, 0),
+                    a.local IS NOT NULL OR a.cover_dl IS NOT NULL
+             FROM (SELECT DISTINCT season FROM episodes WHERE title_id = ?1) e
+             LEFT JOIN season_art a ON a.title_id = ?1 AND a.season = e.season",
+        )
+        .bind(title_id)
+        .fetch_all(db)
+        .await?;
+        for (season, picked, filled) in have {
+            let url = d.season_posters.iter().find(|(n, _)| *n == season);
+            if let Some((_, url)) = url
+                && !picked
+                && !(options.only_empty && filled)
+                && let Some(name) =
+                    images::store(state, url, &format!("t{title_id}-season{season}")).await
+            {
+                season_covers.push((season, name));
+            }
+        }
+    }
+
     let has_cast: bool =
         sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM people WHERE title_id = ?)")
             .bind(title_id)
@@ -253,6 +278,18 @@ pub async fn apply(
             .await?;
             *ord += 1;
         }
+    }
+    for (season, name) in season_covers {
+        sqlx::query(
+            "INSERT INTO season_art (title_id, season, cover_dl) VALUES (?, ?, ?)
+             ON CONFLICT (title_id, season) DO UPDATE SET cover_dl = excluded.cover_dl
+             WHERE picked = 0",
+        )
+        .bind(title_id)
+        .bind(season)
+        .bind(name)
+        .execute(&mut *tx)
+        .await?;
     }
     for (id, meta, still) in stills {
         let sql = if options.only_empty {

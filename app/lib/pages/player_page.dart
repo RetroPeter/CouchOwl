@@ -17,7 +17,8 @@ import '../core/transcode.dart';
 import '../theme/skin.dart';
 import '../core/music.dart' show MusicPlayer;
 import '../widgets/ambient.dart';
-import 'music_page.dart';
+import 'now_playing.dart';
+import 'player_parts.dart';
 import 'player_tracks.dart';
 
 /// Baut die Seite, die einen Auftrag abspielt. Tests setzen hier eine Attrappe ein: Der
@@ -481,7 +482,7 @@ class _PlayerPageState extends State<PlayerPage> {
                     ),
                   ),
                 if (_error case final error?)
-                  _Failed(
+                  PlayerFailed(
                     // Die Meldung des Abspielkerns hilft nur bei der Fehlersuche
                     detail: error,
                     onBack: _leave,
@@ -570,7 +571,7 @@ class _PlayerPageState extends State<PlayerPage> {
               children: [
                 Row(
                   children: [
-                    _Circle(
+                    PlayerCircle(
                       icon: Icons.arrow_back,
                       label: l.back,
                       onTap: _leave,
@@ -611,14 +612,14 @@ class _PlayerPageState extends State<PlayerPage> {
                     ],
                     // Sperre und Fernseher kommen später
                     NotYet(
-                      child: _Circle(
+                      child: PlayerCircle(
                         icon: Icons.lock_outline,
                         label: l.lockScreen,
                       ),
                     ),
                     const SizedBox(width: 12),
                     NotYet(
-                      child: _Circle(icon: Icons.cast, label: l.castToTv),
+                      child: PlayerCircle(icon: Icons.cast, label: l.castToTv),
                     ),
                   ],
                 ),
@@ -753,7 +754,7 @@ class _PlayerPageState extends State<PlayerPage> {
                         ),
                       ),
                     ),
-                    _Circle(
+                    PlayerCircle(
                       icon: Icons.replay_10,
                       label: l.back10,
                       clear: true,
@@ -787,7 +788,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
                     SizedBox(width: narrow ? 12 : 26),
-                    _Circle(
+                    PlayerCircle(
                       icon: Icons.forward_10,
                       label: l.forward10,
                       clear: true,
@@ -798,14 +799,14 @@ class _PlayerPageState extends State<PlayerPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          _Circle(
+                          PlayerCircle(
                             icon: Icons.subtitles_outlined,
                             label: l.audioAndSubs,
                             onTap: _pickTracks,
                           ),
                           if (device.canFullscreen) ...[
                             const SizedBox(width: 8),
-                            _Circle(
+                            PlayerCircle(
                               icon: device.isFullscreen
                                   ? Icons.fullscreen_exit
                                   : Icons.fullscreen,
@@ -884,96 +885,5 @@ class _PlayerPageState extends State<PlayerPage> {
     if (!mounted || _next == null) return;
     setState(() => _index++);
     await _open();
-  }
-}
-
-/// Runder Knopf über dem Bild.
-class _Circle extends StatelessWidget {
-  const _Circle({
-    required this.icon,
-    required this.label,
-    this.onTap,
-    this.clear = false,
-    this.size = 40,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  /// Ohne Fläche dahinter
-  final bool clear;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: label,
-    child: Material(
-      color: clear ? Colors.transparent : Colors.black.withValues(alpha: .35),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox.square(
-          dimension: size,
-          child: Icon(icon, size: clear ? 28 : 20, color: Colors.white),
-        ),
-      ),
-    ),
-  );
-}
-
-/// Die Datei lässt sich nicht abspielen: Meldung mit Weg zurück.
-class _Failed extends StatelessWidget {
-  const _Failed({required this.detail, required this.onBack});
-
-  final String detail;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    return ColoredBox(
-      color: Colors.black,
-      child: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l.playerError,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    kIsWeb ? l.playerErrorWeb : detail,
-                    textAlign: TextAlign.center,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: Color(0xFFD9D9E0),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton(onPressed: onBack, child: Text(l.back)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -233,6 +233,11 @@ pub async fn details(
         tmdb_id: remote("TheMovieDB.com"),
         imdb_id: remote("IMDB"),
         tvdb_id: Some(tvdb_id.to_owned()),
+        season_posters: list(v, "seasons")
+            .iter()
+            .filter(|s| aired_order(s))
+            .filter_map(|s| Some((s.get("number")?.as_i64()?, text(s, "image")?)))
+            .collect(),
     })
 }
 
@@ -305,18 +310,19 @@ pub async fn season_pictures(
     season: i64,
 ) -> MetaResult<Vec<super::Picture>> {
     let series = get(state, keys, &format!("/series/{tvdb_id}/extended"), &[]).await?;
-    let aired = |s: &&Value| {
-        s.get("number").and_then(Value::as_i64) == Some(season)
-            && s.pointer("/type/type").and_then(Value::as_str) == Some("official")
-    };
     let id = list(series.get("data").ok_or(MetaError::NotFound)?, "seasons")
         .iter()
-        .find(aired)
+        .find(|s| aired_order(s) && s.get("number").and_then(Value::as_i64) == Some(season))
         .and_then(|s| s.get("id").and_then(Value::as_i64))
         .ok_or(MetaError::NotFound)?;
     let answer = get(state, keys, &format!("/seasons/{id}/extended"), &[]).await?;
     let v = answer.get("data").ok_or(MetaError::NotFound)?;
     Ok(shots(list(v, "artwork").iter()))
+}
+
+/// TheTVDB führt jede Staffel mehrfach (Ausstrahlung, DVD, absolut); hier zählt die Ausstrahlung
+fn aired_order(season: &Value) -> bool {
+    season.pointer("/type/type").and_then(Value::as_str) == Some("official")
 }
 
 fn shots<'a>(artworks: impl Iterator<Item = &'a Value>) -> Vec<super::Picture> {

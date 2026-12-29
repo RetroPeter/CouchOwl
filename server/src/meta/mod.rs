@@ -197,6 +197,9 @@ pub struct Details {
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
     pub tvdb_id: Option<String>,
+    /// Bei Serien: Staffel und Adresse ihres Covers
+    #[serde(skip)]
+    pub season_posters: Vec<(i64, String)>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]

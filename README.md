@@ -58,7 +58,7 @@
   mit Wahl von Tonspur, Qualität und eingebrannten Bild-Untertiteln.
 - **Bilder wählen:** Cover, Hintergrundbild und ein Cover je Staffel aus allem, was TMDB und
   TheTVDB haben, oder eine eigene Datei. Die Serienseite zeigt die Staffeln als Reihe mit
-  ihren Covern.
+  ihren Covern; der Abgleich holt sie mit, ein Bild im Staffelordner gilt vor dem geholten.
 - **Besetzung:** Ein Klick auf einen Kopf zeigt, in welchen deiner Filme, Serien und Alben er
   noch vorkommt.
 - **Weiterschauen:** Stand je Konto, Fortsetzen an der letzten Stelle, „Als Nächstes“ bei Serien,

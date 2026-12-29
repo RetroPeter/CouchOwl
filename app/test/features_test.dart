@@ -8,6 +8,8 @@ import 'package:couchowl/core/music.dart';
 import 'package:couchowl/core/playback.dart';
 import 'package:couchowl/core/session.dart';
 import 'package:couchowl/main.dart';
+import 'package:couchowl/pages/now_playing.dart';
+import 'package:couchowl/pages/now_playing_wide.dart';
 import 'package:couchowl/pages/player_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -840,6 +842,18 @@ void main() {
       expect(_FakeEngine.opened.last, contains('/tracks/12/stream'));
       expect(find.text('Neonfluss'), findsWidgets);
       expect(tester.takeException(), isNull);
+      // Die schwebende Leiste klappt „Jetzt läuft“ auf: quer mit dem Cover links
+      await tester.tap(find.byType(MiniPlayer));
+      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.byType(NowPlayingWide),
+        size.width > size.height ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
     });
   }
 

@@ -300,63 +300,64 @@ class _SeasonsState extends State<Seasons> {
     final nextFile = order.any((i) => i.file.seen || i.file.positionS > 0)
         ? order[nextIndex(order)].file.id
         : null;
-    final labels = [
-      for (final s in widget.seasons)
-        s.number == 0 ? l.specials : l.seasonNumber(s.number),
-    ];
-    if (Layout.of(context) == Layout.phone) {
-      // Bis drei Staffeln teilen sich die Reiter die Zeile wie im Entwurf; mehr lassen
-      // sich schieben
-      final spread = labels.length <= 3;
-      final tabs = PillTabs(
-        labels: labels,
-        selected: _selected,
-        onSelect: (i) => setState(() => _selected = i),
-        compact: true,
-        expand: spread,
-      );
+    final phone = Layout.of(context) == Layout.phone;
+    final covers = SeasonCovers(
+      widget.title,
+      compact: phone,
+      selected: _extras ? null : _selected,
+      onSelect: (i) => setState(() {
+        _selected = i;
+        _extras = false;
+      }),
+      onExtras: () => setState(() => _extras = true),
+    );
+    if (phone) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          spread
-              ? tabs
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: tabs,
-                ),
-          // Gesehen-Stand und Markieren kommen mit der Wiedergabe
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  l.episodesSeen(seen, season.episodes.length),
-                  style: TextStyle(fontSize: 12, color: skin.muted),
-                ),
-                InkWell(
-                  onTap: toggleSeason,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Text(
-                      allSeen ? l.allUnseen : l.allSeen,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: skin.accent,
+          Text(
+            l.seasonsHeading,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          covers,
+          if (_extras) ...[
+            const SizedBox(height: 12),
+            ExtrasList(widget.title, actions: actions),
+          ] else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    l.episodesSeen(seen, season.episodes.length),
+                    style: TextStyle(fontSize: 12, color: skin.muted),
+                  ),
+                  InkWell(
+                    onTap: toggleSeason,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(
+                        allSeen ? l.allUnseen : l.allSeen,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: skin.accent,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          for (final episode in season.episodes)
-            _EpisodeRow(
-              episode,
-              next: episode.file?.id == nextFile && nextFile != null,
-              onPlay: actions.play,
-            ),
+            for (final episode in season.episodes)
+              _EpisodeRow(
+                episode,
+                next: episode.file?.id == nextFile && nextFile != null,
+                onPlay: actions.play,
+              ),
+          ],
         ],
       );
     }
@@ -412,15 +413,7 @@ class _SeasonsState extends State<Seasons> {
           ],
         ),
         const SizedBox(height: 20),
-        SeasonCovers(
-          widget.title,
-          selected: _extras ? null : _selected,
-          onSelect: (i) => setState(() {
-            _selected = i;
-            _extras = false;
-          }),
-          onExtras: () => setState(() => _extras = true),
-        ),
+        covers,
         const SizedBox(height: 20),
         if (_extras)
           ExtrasList(widget.title, actions: actions)

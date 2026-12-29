@@ -835,5 +835,7 @@
   "@extrasVideos": {"placeholders": {"count": {"type": "int"}}},
   "picturesFor": "Für",
   "picturesBeside": "neben der Datei · {file}",
-  "@picturesBeside": {"placeholders": {"file": {"type": "String"}}}
+  "@picturesBeside": {"placeholders": {"file": {"type": "String"}}},
+  "musicRepeat": "Wiederholen",
+  "musicCast": "Übertragen"
 }

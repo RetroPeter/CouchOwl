@@ -128,6 +128,44 @@ pub async fn save(
     Some(name)
 }
 
+/// Löscht abgelegte Bilder, auf die nichts mehr verweist: Der Titel ist verschwunden oder
+/// das Bild wurde ersetzt. Frische Dateien bleiben, sie können zu einem Abgleich gehören,
+/// der seine Zeile noch nicht geschrieben hat.
+pub async fn sweep(state: &AppState) -> sqlx::Result<usize> {
+    const FRESH: std::time::Duration = std::time::Duration::from_secs(3600);
+    let used: std::collections::HashSet<String> = sqlx::query_scalar(
+        "SELECT poster_dl FROM titles WHERE poster_dl IS NOT NULL
+         UNION SELECT backdrop_dl FROM titles WHERE backdrop_dl IS NOT NULL
+         UNION SELECT textless_dl FROM titles WHERE textless_dl IS NOT NULL
+         UNION SELECT thumb_dl FROM episodes WHERE thumb_dl IS NOT NULL
+         UNION SELECT image_dl FROM people WHERE image_dl IS NOT NULL
+         UNION SELECT cover_dl FROM season_art WHERE cover_dl IS NOT NULL
+         UNION SELECT cover_dl FROM albums WHERE cover_dl IS NOT NULL",
+    )
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .collect();
+    let Ok(mut entries) = tokio::fs::read_dir(dir(state)).await else {
+        return Ok(0);
+    };
+    let mut removed = 0;
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let old = entry
+            .metadata()
+            .await
+            .ok()
+            .filter(std::fs::Metadata::is_file)
+            .and_then(|m| m.modified().ok()?.elapsed().ok())
+            .is_some_and(|age| age > FRESH);
+        if old && !used.contains(&name) && tokio::fs::remove_file(entry.path()).await.is_ok() {
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

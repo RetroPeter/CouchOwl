@@ -101,17 +101,18 @@ async fn apply(
     name: String,
 ) -> ApiResult<StatusCode> {
     if let Some(season) = season {
-        // Eine Staffel hat nur dieses eine Cover; nichts überschreibt es, also keine Sperre
-        let old: Option<String> = sqlx::query_scalar(
-            "SELECT cover_dl FROM season_covers WHERE title_id = ? AND season = ?",
-        )
-        .bind(title)
-        .bind(season)
-        .fetch_optional(&state.db)
-        .await?;
+        // Von Hand gewählt: gilt vor dem Bild im Ordner, und der Abgleich lässt es stehen
+        let old: Option<String> =
+            sqlx::query_scalar("SELECT cover_dl FROM season_art WHERE title_id = ? AND season = ?")
+                .bind(title)
+                .bind(season)
+                .fetch_optional(&state.db)
+                .await?
+                .flatten();
         sqlx::query(
-            "INSERT INTO season_covers (title_id, season, cover_dl) VALUES (?, ?, ?)
-             ON CONFLICT (title_id, season) DO UPDATE SET cover_dl = excluded.cover_dl",
+            "INSERT INTO season_art (title_id, season, cover_dl, picked) VALUES (?, ?, ?, 1)
+             ON CONFLICT (title_id, season) DO UPDATE
+             SET cover_dl = excluded.cover_dl, picked = 1",
         )
         .bind(title)
         .bind(season)
@@ -296,19 +297,28 @@ pub async fn person(
     Ok(Json(Person { titles, albums }))
 }
 
-/// Das für eine Staffel gewählte Cover.
+/// Das Cover einer Staffel: von Hand gewählt, sonst das im Ordner, sonst das geholte.
 pub async fn season_cover(
     State(state): State<AppState>,
     _: CurrentUser,
     Path((id, season)): Path<(i64, i64)>,
     req: axum::extract::Request,
 ) -> ApiResult<axum::response::Response> {
-    let name: String =
-        sqlx::query_scalar("SELECT cover_dl FROM season_covers WHERE title_id = ? AND season = ?")
-            .bind(id)
-            .bind(season)
-            .fetch_optional(&state.db)
-            .await?
-            .ok_or(ApiError::not_found("not_found"))?;
-    super::metadata::serve_stored(&state, &name, req, "private, no-cache").await
+    let found: Option<(String, Option<String>, Option<String>, bool)> = sqlx::query_as(
+        "SELECT l.path, a.local, a.cover_dl, a.picked FROM season_art a
+         JOIN titles t ON t.id = a.title_id JOIN libraries l ON l.id = t.library_id
+         WHERE a.title_id = ? AND a.season = ?",
+    )
+    .bind(id)
+    .bind(season)
+    .fetch_optional(&state.db)
+    .await?;
+    let found = found.map(|(library, local, stored, picked)| {
+        (
+            library,
+            super::titles::season_local(local, stored.as_deref(), picked),
+            stored,
+        )
+    });
+    super::titles::local_or_stored(&state, found, req).await
 }

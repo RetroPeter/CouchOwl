@@ -14,7 +14,11 @@ class SeasonCovers extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onExtras,
+    this.compact = false,
   });
+
+  /// Kleiner, für das Handy
+  final bool compact;
 
   final TitleDetail title;
 
@@ -23,21 +27,19 @@ class SeasonCovers extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final VoidCallback onExtras;
 
-  static const _width = 132.0;
-  static const _height = 198.0;
-
   @override
   Widget build(BuildContext context) {
     final l = context.l;
     final skin = context.skin;
     final extras = title.extras.length;
+    final width = compact ? 96.0 : 132.0;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       // Platz für den Ring um die gewählte Staffel
       padding: const EdgeInsets.all(3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 18,
+        spacing: compact ? 14 : 18,
         children: [
           for (final (i, season) in title.seasons.indexed)
             _Tile(
@@ -46,27 +48,28 @@ class SeasonCovers extends StatelessWidget {
                   : l.seasonNumber(season.number),
               line: _line(context, season),
               selected: i == selected,
+              width: width,
               onTap: () => onSelect(i),
               child: season.hasCover
                   ? ApiImage(season.coverPath(title.id))
-                  : _Placeholder(title, season),
+                  : _Placeholder(title, season, width: width),
             ),
-          Opacity(
-            opacity: extras == 0 ? .45 : 1,
-            child: _Tile(
+          // Ohne Extras gibt es die Kachel nicht
+          if (extras > 0)
+            _Tile(
               name: l.tabExtras,
               line: l.extrasVideos(extras),
               selected: selected == null,
-              onTap: extras == 0 ? null : onExtras,
+              width: width,
+              onTap: onExtras,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(compact ? 12 : 14),
                   border: Border.all(color: skin.text.withValues(alpha: .2)),
                 ),
                 child: Icon(Icons.add, size: 26, color: skin.muted),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -91,19 +94,25 @@ class _Tile extends StatelessWidget {
     required this.name,
     required this.line,
     required this.selected,
+    required this.width,
     required this.onTap,
     required this.child,
   });
 
+  /// 132 breit, auf dem Handy 96; das Cover ist anderthalbmal so hoch
+  final double width;
+
   final String name;
   final String line;
   final bool selected;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final small = width < 132;
+    final radius = BorderRadius.circular(small ? 12 : 14);
     return Semantics(
       button: true,
       selected: selected,
@@ -112,36 +121,36 @@ class _Tile extends StatelessWidget {
       // Die ganze Kachel wählt, auch die Zeilen unter dem Cover
       child: InkWell(
         onTap: selected ? null : onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: radius,
         child: SizedBox(
-          width: SeasonCovers._width,
+          width: width,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: radius,
                   boxShadow: [
                     if (selected)
                       BoxShadow(color: skin.accent, spreadRadius: 3),
                   ],
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: radius,
                   child: SizedBox(
-                    width: SeasonCovers._width,
-                    height: SeasonCovers._height,
+                    width: width,
+                    height: width * 1.5,
                     child: child,
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: small ? 6 : 8),
               Text(
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: small ? 13 : 14,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
                 ),
               ),
@@ -150,7 +159,7 @@ class _Tile extends StatelessWidget {
                 line,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: skin.muted),
+                style: TextStyle(fontSize: small ? 11 : 12, color: skin.muted),
               ),
             ],
           ),
@@ -163,10 +172,11 @@ class _Tile extends StatelessWidget {
 /// Solange für eine Staffel kein Cover gewählt ist: Name der Serie und große Nummer auf
 /// der Farbe des Titels.
 class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.title, this.season);
+  const _Placeholder(this.title, this.season, {required this.width});
 
   final TitleDetail title;
   final Season season;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +195,7 @@ class _Placeholder extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(13, 14, 13, 12),
+        padding: EdgeInsets.fromLTRB(width * .1, width * .1, width * .1, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -195,9 +205,9 @@ class _Placeholder extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: width * .1,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 1.8,
+                letterSpacing: width * .014,
                 color: ink.withValues(alpha: .8),
               ),
             ),
@@ -205,7 +215,7 @@ class _Placeholder extends StatelessWidget {
               Text(
                 '${season.number}',
                 style: TextStyle(
-                  fontSize: 83,
+                  fontSize: width * .63,
                   height: 1,
                   fontWeight: FontWeight.w800,
                   color: ink,

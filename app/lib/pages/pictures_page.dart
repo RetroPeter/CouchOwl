@@ -10,6 +10,7 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/api_image.dart';
+import 'pictures_parts.dart';
 
 /// Öffnet die Bildauswahl eines Titels. `true`: Ein Bild wurde übernommen.
 Future<bool> openPictures(
@@ -147,20 +148,6 @@ class _PicturesDialogState extends State<PicturesDialog> {
     );
   }
 
-  static String _preview(Json picture) =>
-      '/meta/image?url=${Uri.encodeQueryComponent(picture['preview'] as String)}';
-
-  String _languageName(Json picture) => switch (picture['language']) {
-    'de' => context.l.languageGerman,
-    'en' => context.l.languageEnglish,
-    null => context.l.picturesTextless,
-    final String other => other,
-    _ => '',
-  };
-
-  static String _source(Json picture) =>
-      picture['source'] == 'tvdb' ? 'TheTVDB' : 'TMDB';
-
   @override
   Widget build(BuildContext context) {
     final l = context.l;
@@ -173,7 +160,10 @@ class _PicturesDialogState extends State<PicturesDialog> {
         s.number == 0 ? l.specials : l.seasonNumber(s.number);
     // Das Bild, das gerade gilt, und bei einer Datei neben dem Titel deren Name
     final (String? current, String? currentFile) = switch (_kind) {
-      'season' => (season!.hasCover ? season.coverPath(title.id) : null, null),
+      'season' => (
+        season!.hasCover ? season.coverPath(title.id) : null,
+        season.coverFile,
+      ),
       'backdrop' => (
         title.hasBackdrop ? title.backdropPath : null,
         title.backdropFile,
@@ -224,72 +214,14 @@ class _PicturesDialogState extends State<PicturesDialog> {
       bool selected = false,
       VoidCallback? onTap,
       Key? key,
-    }) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AspectRatio(
-          aspectRatio: ratio,
-          child: Material(
-            color: skin.text.withValues(alpha: .06),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: selected
-                  ? BorderSide(color: skin.accent, width: 3)
-                  : BorderSide.none,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: key,
-              onTap: onTap,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  child,
-                  if (badge != null)
-                    Positioned(
-                      left: 8,
-                      top: 8,
-                      child: Container(
-                        height: 24,
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 9),
-                        decoration: ShapeDecoration(
-                          color: Colors.black.withValues(alpha: .75),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Text(
-                          badge,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (selected)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: skin.fill,
-                        child: Icon(Icons.check, size: 18, color: skin.onFill),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          line,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, color: skin.muted),
-        ),
-      ],
+    }) => PictureTile(
+      key: key,
+      ratio: ratio,
+      line: line,
+      badge: badge,
+      selected: selected,
+      onTap: onTap,
+      child: child,
     );
 
     final grid = FutureBuilder(
@@ -305,7 +237,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
         final all = (found['pictures'] as List).cast<Json>();
         final errors = [
           for (final e in (found['errors'] as List).cast<Json>())
-            '${_source({'source': e['source']})}: ${errorText(context, ApiException(e['code'] as String))}',
+            '${pictureSource({'source': e['source']})}: ${errorText(context, ApiException(e['code'] as String))}',
         ];
         final shown = [
           for (final p in all)
@@ -445,10 +377,10 @@ class _PicturesDialogState extends State<PicturesDialog> {
                     tile(
                       key: ValueKey(p['url'] as String),
                       line:
-                          '${_languageName(p)} · ${_source(p)}\n${p['width']} × ${p['height']}',
+                          '${pictureLanguage(context, p)} · ${pictureSource(p)}\n${p['width']} × ${p['height']}',
                       selected: identical(p, _picked),
                       onTap: _busy ? null : () => setState(() => _picked = p),
-                      child: ApiImage(_preview(p)),
+                      child: ApiImage(picturePreview(p)),
                     ),
                 ],
               ),
@@ -458,97 +390,13 @@ class _PicturesDialogState extends State<PicturesDialog> {
       },
     );
 
-    final picked = _picked;
-    final choice = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (wide) ...[
-          Text(
-            l.picturesYourChoice,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 14),
-          if (picked != null)
-            Center(
-              child: SizedBox(
-                width: _backdrop ? 280 : 200,
-                child: AspectRatio(
-                  aspectRatio: ratio,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: ApiImage(_preview(picked)),
-                  ),
-                ),
-              ),
-            )
-          else
-            Text(
-              l.picturesPickOne,
-              style: TextStyle(fontSize: 13, color: skin.muted),
-            ),
-          const SizedBox(height: 14),
-          if (picked != null)
-            for (final (name, value) in [
-              (l.picturesLanguage, _languageName(picked)),
-              (l.picturesSize, '${picked['width']} × ${picked['height']}'),
-              (l.picturesSource, _source(picked)),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 80,
-                      child: Text(
-                        name,
-                        style: TextStyle(fontSize: 13, color: skin.muted),
-                      ),
-                    ),
-                    Text(value, style: const TextStyle(fontSize: 13)),
-                  ],
-                ),
-              ),
-          const SizedBox(height: 14),
-        ],
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFC46B).withValues(alpha: .14),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.lock_outline, size: 16),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  l.picturesLockNote,
-                  style: const TextStyle(fontSize: 13, height: 1.45),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (_error case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              error,
-              style: const TextStyle(color: Color(0xFFE5484D)),
-            ),
-          ),
-        if (wide) const Spacer() else const SizedBox(height: 12),
-        FilledButton(
-          onPressed: picked == null || _busy ? null : _apply,
-          child: Text(_backdrop ? l.picturesApplyBackdrop : l.picturesApply),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(_changed),
-          child: Text(l.cancel),
-        ),
-      ],
+    final choice = PictureChoice(
+      picked: _picked,
+      wide: wide,
+      backdrop: _backdrop,
+      error: _error,
+      onApply: _picked == null || _busy ? null : _apply,
+      onCancel: _busy ? null : () => Navigator.of(context).pop(_changed),
     );
 
     return Column(

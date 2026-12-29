@@ -155,8 +155,10 @@ pub struct File {
 pub struct Season {
     /// 0 = Specials
     season: i64,
-    /// Für die Staffel ist ein eigenes Cover gewählt (`/titles/<id>/seasons/<n>/cover`)
+    /// Die Staffel hat ein Cover (`/titles/<id>/seasons/<n>/cover`)
     has_cover: bool,
+    /// Name der Bilddatei neben den Folgen, wenn sie gerade als Cover gilt
+    cover_file: Option<String>,
     episodes: Vec<Episode>,
 }
 
@@ -271,8 +273,8 @@ pub async fn get_one(
     .bind(id)
     .fetch_all(db)
     .await?;
-    let covered: Vec<i64> =
-        sqlx::query_scalar("SELECT season FROM season_covers WHERE title_id = ?")
+    let art: Vec<(i64, Option<String>, Option<String>, bool)> =
+        sqlx::query_as("SELECT season, local, cover_dl, picked FROM season_art WHERE title_id = ?")
             .bind(id)
             .fetch_all(db)
             .await?;
@@ -290,17 +292,22 @@ pub async fn get_one(
             .fetch_one(db)
             .await?;
     let beside = |local: Option<String>, stored: Option<String>, field: &str| {
-        beside_file(local, stored.as_deref(), &d.locked, field)
-            .and_then(|path| path.rsplit('/').next().map(str::to_owned))
+        beside_file(local, stored.as_deref(), &d.locked, field).map(file_name)
     };
     let poster_file = beside(poster, poster_dl, "cover");
     let backdrop_file = beside(backdrop, backdrop_dl, "backdrop");
     let mut seasons: Vec<Season> = Vec::new();
     for (episode_id, season, episode, name, plot, aired, has_thumb) in episodes {
         if seasons.last().is_none_or(|s| s.season != season) {
+            let art = art.iter().find(|a| a.0 == season);
             seasons.push(Season {
                 season,
-                has_cover: covered.contains(&season),
+                has_cover: art.is_some(),
+                cover_file: art
+                    .and_then(|(_, local, stored, picked)| {
+                        season_local(local.clone(), stored.as_deref(), *picked)
+                    })
+                    .map(file_name),
                 episodes: Vec::new(),
             });
         }
@@ -410,6 +417,19 @@ async fn title_image(
     local_or_stored(state, found, req).await
 }
 
+fn file_name(path: String) -> String {
+    path.rsplit('/').next().unwrap_or(&path).to_owned()
+}
+
+/// Das Bild im Ordner der Staffel, solange kein von Hand gewähltes gilt.
+pub(super) fn season_local(
+    local: Option<String>,
+    stored: Option<&str>,
+    picked: bool,
+) -> Option<String> {
+    local.filter(|_| !(picked && stored.is_some()))
+}
+
 /// Das Bild neben der Datei, solange kein von Hand gewähltes (abgelegt und gesperrt) gilt.
 fn beside_file(
     local: Option<String>,
@@ -421,7 +441,7 @@ fn beside_file(
     local.filter(|_| !picked)
 }
 
-async fn local_or_stored(
+pub(super) async fn local_or_stored(
     state: &AppState,
     found: Option<(String, Option<String>, Option<String>)>,
     req: Request,

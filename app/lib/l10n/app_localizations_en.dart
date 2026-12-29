@@ -1564,4 +1564,10 @@ class LEn extends L {
   String picturesBeside(String file) {
     return 'next to the file · $file';
   }
+
+  @override
+  String get musicRepeat => 'Repeat';
+
+  @override
+  String get musicCast => 'Cast';
 }

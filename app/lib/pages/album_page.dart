@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+
+import '../core/models.dart';
+import '../core/music.dart';
+import '../core/scope.dart';
+import '../core/texts.dart';
+import '../theme/skin.dart';
+import '../widgets/ambient.dart';
+import '../widgets/api_image.dart';
+
+/// Quadratisches Bild eines Albums; ohne Bild eine Fläche mit Note.
+class AlbumCover extends StatelessWidget {
+  const AlbumCover(this.album, {super.key, this.radius = 14});
+
+  final Album album;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final empty = ColoredBox(
+      color: skin.text.withValues(alpha: .08),
+      child: Center(child: Icon(Icons.album, color: skin.muted, size: 36)),
+    );
+    return AspectRatio(
+      aspectRatio: 1,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: album.hasCover
+            ? ApiImage(album.coverPath, fallback: empty)
+            : empty,
+      ),
+    );
+  }
+}
+
+/// Ein Album mit seinen Stücken.
+class AlbumPage extends StatefulWidget {
+  const AlbumPage({super.key, required this.albumId});
+
+  final int albumId;
+
+  @override
+  State<AlbumPage> createState() => _AlbumPageState();
+}
+
+class _AlbumPageState extends State<AlbumPage> {
+  late final Future<(Album, List<Track>)> _album = context.app.session.api
+      .get<Json>('/music/albums/${widget.albumId}')
+      .then(
+        (j) => (
+          Album.fromJson(j),
+          [for (final t in j['tracks_list'] as List) Track.fromJson(t as Json)],
+        ),
+      );
+
+  Future<void> _play(Album album, List<Track> tracks, int start) =>
+      MusicPlayer.instance.playQueue(context.app.session.api, [
+        for (final track in tracks) QueueItem(track, album),
+      ], start: start);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final phone = Layout.of(context) == Layout.phone;
+    return Scaffold(
+      body: GlowBackground(
+        child: SafeArea(
+          child: FutureBuilder(
+            future: _album,
+            builder: (context, snapshot) {
+              final data = snapshot.data;
+              if (data == null) {
+                return Center(
+                  child: snapshot.hasError
+                      ? Text(errorText(context, snapshot.error!))
+                      : const CircularProgressIndicator(),
+                );
+              }
+              final (album, tracks) = data;
+              final discs = tracks.map((t) => t.discNo).toSet().length > 1;
+              final info = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    album.name,
+                    style: TextStyle(
+                      fontSize: phone ? 28 : 44,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                      height: 1.05,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    [
+                      album.artist,
+                      ?album.year?.toString(),
+                      l.musicTrackCount(tracks.length),
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 15, color: skin.body),
+                  ),
+                  const SizedBox(height: 16),
+                  PlayButton(
+                    height: 48,
+                    label: l.play,
+                    onTap: () => _play(album, tracks, 0),
+                  ),
+                ],
+              );
+              final head = [
+                SizedBox(width: phone ? 200 : 260, child: AlbumCover(album)),
+                SizedBox(width: phone ? 0 : 32, height: phone ? 16 : 0),
+                phone ? info : Flexible(child: info),
+              ];
+              return Material(
+                type: MaterialType.transparency,
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    phone ? 20 : 48,
+                    16,
+                    phone ? 20 : 48,
+                    24,
+                  ),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        tooltip: l.back,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    if (phone)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: head,
+                      )
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: head,
+                      ),
+                    const SizedBox(height: 24),
+                    for (final (i, track) in tracks.indexed)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                        ),
+                        leading: SizedBox(
+                          width: 36,
+                          child: Text(
+                            [
+                              if (discs) '${track.discNo}.',
+                              track.trackNo?.toString() ?? '${i + 1}',
+                            ].join(),
+                            textAlign: TextAlign.right,
+                            style: TextStyle(color: skin.muted),
+                          ),
+                        ),
+                        title: Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: track.artist == album.artist
+                            ? null
+                            : Text(track.artist),
+                        trailing: Text(
+                          trackClock(track.durationS),
+                          style: TextStyle(color: skin.muted),
+                        ),
+                        onTap: () => _play(album, tracks, i),
+                      ),
+                    // Platz für die schwebende Musikleiste
+                    SizedBox(height: 16 + MediaQuery.paddingOf(context).bottom),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

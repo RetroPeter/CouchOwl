@@ -6,7 +6,7 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/api_image.dart';
-import 'music_page.dart';
+import 'album_page.dart';
 import 'title_page.dart';
 import 'title_tabs.dart';
 

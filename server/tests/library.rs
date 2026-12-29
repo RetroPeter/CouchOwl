@@ -68,6 +68,8 @@ fn media(ctx: &Ctx) -> std::path::PathBuf {
     let akte = "Serien/Akte X (1993)";
     put(&root, &format!("{akte}/tvshow.nfo"), Some("nfo/tvshow.nfo"));
     put(&root, &format!("{akte}/folder.jpg"), None);
+    put(&root, &format!("{akte}/season01-poster.jpg"), None);
+    put(&root, &format!("{akte}/Staffel 11/poster.jpg"), None);
     put(
         &root,
         &format!("{akte}/Staffel 11/Akte X S11E02.mkv"),
@@ -514,6 +516,17 @@ async fn movies_shows_images_and_files() {
         let app = couchowl::app(ctx.state.clone());
         async move { tower::ServiceExt::oneshot(app, req).await.unwrap().status() }
     };
+    // Vor der Wahl gilt das Bild im Ordner der Staffel
+    let (_, before) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{akte}"),
+        Some(mara),
+        None,
+    )
+    .await;
+    assert_eq!(before["seasons"][0]["cover_file"], "season01-poster.jpg");
+    assert_eq!(before["seasons"][1]["cover_file"], "poster.jpg");
     assert_eq!(season_upload("").await, StatusCode::BAD_REQUEST);
     assert_eq!(season_upload("&season=11").await, StatusCode::NO_CONTENT);
     let (s, _, body) = fetch(
@@ -539,7 +552,18 @@ async fn movies_shows_images_and_files() {
         .iter()
         .map(|s| (s["season"].as_i64().unwrap(), s["has_cover"] == true))
         .collect();
-    assert_eq!(covers, [(1, false), (11, true)]);
+    assert_eq!(covers, [(1, true), (11, true)]);
+    // Das gewählte gilt vor dem im Ordner
+    assert_eq!(show["seasons"][1]["cover_file"], json!(null));
+    let (s, _, _) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/titles/{akte}/seasons/1/cover"),
+        Some(mara),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
     // Das Bild im Ordner nennt die Antwort beim Namen, ein gewähltes nicht
     assert_eq!(film["poster_file"], json!(null));
     assert_eq!(film["backdrop_file"], "backdrop.jpg");

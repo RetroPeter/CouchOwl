@@ -10,7 +10,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
-import 'music_page.dart';
+import 'album_page.dart';
 import 'title_page.dart';
 
 /// Öffnet die Suche über alles: oben rechts wie im Entwurf, auf dem Handy über die

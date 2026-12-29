@@ -147,6 +147,14 @@ async fn sources(seen: Seen) -> String {
                     "created_by": [{"name": "Chris Carter"}],
                     "content_ratings": {"results": [{"iso_3166_1": "DE", "rating": "16"}]},
                     "credits": {"cast": [{"name": "Gillian Anderson", "character": "Dana Scully"}], "crew": []},
+                    "aggregate_credits": {"cast": [
+                        {"name": "Gillian Anderson", "total_episode_count": 217,
+                         "roles": [{"character": "Dana Scully", "episode_count": 217}]}
+                    ]},
+                    "seasons": [
+                        {"season_number": 1, "poster_path": "/staffel1.png"},
+                        {"season_number": 11, "poster_path": "/staffel11.png"}
+                    ],
                     "external_ids": {"imdb_id": "tt0106179", "tvdb_id": 77398}
                 }))
             }),
@@ -1039,6 +1047,46 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
             .iter()
             .any(|p| p["kind"] == "creator")
     );
+    // Bei Serien steht, in wie vielen Folgen jemand mitspielt
+    let scully = t["people"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["kind"] == "actor")
+        .unwrap();
+    assert_eq!(
+        (&scully["role"], &scully["episodes"]),
+        (&json!("Dana Scully"), &json!(217))
+    );
+    // Der Abgleich holt das Cover der Staffel, die es hier gibt, und nur dieses
+    assert_eq!(t["seasons"][0]["has_cover"], true);
+    let covers: Vec<(i64, String)> =
+        sqlx::query_as("SELECT season, cover_dl FROM season_art WHERE title_id = ?")
+            .bind(show)
+            .fetch_all(&ctx.state.db)
+            .await
+            .unwrap();
+    assert_eq!(covers.len(), 1);
+    assert_eq!(covers[0].0, 11);
+    // Ein altes Bild ohne Verweis räumt das nächste Einlesen weg, das geholte bleibt
+    let images = ctx.state.cfg.data_dir.join("images");
+    let orphan = images.join("t999-poster.png");
+    std::fs::write(&orphan, b"alt").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&orphan)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200))
+        .unwrap();
+    let kept = images.join(&covers[0].1);
+    std::fs::File::options()
+        .write(true)
+        .open(&kept)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(7200))
+        .unwrap();
+    assert_eq!(couchowl::meta::images::sweep(&ctx.state).await.unwrap(), 1);
+    assert!(!orphan.exists() && kept.exists());
     let (s, _) = call(
         &ctx,
         "PATCH",

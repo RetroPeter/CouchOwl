@@ -82,6 +82,12 @@ pub async fn run(state: &AppState, library: i64) -> ScanReport {
             ..Default::default()
         },
     };
+    // Nach dem Einlesen sind verschwundene Titel gelöscht; ihre Bilder gehen mit
+    if report.error.is_none()
+        && let Err(e) = crate::meta::images::sweep(state).await
+    {
+        tracing::warn!("Aufräumen der Bilder: {e:?}");
+    }
     report.finished = Some(now());
     if let Err(e) = save_report(&state.db, library, &report).await {
         tracing::error!("Bericht des Einlesens nicht gespeichert: {e:?}");
@@ -188,6 +194,7 @@ async fn store(
             .collect();
     for title in &found.titles {
         let (title_id, own_episodes) = store_title(&mut tx, library, kind, title, &texts).await?;
+        store_season_art(&mut tx, title_id, &title.seasons).await?;
         for extra in &title.extras {
             old_extras.remove(&extra.path);
             sqlx::query(
@@ -508,6 +515,34 @@ async fn apply_sidecar(
         }
     }
     Ok(own.episodes)
+}
+
+/// Die Bilder der Staffeln folgen der Platte; geholte und gewählte bleiben stehen.
+async fn store_season_art(
+    tx: &mut Transaction<'_, Sqlite>,
+    title_id: i64,
+    seasons: &[(i64, String)],
+) -> ApiResult<()> {
+    sqlx::query("UPDATE season_art SET local = NULL WHERE title_id = ?")
+        .bind(title_id)
+        .execute(&mut **tx)
+        .await?;
+    for (season, path) in seasons {
+        sqlx::query(
+            "INSERT INTO season_art (title_id, season, local) VALUES (?, ?, ?)
+             ON CONFLICT (title_id, season) DO UPDATE SET local = excluded.local",
+        )
+        .bind(title_id)
+        .bind(season)
+        .bind(path)
+        .execute(&mut **tx)
+        .await?;
+    }
+    sqlx::query("DELETE FROM season_art WHERE title_id = ? AND local IS NULL AND cover_dl IS NULL")
+        .bind(title_id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
 }
 
 async fn store_episode(

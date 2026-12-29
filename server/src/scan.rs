@@ -50,6 +50,9 @@ pub struct FoundTitle {
     pub nfo: Option<String>,
     pub poster: Option<String>,
     pub backdrop: Option<String>,
+    /// Cover je Staffel: im Staffelordner (`folder`, `poster`, `cover`) oder im Ordner der
+    /// Serie (`season01-poster`, `season-specials-poster`)
+    pub seasons: Vec<(i64, String)>,
     /// Die eigene Metadaten-Datei, falls sie da ist
     pub sidecar: Option<String>,
     pub files: Vec<FoundFile>,
@@ -263,6 +266,17 @@ fn file(root: &Path, path: String) -> Option<FoundFile> {
     })
 }
 
+/// `season01-poster` → 1, `season-specials-poster` → 0 (so legt Jellyfin sie in den Ordner
+/// der Serie)
+fn season_of_poster(stem: &str) -> Option<i64> {
+    let name = stem.to_ascii_lowercase();
+    let number = name.strip_prefix("season")?.strip_suffix("-poster")?;
+    if number == "-specials" {
+        return Some(0);
+    }
+    number.parse().ok().filter(|n| (0..=999).contains(n))
+}
+
 /// Erste vorhandene Datei aus `names` (ohne Endung) mit einer Bildendung.
 fn image(present: &[(String, bool)], prefix: &str, names: &[&str]) -> Option<String> {
     names.iter().find_map(|wanted| {
@@ -362,7 +376,18 @@ fn show_folder(root: &Path, name: &str, found: &mut Found) {
     title.backdrop = image(&inside, &prefix, &["backdrop", "fanart"]);
     title.sidecar = sidecar(&inside, &prefix, crate::sidecar::FILE);
     title.extras = extras(root, &prefix, &inside);
+    for (file, is_dir) in &inside {
+        if !is_dir
+            && extension_in(file, &IMAGE)
+            && let Some(season) = season_of_poster(stem(file))
+        {
+            title.seasons.push((season, format!("{prefix}{file}")));
+        }
+    }
     episodes(root, &prefix, None, 1, &inside, &mut title, found);
+    // Je Staffel ein Bild; das im Ordner der Serie steht vorn und gewinnt
+    title.seasons.sort_by_key(|(season, _)| *season);
+    title.seasons.dedup_by_key(|(season, _)| *season);
     if !title.files.is_empty() {
         title.files.sort_by_key(|f| f.episode);
         found.titles.push(title);
@@ -388,7 +413,14 @@ fn episodes(
             if depth < MAX_DEPTH
                 && let Ok(below) = entries(&root.join(&path))
             {
-                let season = parse_season(name).or(season);
+                let own = parse_season(name);
+                if let Some(number) = own
+                    && let Some(cover) =
+                        image(&below, &format!("{path}/"), &["folder", "poster", "cover"])
+                {
+                    title.seasons.push((number, cover));
+                }
+                let season = own.or(season);
                 episodes(
                     root,
                     &format!("{path}/"),
@@ -488,6 +520,15 @@ mod tests {
             ("Ohne Nummer.mkv", None),
         ] {
             assert_eq!(parse_episode(file), expected, "{file}");
+        }
+        for (name, season) in [
+            ("season01-poster", Some(1)),
+            ("Season12-Poster", Some(12)),
+            ("season-specials-poster", Some(0)),
+            ("season-poster", None),
+            ("poster", None),
+        ] {
+            assert_eq!(season_of_poster(name), season, "{name}");
         }
         for (folder, expected) in [
             ("Season 01", Some(1)),

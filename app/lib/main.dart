@@ -9,7 +9,7 @@ import 'core/session.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/home_page.dart';
 import 'pages/login_page.dart';
-import 'pages/music_page.dart';
+import 'pages/now_playing.dart';
 import 'theme/skin.dart';
 
 Future<void> main() async {
