@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Grund des App-Symbols und des Startbilds: der dunkle Ton des Logos -->
+    <color name="ic_launcher_background">#221C29</color>
+</resources>

@@ -1,0 +1,206 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/couchowl-logo-dunkel.png">
+    <img src="docs/couchowl-logo-hell.png" width="360" alt="CouchOwl">
+  </picture>
+</p>
+
+<h1 align="center">CouchOwl</h1>
+
+<p align="center">🇩🇪 <b>Deutsch</b> | 🇬🇧 <a href="README.en.md">English</a></p>
+
+<p align="center"><b>Deine Filme und Serien vom eigenen Server, auf dem Handy, dem Tablet und im Browser. Kostenlos, ohne Werbung, ohne Tracking.</b></p>
+
+<p align="center"><a href="https://www.buymeacoffee.com/RetroPeter"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217"></a></p>
+
+**CouchOwl** besteht aus zwei Teilen:
+
+- **CouchOwl Server** (`server/`): läuft auf deiner NAS oder deinem Server, liest deine Film- und
+  Serienordner ein und liefert die Dateien aus. Dazu kommen Benutzer und eine **Weboberfläche**
+  im Browser. Geschrieben in Rust, ein einziges Programm mit SQLite.
+- **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
+  Oberfläche läuft als Weboberfläche des Servers.
+
+> CouchOwl steht ganz am Anfang (Version 0.0.1). Vieles fehlt noch, und der Player ist bisher
+> auf keinem echten Gerät erprobt. Für den Alltag ist es noch nicht gedacht.
+
+<p align="center"><img src="docs/screenshots/web-de.png" width="760" alt="Weboberfläche: Startseite"></p>
+
+<p align="center"><img src="docs/screenshots/app-de.png" width="520" alt="App: Anmeldeseite dunkel und hell"><br><sub>Oben die Startseite im Browser, unten die Anmeldeseite der App, dunkel und hell. Die Plakate im Bild sind gezeichnete Beispiele.</sub></p>
+
+## Funktionen
+
+**Was schon geht**
+
+- **Bibliotheken für Filme und Serien:** Ordner auswählen, einlesen lassen. Der Server ändert an
+  deinen Dateien nichts.
+- **Vorhandene Metadaten weiternutzen:** Der Server liest die NFO-Dateien und Bilder, die
+  Jellyfin neben die Dateien gelegt hat (Titel, Beschreibung, Freigabe, Genres, Plakat,
+  Hintergrundbild, Folgenbilder).
+- **Abspielen ohne Umrechnen (Direct Play):** Die Datei kommt unverändert beim Gerät an. Die App
+  spielt sie mit einem eingebauten Abspielkern, mit Wahl von Tonspur und Untertiteln.
+- **Weiterschauen:** Stand je Konto, Fortsetzen an der letzten Stelle, „Als Nächstes“ bei Serien,
+  gesehen und ungesehen, Merkliste.
+- **Bibliothek durchsuchen:** Filter nach 4K, Genre, Jahrzehnt, ungesehen und „ohne Metadaten“,
+  Sortierung, Sprung zu einem Buchstaben.
+- **Anmeldeseite „Wer schaut heute?“:** Im Heimnetz zeigt die App die Konten als Kacheln vor
+  einer Wand aus deinen Titeln. Von außen fragt sie nur nach Benutzername und Passwort.
+- **Darstellung:** Dunkel, OLED und Hell, vier Akzentfarben, und jede Titelseite färbt sich nach
+  ihrem Plakat.
+- **Handy, Tablet, Browser:** eigene Aufteilung für das Handy, für das Tablet hochkant und für
+  breite Bildschirme.
+- **Deutsch und Englisch.**
+
+**Was noch fehlt**
+
+- Metadaten aus dem Netz (TMDB, TVDB, OMDb) und das Bearbeiten von Hand
+- Suche
+- Musik
+- Umrechnen für Geräte, die ein Format nicht abspielen können (Transkodierung). Im Browser läuft
+  deshalb nur, was der Browser selbst kennt.
+- App für den Fernseher
+- Sicherungen, Verwaltung laufender Aufgaben, weitere Einstellungen
+
+## Installieren
+
+Der Server wird als Docker-Image bereitgestellt:
+`ghcr.io/retropeter/couchowl:latest`.
+
+### Synology NAS (Container Manager)
+
+Voraussetzung: DSM 7.2 oder neuer mit **Container Manager**.
+
+1. **Ordner anlegen:** In der File Station unter `docker` einen Ordner `couchowl` und darin
+   einen Ordner `config` anlegen.
+2. **Benutzer-ID ermitteln:** [`docker-compose.yml`](docker-compose.yml) enthält
+   `user: "1026:100"`. Das ist meist der erste angelegte Benutzer; prüfen lässt es sich per SSH
+   mit `id <Benutzername>`. Dieser Benutzer braucht Lese- und Schreibrechte auf
+   `docker/couchowl/config` und Leserechte auf deine Medienordner.
+3. **Medienordner eintragen:** In der [`docker-compose.yml`](docker-compose.yml) unter `volumes`
+   die eigenen Ordner eintragen, zum Beispiel `/volume1/Filme:/media/Filme:ro`. Links steht dein
+   Ordner, rechts der Name, unter dem ihn der Server sieht. `:ro` heißt nur lesen.
+4. **Projekt anlegen:** Container Manager → Projekt → Erstellen. Als Pfad `docker/couchowl`
+   wählen, als Quelle „docker-compose.yml erstellen“ und den Inhalt der Datei einfügen.
+5. **Starten:** Danach zeigt `http://<NAS-IP>:7070/api/v1/system` die Version an.
+6. **Einrichten:** Im Browser `http://<NAS-IP>:7070` öffnen, das erste Konto anlegen (es ist der
+   Verwalter) und unter „Bibliotheken“ die Medienordner hinzufügen.
+
+### Andere Systeme mit Docker
+
+Neben `docker-compose.yml` einen Ordner `config` anlegen, `user` (UID:GID) und die Medienordner
+anpassen, dann `docker compose up -d`.
+
+### Sicherheit
+
+- Den Port 7070 **nicht direkt ins Internet** freigeben. Für unterwegs ein VPN nutzen oder einen
+  Reverse-Proxy mit HTTPS.
+- **http nur lokal:** Den Server erreicht die App unverschlüsselt per http nur im lokalen Netz
+  und per VPN (private IP-Adressen, `nas.local`, `nas.lan` …). Alle anderen Adressen brauchen
+  https. Ohne Angabe probiert sie zuerst https, dann http.
+- Der Container läuft ohne Root-Rechte, mit schreibgeschütztem Dateisystem und ohne Sonderrechte.
+  Die Medienordner sind nur lesbar eingebunden.
+- **Anmeldeschutz:** Nach 10 Fehlversuchen in 15 Minuten ist der Absender gesperrt, ein Konto
+  selbst nach 50 Fehlversuchen in einer Stunde.
+- **Hinter einem Reverse-Proxy** in der `docker-compose.yml`
+  `COUCHOWL_TRUSTED_PROXIES=172.16.0.0/12` aktivieren.
+- **Nur Heimnetz:** Mit `COUCHOWL_NETWORK=lan` bedient der Server nur Geräte aus privaten Netzen
+  (Heimnetz, VPN).
+- **Konten auf der Anmeldeseite:** Die Kacheln mit den Kontonamen und die Wand aus Titeln zeigt
+  der Server nur Geräten im Heimnetz. Beides lässt sich in den Einstellungen abschalten.
+- Der Ordner `config` enthält die Datenbank und gehört in die Datensicherung.
+
+## Datenschutz
+
+**Die App** spricht nur mit deinem eigenen Server. Keine Werbung, keine Nutzungsanalyse, keine
+Absturzberichte.
+
+**Der Server** sammelt keine Daten für Dritte und ruft in dieser Version nichts aus dem Internet
+ab. Bei jeder Anmeldung und jedem Fehlversuch schreibt er Benutzername und IP-Adresse in sein
+Protokoll; die Einträge bleiben so lange, wie Docker das Container-Protokoll aufbewahrt.
+
+## Build (GitHub Actions)
+
+Alle Builds starten nur mit einer neuen Version: Ein veröffentlichtes Release legt den Tag
+`vX.Y.Z` an und löst sie gemeinsam aus.
+
+`.github/workflows/docker.yml` baut das Server-Image. Vorher laufen `cargo clippy` (Warnungen
+gelten als Fehler) und `cargo test`. Das Image wird unter `ghcr.io/retropeter/couchowl` mit
+`latest` und der Versionsnummer veröffentlicht.
+
+`android-release.yml` baut die signierte APK und hängt sie mit Prüfsumme an das Release.
+
+`ios.yml` baut eine unsignierte IPA zum Testen.
+
+Schlüssel und Zertifikate liegen als Repository-Secrets bei GitHub, nie im Repo.
+
+## Selbst bauen
+
+Voraussetzung sind [Rust](https://rustup.rs) (stable), [Flutter](https://flutter.dev) (stable)
+und `ffprobe` (Teil von FFmpeg) für die technischen Daten der Dateien.
+
+```
+cd app
+flutter build web --release --no-web-resources-cdn
+cd ../server
+cargo test
+COUCHOWL_WEB=../app/build/web COUCHOWL_MEDIA=/pfad/zu/den/medien cargo run --release
+```
+
+Der Server läuft dann auf `http://localhost:7070`. Einstellbar über Umgebungsvariablen:
+`COUCHOWL_DATA` (Datenordner), `COUCHOWL_MEDIA` (Ordner mit den Medien, Standard `/media`),
+`COUCHOWL_BIND` (Adresse und Port, Standard `0.0.0.0:7070`), `COUCHOWL_TRUSTED_PROXIES`,
+`COUCHOWL_NETWORK` (siehe Sicherheit) und `COUCHOWL_WEB` (Ordner der Weboberfläche).
+
+Android-App (APK): `cd app && flutter build apk --release`.
+
+Tests der App: `cd app && flutter test`.
+
+## Projektaufbau
+
+```
+server/src/lib.rs          alle Routen der API
+server/src/scan.rs         Ordner lesen: Filme, Serien, Staffeln, Folgen
+server/src/library.rs      Einlesen einer Bibliothek in die Datenbank
+server/src/nfo.rs          NFO-Dateien von Jellyfin lesen
+server/src/probe.rs        technische Daten einer Datei über ffprobe
+server/src/color.rs        Farbe eines Titels aus seinem Plakat
+server/src/routes/         Anmeldeseite, Bibliotheken, Titel, Wiedergabe, Benutzer
+server/migrations/         Datenbankstruktur
+server/tests/              Tests der API
+app/lib/core/              Verbindung zum Server, Anmeldung, Datenmodell
+app/lib/pages/             Seiten der App, darunter der Player
+app/lib/theme/skin.dart    Farben und Darstellungen
+docs/                      Logo, Bildschirmfotos, technische Notizen
+testdata/                  Beispieldateien für die Tests
+```
+
+Mehr zum Stand und zu den Schnittstellen steht in [`docs/Technik.md`](docs/Technik.md).
+
+## Zweckbestimmung
+
+CouchOwl ist ein kostenloses, nicht-kommerzielles Open-Source-Projekt, ohne Werbung und ohne
+In-App-Käufe. CouchOwl liefert keine Inhalte mit: Es spielt nur ab, was du selbst besitzt und auf
+deinem Server ablegst. Fehler bitte über die
+[Issues](https://github.com/RetroPeter/CouchOwl/issues) melden.
+
+## Unterstützen
+
+CouchOwl ist kostenlos und frei. Wenn du das Projekt unterstützen willst, freue ich mich über
+einen Kaffee.
+
+<p align="center"><a href="https://www.buymeacoffee.com/RetroPeter"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217"></a></p>
+
+## Lizenz
+
+© 2026 Peter Schäfer (RetroPeter) · [www.RetroPeter.de](https://www.RetroPeter.de)
+
+CouchOwl ist freie Software unter der
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Einzelheiten stehen in
+[`NOTICE.md`](NOTICE.md).
+
+**Name und Logo** „CouchOwl“, das Logo mit der Eule auf dem Sofa und das App-Symbol sind davon
+ausgenommen (AGPL-3.0, Abschnitt 7 c und e): Wer CouchOwl weitergibt, muss einen eigenen Namen
+und ein eigenes Logo verwenden und darf seine Fassung nicht als das Original ausgeben.
+
+Enthaltene Bestandteile Dritter behalten ihre eigenen Lizenzen (Übersicht in
+[`NOTICE.md`](NOTICE.md)).

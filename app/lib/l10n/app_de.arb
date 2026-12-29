@@ -1,0 +1,462 @@
+{
+  "@@locale": "de",
+  "appearance": "Darstellung",
+  "themeSystem": "System",
+  "themeLight": "Hell",
+  "themeDark": "Dunkel",
+  "themeOled": "OLED",
+  "languageSetting": "Sprache",
+  "serverAddress": "Server-Adresse",
+  "serverAddressHint": "z. B. 192.168.178.30:7070 oder https://medien.example.org",
+  "connect": "Verbinden",
+  "username": "Benutzername",
+  "password": "Passwort",
+  "passwordRepeat": "Passwort wiederholen",
+  "displayName": "Anzeigename",
+  "login": "Anmelden",
+  "logout": "Abmelden",
+  "loginWelcome": "Willkommen zurück",
+  "setupTitle": "Server einrichten",
+  "setupIntro": "Lege das erste Konto an. Es wird der Verwalter des Servers.",
+  "setupCreate": "Konto anlegen",
+  "passwordsDiffer": "Die Passwörter stimmen nicht überein.",
+  "fieldRequired": "Bitte ausfüllen",
+  "changeServer": "Server wechseln",
+  "appVersion": "App {version}",
+  "@appVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverVersion": "Server {version}",
+  "@serverVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "homeGreeting": "Hallo {name}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "homeEmpty": "Die Verbindung steht. Filme, Serien und Musik folgen mit den nächsten Stufen.",
+  "roleAdmin": "Verwalter",
+  "roleUser": "Benutzer",
+  "errorNetwork": "Server nicht erreichbar. Prüfe die Adresse und deine Verbindung.",
+  "errorApp": "In der App ist ein unerwarteter Fehler aufgetreten. Bitte versuche es noch einmal.",
+  "errorAppWeb": "In der App ist ein unerwarteter Fehler aufgetreten. Einzelheiten stehen in der Konsole des Browsers (F12).",
+  "errorGeneric": "Etwas ist schiefgelaufen ({code}).",
+  "@errorGeneric": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "err_wrong_server": "Dies ist kein {name}.",
+  "@err_wrong_server": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "err_invalid_credentials": "Benutzername oder Passwort ist falsch.",
+  "err_too_many_attempts": "Zu viele Fehlversuche. Bitte warte 15 Minuten.",
+  "err_unauthorized": "Bitte melde dich erneut an.",
+  "err_forbidden": "Dafür fehlen dir die Rechte.",
+  "err_already_exists": "Das gibt es schon.",
+  "err_already_set_up": "Der Server ist schon eingerichtet.",
+  "err_password_too_short": "Das Passwort ist zu kurz (mindestens 8 Zeichen).",
+  "err_password_too_long": "Das Passwort ist zu lang.",
+  "err_invalid_username": "Ungültiger Benutzername.",
+  "err_network_not_allowed": "Der Server nimmt nur Anmeldungen aus dem Heimnetz oder per VPN an.",
+  "err_http_not_local": "Unverschlüsselt (http) verbindet die App nur ins eigene Netz. Für diese Adresse bitte https verwenden.",
+  "err_invalid_server_url": "Das ist keine gültige Server-Adresse.",
+  "err_certificate": "Das Zertifikat des Servers ist ungültig. Die App verbindet deshalb nicht.",
+  "loginWho": "Wer schaut heute?",
+  "loginGo": "Los",
+  "loginOtherAccount": "Anderes Konto",
+  "loginBackToAccounts": "Zurück zu den Konten",
+  "loginPasswordFor": "Passwort für {name}",
+  "@loginPasswordFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loginSettingsTitle": "Anmeldeseite",
+  "loginSettingsIntro": "Konten und Plakatwand erscheinen nur im Heimnetz oder per VPN. Von außen fragt der Server immer nach Benutzername und Passwort.",
+  "loginShowAccounts": "Konten zeigen",
+  "loginShowAccountsHint": "Kacheln mit den Namen aller Konten statt Eingabe des Benutzernamens",
+  "loginShowWall": "Plakatwand zeigen",
+  "loginShowWallHint": "Plakate aus der Bibliothek als Hintergrund, ohne Titel",
+  "loginWallMaxAge": "Plakatwand: Titel bis",
+  "loginWallMaxAgeHint": "Titel ohne bekannte Freigabe erscheinen nur ohne Grenze.",
+  "ageRating": "FSK {age}",
+  "@ageRating": {
+    "placeholders": {
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "ageNoLimit": "Keine Grenze",
+  "loginWallMinTitles": "Plakatwand ab",
+  "loginWallMinTitlesHint": "Mit weniger passenden Titeln bleibt der Hintergrund schlicht.",
+  "titlesCount": "{count} Titeln",
+  "@titlesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "back": "Zurück",
+  "err_invalid_setting": "Dieser Wert ist nicht erlaubt.",
+  "menuLibraries": "Bibliotheken",
+  "menuAccount": "Konto und Einstellungen",
+  "homeNoLibrariesAdmin": "Noch keine Bibliothek. Lege eine an, damit der Server deine Filme und Serien einliest.",
+  "homeNoLibrariesUser": "Noch keine Bibliothek. Der Verwalter muss erst eine anlegen.",
+  "homeLibraryEmpty": "Hier ist noch nichts eingelesen.",
+  "libraryAdd": "Bibliothek anlegen",
+  "libraryName": "Name",
+  "libraryKind": "Art",
+  "kindMovies": "Filme",
+  "kindShows": "Serien",
+  "libraryFolder": "Ordner",
+  "libraryNoFolders": "Im Medienordner des Servers liegt kein Ordner. Prüfe die Volumes in der docker-compose.yml.",
+  "create": "Anlegen",
+  "cancel": "Abbrechen",
+  "remove": "Entfernen",
+  "libraryScan": "Neu einlesen",
+  "libraryDeleteConfirm": "„{name}“ aus dem Server entfernen? Die Dateien auf der Platte bleiben.",
+  "@libraryDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanRunning": "Wird eingelesen …",
+  "scanNever": "Noch nicht eingelesen",
+  "scanSummary": "{titles} Titel, {files} Dateien",
+  "@scanSummary": {
+    "placeholders": {
+      "titles": {
+        "type": "int"
+      },
+      "files": {
+        "type": "int"
+      }
+    }
+  },
+  "scanUnrecognized": "{count} Dateien nicht erkannt",
+  "@scanUnrecognized": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scanNoFfprobe": "ffprobe fehlt: Laufzeit, Auflösung und Tonspuren sind unbekannt.",
+  "scanErrorNotFound": "Ordner nicht gefunden oder nicht lesbar. Es wurde nichts geändert.",
+  "scanErrorEmpty": "Der Ordner ist leer. Ist das Laufwerk eingehängt? Es wurde nichts geändert.",
+  "scanErrorOther": "Das Einlesen ist fehlgeschlagen.",
+  "minutes": "{count} Min.",
+  "@minutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "seasonNumber": "Staffel {number}",
+  "@seasonNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "specials": "Specials",
+  "episodeNumber": "Folge {number}",
+  "@episodeNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "titleFiles": "Dateien",
+  "mediaUnknown": "Technische Daten noch nicht gelesen",
+  "mediaAudio": "Ton",
+  "mediaSubtitles": "Untertitel",
+  "mediaNone": "keine",
+  "err_invalid_path": "Diesen Ordner gibt es im Medienordner nicht.",
+  "err_invalid_name": "Bitte einen Namen eingeben (höchstens 100 Zeichen).",
+  "err_scan_running": "Diese Bibliothek wird gerade eingelesen.",
+  "err_not_found": "Das gibt es nicht mehr.",
+  "navForYou": "Für dich",
+  "navMusic": "Musik",
+  "navWatchlist": "Merkliste",
+  "searchHint": "Titel, Personen, Songs …",
+  "todayForYou": "Heute für dich",
+  "todaySub": "aus deinen Filmen und Serien",
+  "play": "Abspielen",
+  "continueWatching": "Weiterschauen",
+  "edit": "Bearbeiten",
+  "musicMatching": "Passend dazu: Musik",
+  "musicMatchingSub": "aus deiner Sammlung",
+  "tagNew": "Neu",
+  "trailer": "Trailer",
+  "tabOverview": "Übersicht",
+  "tabCast": "Besetzung",
+  "tabChapters": "Kapitel",
+  "tabExtras": "Extras",
+  "similarTo": "Ähnlich wie {title}",
+  "@similarTo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "playback": "Wiedergabe",
+  "playbackVersion": "Fassung",
+  "subtitlesOff": "Aus",
+  "details": "Details",
+  "director": "Regie",
+  "studio": "Studio",
+  "detailFile": "Datei",
+  "sources": "Quellen",
+  "comingLater": "Kommt mit einer späteren Stufe",
+  "hoursMinutes": "{hours} Std. {minutes} Min.",
+  "@hoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "watchlistAdd": "Zur Merkliste",
+  "markSeen": "Als gesehen markieren",
+  "editMetadata": "Metadaten bearbeiten",
+  "moreInfo": "Mehr Infos",
+  "moreActions": "Mehr Aktionen",
+  "ratingFromNfo": "NFO",
+  "unknownValue": "–",
+  "settings": "Einstellungen",
+  "sectionPersonal": "Persönlich",
+  "navAccount": "Konto",
+  "navCustomizeHome": "Startseite anpassen",
+  "sectionLibrary": "Bibliothek",
+  "navMetadataSources": "Metadaten-Quellen",
+  "navMatching": "Abgleich & Schlösser",
+  "sectionServer": "Server",
+  "navUsers": "Benutzer",
+  "navTasks": "Laufende Aufgaben",
+  "navBackup": "Sicherung",
+  "navAbout": "Über",
+  "appearanceIntro": "Gilt auf diesem Gerät. Auf allen Geräten gleich: unten einschalten.",
+  "colorScheme": "Farbschema",
+  "schemeSystem": "Wie das System",
+  "schemeOled": "OLED (echtes Schwarz)",
+  "colorFromTitle": "Farbe aus dem Titel",
+  "colorFromTitleHint": "Seiten färben sich nach Cover und Hintergrundbild des gewählten Titels",
+  "glowStrength": "Stärke des Farbscheins",
+  "glowStrengthHint": "Bei OLED automatisch schwach",
+  "fixedAccent": "Feste Akzentfarbe",
+  "fixedAccentHint": "Wird benutzt, wenn „Farbe aus dem Titel“ aus ist",
+  "sameOnAllDevices": "Darstellung auf allen Geräten gleich",
+  "sameOnAllDevicesHint": "Wird über den Server abgeglichen",
+  "languageHint": "Sprache der App auf diesem Gerät",
+  "accentName": "Akzentfarbe {number}",
+  "@accentName": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "showSeasons": "{count, plural, =1{Serie · 1 Staffel} other{Serie · {count} Staffeln}}",
+  "@showSeasons": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "randomEpisode": "Zufällige Folge",
+  "episodesSeen": "{seen} von {total} Folgen gesehen",
+  "@episodesSeen": {
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "markSeasonSeen": "Staffel als gesehen markieren",
+  "episodeShort": "F{number}",
+  "@episodeShort": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "filterAll": "Alle",
+  "filterUnseen": "Ungesehen",
+  "filterGenre": "Genre",
+  "filterDecade": "Jahrzehnt",
+  "decadeName": "{decade}er",
+  "@decadeName": {
+    "placeholders": {
+      "decade": {
+        "type": "String"
+      }
+    }
+  },
+  "filterNoMetadata": "Ohne Metadaten",
+  "sortBy": "Sortieren: {order}",
+  "@sortBy": {
+    "placeholders": {
+      "order": {
+        "type": "String"
+      }
+    }
+  },
+  "sortAdded": "zuletzt hinzugefügt",
+  "sortTitle": "Titel A–Z",
+  "sortYear": "Jahr, neueste zuerst",
+  "libraryNoMatch": "Kein Titel passt zu dieser Auswahl.",
+  "jumpToLetter": "Springe zu {letter}",
+  "@jumpToLetter": {
+    "placeholders": {
+      "letter": {
+        "type": "String"
+      }
+    }
+  },
+  "navSearch": "Suche",
+  "newIn": "Neu in {kind}",
+  "@newIn": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "countMovies": "{count, plural, =1{1 Film} other{{count} Filme}}",
+  "@countMovies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countShows": "{count, plural, =1{1 Serie} other{{count} Serien}}",
+  "@countShows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sortAndView": "Sortieren und Ansicht",
+  "castToTv": "Auf Fernseher abspielen",
+  "watchlistShort": "Merken",
+  "seenShort": "Gesehen",
+  "allSeen": "Alle gesehen",
+  "subtitlesShort": "UT aus",
+  "playerPaused": "Angehalten",
+  "playerDirect": "Direkt",
+  "back10": "10 Sekunden zurück",
+  "forward10": "10 Sekunden vor",
+  "pause": "Anhalten",
+  "audioAndSubs": "Ton und Untertitel",
+  "lockScreen": "Bildschirm sperren",
+  "playerError": "Diese Datei lässt sich hier nicht abspielen.",
+  "playerErrorWeb": "Im Browser laufen nur Formate, die der Browser kennt. In der App für Handy und Tablet spielt die Datei.",
+  "resume": "Fortsetzen",
+  "continueEpisode": "S{season} F{episode} weiterschauen",
+  "@continueEpisode": {
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeLabel": "S{season} · F{episode}",
+  "@episodeLabel": {
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "episodeQuoted": "F{number} „{name}“",
+  "@episodeQuoted": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trackNumber": "Spur {number}",
+  "@trackNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "trackAuto": "Automatisch",
+  "statusSeen": "Gesehen",
+  "statusNext": "Als Nächstes",
+  "timeLeft": "noch {time}",
+  "@timeLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "watchlistRemove": "Von der Merkliste nehmen",
+  "markUnseen": "Als ungesehen markieren",
+  "countTitles": "{count} Titel",
+  "@countTitles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "watchlistEmpty": "Deine Merkliste ist leer. Auf der Seite eines Titels setzt du ihn mit dem Plus darauf.",
+  "markSeasonUnseen": "Staffel als ungesehen markieren",
+  "allUnseen": "Alle ungesehen",
+  "err_invalid_position": "Der Stand ließ sich nicht speichern."
+}

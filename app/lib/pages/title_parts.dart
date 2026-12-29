@@ -1,0 +1,705 @@
+import 'package:flutter/material.dart';
+
+import '../core/media.dart';
+import '../core/playback.dart';
+import '../core/texts.dart';
+import '../theme/skin.dart';
+import '../widgets/ambient.dart';
+import '../widgets/api_image.dart';
+import 'play_actions.dart';
+
+/// Runder Zurück-Knopf über dem Hintergrundbild.
+class BackCircle extends StatelessWidget {
+  const BackCircle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Material(
+      color: skin.background.withValues(alpha: .5),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: IconButton(
+        tooltip: context.l.back,
+        constraints: const BoxConstraints.tightFor(width: 46, height: 46),
+        onPressed: () => Navigator.of(context).maybePop(),
+        icon: Icon(Icons.arrow_back, size: 20, color: skin.text),
+      ),
+    );
+  }
+}
+
+/// Knopf mit Rand und Text, z. B. „Trailer“.
+class GhostPill extends StatelessWidget {
+  const GhostPill(this.label, {super.key, this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Material(
+      color: skin.background.withValues(alpha: .35),
+      shape: StadiumBorder(
+        side: BorderSide(color: skin.text.withValues(alpha: .25)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 52,
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bewertung einer Quelle: große Zahl, kleiner Name.
+class Rating extends StatelessWidget {
+  const Rating(this.value, this.source, {super.key});
+
+  /// Ohne Wert steht ein Strich
+  final String? value;
+  final String source;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: value ?? context.l.unknownValue,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: skin.text,
+            ),
+          ),
+          TextSpan(text: ' $source'),
+        ],
+      ),
+      style: TextStyle(fontSize: 14, color: skin.body),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({required this.heading, required this.children});
+
+  final String heading;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+      decoration: BoxDecoration(
+        color: skin.text.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            heading.toUpperCase(),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.2,
+              color: skin.muted,
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// Karte „Wiedergabe“: Fassung, Ton und Untertitel der Datei. Die Auswahl selbst kommt
+/// mit dem Abspielen; bis dahin zeigen die Felder, was die Datei enthält.
+class PlaybackCard extends StatelessWidget {
+  const PlaybackCard(this.file, {super.key});
+
+  final MediaFile? file;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final media = file?.media;
+    final gb = file == null ? null : file!.size / (1024 * 1024 * 1024);
+    final size = gb == null
+        ? null
+        : gb >= 1
+        ? '${gb.toStringAsFixed(1).replaceAll('.', ',')} GB'
+        : '${(file!.size / (1024 * 1024)).round()} MB';
+    return _Card(
+      heading: l.playback,
+      children: [
+        _Field(
+          l.playbackVersion,
+          [
+            [?media?.resolution, ?media?.hdr].join(' '),
+            ?size,
+          ].where((part) => part.isNotEmpty).join(' · '),
+        ),
+        _Field(l.mediaAudio, media?.mainAudio ?? ''),
+        _Field(l.mediaSubtitles, l.subtitlesOff),
+      ],
+    );
+  }
+}
+
+/// Auswahlfeld der Wiedergabe-Karte, noch ohne Auswahl.
+class _Field extends StatelessWidget {
+  const _Field(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12, color: skin.muted)),
+          const SizedBox(height: 6),
+          Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: skin.text.withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    value.isEmpty ? context.l.unknownValue : value,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                NotYet(
+                  child: Icon(
+                    Icons.arrow_drop_down,
+                    size: 20,
+                    color: skin.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Karte „Details“. Regie und Studio kommen mit TMDB.
+class DetailsCard extends StatelessWidget {
+  const DetailsCard(this.media, {super.key});
+
+  final MediaInfo? media;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final dash = l.unknownValue;
+    final rows = [
+      (l.director, dash),
+      (l.studio, dash),
+      (l.detailFile, [?media?.videoCodec, ?media?.resolution].join(' · ')),
+      (l.sources, l.ratingFromNfo),
+    ];
+    return _Card(
+      heading: l.details,
+      children: [
+        for (final (label, value) in rows)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 108,
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 13, color: skin.muted),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    value.isEmpty ? dash : value,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Staffeln einer Serie nach dem Entwurf: Reiter je Staffel, die Folgen als Bildkacheln.
+class Seasons extends StatefulWidget {
+  const Seasons(this.title, {super.key, required this.actions});
+
+  final TitleDetail title;
+  final TitleActions actions;
+
+  List<Season> get seasons => title.seasons;
+
+  @override
+  State<Seasons> createState() => _SeasonsState();
+}
+
+class _SeasonsState extends State<Seasons> {
+  // Specials stehen vorn in der Liste; angezeigt wird zuerst die erste richtige Staffel
+  late int _selected = widget.seasons
+      .indexWhere((s) => s.number > 0)
+      .clamp(0, widget.seasons.length - 1);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final season = widget.seasons[_selected];
+    final actions = widget.actions;
+    final seen = season.episodes.where((e) => e.seen).length;
+    final allSeen = seen > 0 && seen == season.episodes.length;
+    void toggleSeason() => actions.setSeen(!allSeen, season: season.number);
+    // „Als Nächstes“ gibt es erst, wenn die Serie angefangen ist
+    final order = episodesOf(widget.title);
+    final nextFile = order.any((i) => i.file.seen || i.file.positionS > 0)
+        ? order[nextIndex(order)].file.id
+        : null;
+    final labels = [
+      for (final s in widget.seasons)
+        s.number == 0 ? l.specials : l.seasonNumber(s.number),
+    ];
+    if (Layout.of(context) == Layout.phone) {
+      // Bis drei Staffeln teilen sich die Reiter die Zeile wie im Entwurf; mehr lassen
+      // sich schieben
+      final spread = labels.length <= 3;
+      final tabs = PillTabs(
+        labels: labels,
+        selected: _selected,
+        onSelect: (i) => setState(() => _selected = i),
+        compact: true,
+        expand: spread,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          spread
+              ? tabs
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: tabs,
+                ),
+          // Gesehen-Stand und Markieren kommen mit der Wiedergabe
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  l.episodesSeen(seen, season.episodes.length),
+                  style: TextStyle(fontSize: 12, color: skin.muted),
+                ),
+                InkWell(
+                  onTap: toggleSeason,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text(
+                      allSeen ? l.allUnseen : l.allSeen,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: skin.accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final episode in season.episodes)
+            _EpisodeRow(
+              episode,
+              next: episode.file?.id == nextFile && nextFile != null,
+              onPlay: actions.play,
+            ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 14,
+          runSpacing: 12,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: PillTabs(
+                labels: labels,
+                selected: _selected,
+                onSelect: (i) => setState(() => _selected = i),
+              ),
+            ),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 14,
+              runSpacing: 8,
+              children: [
+                Text(
+                  l.episodesSeen(seen, season.episodes.length),
+                  style: TextStyle(fontSize: 14, color: skin.body),
+                ),
+                Material(
+                  color: Colors.transparent,
+                  shape: StadiumBorder(
+                    side: BorderSide(color: skin.text.withValues(alpha: .2)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: toggleSeason,
+                    child: Container(
+                      height: 42,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          allSeen ? l.markSeasonUnseen : l.markSeasonSeen,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        LayoutBuilder(
+          builder: (context, box) {
+            const gap = 18.0;
+            // Vier Spalten wie im Entwurf, auch auf dem iPad hochkant
+            final columns = box.maxWidth >= 700 ? 4 : 3;
+            final width = (box.maxWidth - gap * (columns - 1)) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final episode in season.episodes)
+                  SizedBox(
+                    width: width,
+                    child: _EpisodeCard(
+                      episode,
+                      next: episode.file?.id == nextFile && nextFile != null,
+                      onPlay: actions.play,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Eine Folge auf dem Handy: kleines Bild links, daneben Nummer, Name und Angaben.
+class _EpisodeRow extends StatelessWidget {
+  const _EpisodeRow(this.episode, {required this.next, required this.onPlay});
+
+  final Episode episode;
+
+  /// Mit dieser Folge geht es weiter
+  final bool next;
+  final Future<void> Function({int? fileId, bool random}) onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final file = episode.file;
+    final seconds = file?.media?.durationS;
+    final aired = DateTime.tryParse(episode.aired ?? '');
+    return InkWell(
+      onTap: file == null ? null : () => onPlay(fileId: file.id),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        // Die nächste Folge ist wie im Entwurf hervorgehoben
+        decoration: next
+            ? BoxDecoration(
+                color: skin.accent.withValues(alpha: .09),
+                border: Border.all(color: skin.accent.withValues(alpha: .35)),
+                borderRadius: BorderRadius.circular(18),
+              )
+            : null,
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 124,
+                height: 70,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    episode.hasThumb
+                        ? ApiImage(episode.thumbPath)
+                        : const Blank(radius: 0),
+                    _Progress(file, height: 3),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${l.episodeShort(episode.number)}  ',
+                          style: TextStyle(color: skin.accent),
+                        ),
+                        TextSpan(
+                          text: episode.name ?? l.episodeNumber(episode.number),
+                        ),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  // Stand der Folge; ohne Stand Länge und Sendetag
+                  Text(
+                    [
+                      if (episode.seen)
+                        l.statusSeen
+                      else if (next)
+                        l.statusNext,
+                      if (seconds != null) l.minutes((seconds / 60).round()),
+                      if (aired != null && !episode.seen && !next)
+                        MaterialLocalizations.of(
+                          context,
+                        ).formatShortDate(aired),
+                    ].join(' · '),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: next ? skin.accent : skin.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EpisodeCard extends StatelessWidget {
+  const _EpisodeCard(this.episode, {required this.next, required this.onPlay});
+
+  final Episode episode;
+
+  /// Mit dieser Folge geht es weiter
+  final bool next;
+  final Future<void> Function({int? fileId, bool random}) onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final file = episode.file;
+    final seconds = file?.media?.durationS;
+    final aired = DateTime.tryParse(episode.aired ?? '');
+    return InkWell(
+      onTap: file == null ? null : () => onPlay(fileId: file.id),
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (episode.hasThumb)
+                      ApiImage(episode.thumbPath)
+                    else
+                      const Blank(radius: 0),
+                    Positioned(
+                      left: 10,
+                      top: 10,
+                      child: Container(
+                        height: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: ShapeDecoration(
+                          color: skin.background.withValues(alpha: .72),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            l.episodeShort(episode.number),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (episode.seen)
+                      Positioned(
+                        right: 10,
+                        top: 10,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: skin.background.withValues(alpha: .75),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.check,
+                            size: 16,
+                            color: skin.accent,
+                          ),
+                        ),
+                      ),
+                    _Progress(file, height: 4),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          episode.name ?? l.episodeNumber(episode.number),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      if (seconds != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          l.minutes((seconds / 60).round()),
+                          style: TextStyle(fontSize: 12, color: skin.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  // Stand der Folge; ohne Stand der Sendetag
+                  Text(
+                    episode.seen
+                        ? l.statusSeen
+                        : next
+                        ? l.statusNext
+                        : aired == null
+                        ? ''
+                        : MaterialLocalizations.of(
+                            context,
+                          ).formatShortDate(aired),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: next ? skin.accent : skin.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fortschritt einer Folge am unteren Bildrand: voll, wenn sie gesehen ist; ohne Stand nichts.
+class _Progress extends StatelessWidget {
+  const _Progress(this.file, {required this.height});
+
+  final MediaFile? file;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final value = file == null
+        ? 0.0
+        : file!.seen
+        ? 1.0
+        : file!.progress;
+    if (value <= 0) return const SizedBox.shrink();
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: height,
+        color: skin.accent,
+        backgroundColor: skin.text.withValues(alpha: .2),
+      ),
+    );
+  }
+}

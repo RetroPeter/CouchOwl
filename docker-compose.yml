@@ -1,0 +1,47 @@
+# CouchOwl – für Synology Container Manager (Projekt) oder docker compose.
+#
+# So geht es los:
+#   1. Neben dieser Datei einen leeren Ordner "config" anlegen (z. B. in der File Station).
+#   2. Unten bei "user" die Nummer des eigenen NAS-Benutzers eintragen.
+#   3. Projekt starten und im Browser http://<Adresse der NAS>:7070 öffnen.
+#   4. Dort das erste Konto anlegen; es ist automatisch der Verwalter.
+
+services:
+  couchowl:
+    # Selbst bauen statt laden: docker compose build
+    image: ghcr.io/retropeter/couchowl:latest
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: couchowl
+    restart: unless-stopped
+    # Benutzer-ID und Gruppen-ID deines NAS-Benutzers.
+    # Er braucht Lese- und Schreibrechte auf "config".
+    user: "1026:100"
+    ports:
+      # Links der Port auf der NAS, rechts der feste Port im Server.
+      - "7070:7070"
+    volumes:
+      # Aufbau jeder Zeile:   Ordner auf der NAS : Name im Server
+      # Links steht dein eigener Ordner, den passt du an. Rechts steht der feste Name, der bleibt so.
+
+      # Datenbank und Einstellungen (wird immer gebraucht)
+      - ./config:/config
+
+      # Deine Medien. Alles, was rechts unter /media steht, kannst du in der App als
+      # Bibliothek auswählen. „:ro“ heißt nur lesen: Der Server ändert an deinen Dateien nichts.
+      - /volume1/Filme:/media/Filme:ro
+      - /volume1/Serien:/media/Serien:ro
+    environment:
+      - TZ=Europe/Berlin
+      # Läuft der Zugriff über den Reverse-Proxy der Synology (HTTPS), diese Zeile aktivieren:
+      # Dann zählen Anmeldesperre und Protokoll die echte Adresse statt die des Proxys.
+      # - COUCHOWL_TRUSTED_PROXIES=172.16.0.0/12
+      # Nur Geräte aus dem Heimnetz oder per VPN zulassen:
+      # - COUCHOWL_NETWORK=lan
+    # Härtung: Dateisystem nur lesbar, keine Sonderrechte.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

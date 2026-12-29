@@ -1,0 +1,201 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/couchowl-logo-dunkel.png">
+    <img src="docs/couchowl-logo-hell.png" width="360" alt="CouchOwl">
+  </picture>
+</p>
+
+<h1 align="center">CouchOwl</h1>
+
+<p align="center">🇩🇪 <a href="README.md">Deutsch</a> | 🇬🇧 <b>English</b></p>
+
+<p align="center"><b>Your movies and shows from your own server, on your phone, your tablet and in the browser. Free, no ads, no tracking.</b></p>
+
+<p align="center"><a href="https://www.buymeacoffee.com/RetroPeter"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217"></a></p>
+
+**CouchOwl** has two parts:
+
+- **CouchOwl Server** (`server/`): runs on your NAS or server, scans your movie and show folders
+  and serves the files. It also brings users and a **web interface** in the browser. Written in
+  Rust, a single program with SQLite.
+- **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
+  interface runs as the web interface of the server.
+
+> CouchOwl is at the very beginning (version 0.0.1). A lot is still missing, and the player has
+> not been tried on a real device yet. It is not meant for everyday use yet.
+
+<p align="center"><img src="docs/screenshots/web-de.png" width="760" alt="Web interface: home"></p>
+
+<p align="center"><img src="docs/screenshots/app-de.png" width="520" alt="App: sign-in page, dark and light"><br><sub>Top: the home page in the browser. Bottom: the sign-in page of the app, dark and light. The posters shown are drawn examples.</sub></p>
+
+## Features
+
+**What works already**
+
+- **Libraries for movies and shows:** pick folders and have them scanned. The server changes
+  nothing in your files.
+- **Reuses existing metadata:** the server reads the NFO files and images Jellyfin placed next to
+  the files (title, description, age rating, genres, poster, backdrop, episode images).
+- **Playback without conversion (direct play):** the file reaches the device unchanged. The app
+  plays it with a built-in playback engine, with a choice of audio track and subtitles.
+- **Continue watching:** position per account, resume where you stopped, "up next" for shows,
+  seen and unseen, watchlist.
+- **Browse the library:** filters for 4K, genre, decade, unseen and "no metadata", sorting, jump
+  to a letter.
+- **Sign-in page "Who's watching?":** on the home network the app shows the accounts as tiles in
+  front of a wall of your titles. From outside it only asks for user name and password.
+- **Appearance:** dark, OLED and light, four accent colours, and every title page takes its
+  colour from its poster.
+- **Phone, tablet, browser:** separate layouts for phones, for tablets in portrait and for wide
+  screens.
+- **German and English.**
+
+**What is still missing**
+
+- Metadata from the internet (TMDB, TVDB, OMDb) and editing by hand
+- Search
+- Music
+- Conversion for devices that cannot play a format (transcoding). In the browser only formats
+  the browser itself knows will play.
+- TV app
+- Backups, management of running tasks, more settings
+
+## Installation
+
+The server is provided as a Docker image:
+`ghcr.io/retropeter/couchowl:latest`.
+
+### Synology NAS (Container Manager)
+
+Requirement: DSM 7.2 or newer with **Container Manager**.
+
+1. **Create folders:** in File Station, create a folder `couchowl` under `docker` and a folder
+   `config` inside it.
+2. **Find the user ID:** [`docker-compose.yml`](docker-compose.yml) contains `user: "1026:100"`.
+   That is usually the first user created; check via SSH with `id <user name>`. This user needs
+   read and write access to `docker/couchowl/config` and read access to your media folders.
+3. **Enter the media folders:** in [`docker-compose.yml`](docker-compose.yml) under `volumes`,
+   enter your own folders, for example `/volume1/Filme:/media/Filme:ro`. Your folder is on the
+   left, the name the server sees is on the right. `:ro` means read only.
+4. **Create the project:** Container Manager → Project → Create. Choose `docker/couchowl` as the
+   path, "Create docker-compose.yml" as the source and paste the content of the file.
+5. **Start:** afterwards `http://<NAS IP>:7070/api/v1/system` shows the version.
+6. **Set up:** open `http://<NAS IP>:7070` in the browser, create the first account (it is the
+   administrator) and add the media folders under "Libraries".
+
+### Other systems with Docker
+
+Create a folder `config` next to `docker-compose.yml`, adjust `user` (UID:GID) and the media
+folders, then run `docker compose up -d`.
+
+### Security
+
+- Do **not expose port 7070 directly to the internet**. Use a VPN when away from home, or a
+  reverse proxy with HTTPS.
+- **http only locally:** the app reaches the server unencrypted via http only on the local
+  network and via VPN (private IP addresses, `nas.local`, `nas.lan` …). All other addresses need
+  https. Without a scheme it tries https first, then http.
+- The container runs without root, with a read-only file system and without extra privileges.
+  The media folders are mounted read-only.
+- **Sign-in protection:** after 10 failed attempts within 15 minutes the sender is blocked, an
+  account itself after 50 failed attempts within one hour.
+- **Behind a reverse proxy**, enable `COUCHOWL_TRUSTED_PROXIES=172.16.0.0/12` in
+  `docker-compose.yml`.
+- **Home network only:** with `COUCHOWL_NETWORK=lan` the server only serves devices from private
+  networks (home network, VPN).
+- **Accounts on the sign-in page:** the server shows the tiles with account names and the wall
+  of titles only to devices on the home network. Both can be switched off in the settings.
+- The folder `config` contains the database and belongs in your backup.
+
+## Privacy
+
+**The app** only talks to your own server. No ads, no usage analytics, no crash reports.
+
+**The server** collects no data for third parties and fetches nothing from the internet in this
+version. On every sign-in and every failed attempt it writes user name and IP address to its
+log; the entries stay as long as Docker keeps the container log.
+
+## Build (GitHub Actions)
+
+All builds start only with a new version: publishing a release creates the tag `vX.Y.Z` and
+triggers them together.
+
+`.github/workflows/docker.yml` builds the server image. Before that, `cargo clippy` (warnings
+count as errors) and `cargo test` run. The image is published as `ghcr.io/retropeter/couchowl`
+with `latest` and the version number.
+
+`android-release.yml` builds the signed APK and attaches it with a checksum to the release.
+
+`ios.yml` builds an unsigned IPA for testing.
+
+Keys and certificates are stored as repository secrets on GitHub, never in the repo.
+
+## Building yourself
+
+You need [Rust](https://rustup.rs) (stable), [Flutter](https://flutter.dev) (stable) and
+`ffprobe` (part of FFmpeg) for the technical data of the files.
+
+```
+cd app
+flutter build web --release --no-web-resources-cdn
+cd ../server
+cargo test
+COUCHOWL_WEB=../app/build/web COUCHOWL_MEDIA=/path/to/your/media cargo run --release
+```
+
+The server then runs on `http://localhost:7070`. Configurable via environment variables:
+`COUCHOWL_DATA` (data folder), `COUCHOWL_MEDIA` (folder with the media, default `/media`),
+`COUCHOWL_BIND` (address and port, default `0.0.0.0:7070`), `COUCHOWL_TRUSTED_PROXIES`,
+`COUCHOWL_NETWORK` (see Security) and `COUCHOWL_WEB` (folder of the web interface).
+
+Android app (APK): `cd app && flutter build apk --release`.
+
+Tests of the app: `cd app && flutter test`.
+
+## Project layout
+
+```
+server/src/lib.rs          all routes of the API
+server/src/scan.rs         reading folders: movies, shows, seasons, episodes
+server/src/library.rs      scanning a library into the database
+server/src/nfo.rs          reading Jellyfin NFO files
+server/src/probe.rs        technical data of a file via ffprobe
+server/src/color.rs        colour of a title from its poster
+server/src/routes/         sign-in page, libraries, titles, playback, users
+server/migrations/         database structure
+server/tests/              tests of the API
+app/lib/core/              connection to the server, sign-in, data model
+app/lib/pages/             pages of the app, including the player
+app/lib/theme/skin.dart    colours and appearances
+docs/                      logo, screenshots, technical notes
+testdata/                  sample files for the tests
+```
+
+More on the current state and the interfaces is in [`docs/Technik.md`](docs/Technik.md)
+(German).
+
+## Purpose
+
+CouchOwl is a free, non-commercial open-source project, without ads and without in-app
+purchases. CouchOwl ships no content: it only plays what you own yourself and put on your
+server. Please report bugs via the [issues](https://github.com/RetroPeter/CouchOwl/issues).
+
+## Support
+
+CouchOwl is free. If you would like to support the project, I am happy about a coffee.
+
+<p align="center"><a href="https://www.buymeacoffee.com/RetroPeter"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="60" width="217"></a></p>
+
+## License
+
+© 2026 Peter Schäfer (RetroPeter) · [www.RetroPeter.de](https://www.RetroPeter.de)
+
+CouchOwl is free software under the
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Details are in
+[`NOTICE.md`](NOTICE.md).
+
+**Name and logo:** "CouchOwl", the logo with the owl on the sofa and the app icon are excluded
+(AGPL-3.0, section 7 c and e): anyone who redistributes CouchOwl must use their own name and
+logo and must not present their version as the original.
+
+Third-party components keep their own licences (overview in [`NOTICE.md`](NOTICE.md)).

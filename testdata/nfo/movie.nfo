@@ -1,0 +1,258 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<movie>
+  <plot>Solomon Northup lebt 1841 als freier Mann in New York, wird entführt und in den Südstaaten als Sklave verkauft. Zwölf Jahre lang versucht er, seine Freiheit zurückzubekommen.</plot>
+  <lockdata>false</lockdata>
+  <dateadded>2014-02-19 19:12:46</dateadded>
+  <title>12 Years a Slave</title>
+  <originaltitle>12 Years a Slave</originaltitle>
+  <originallanguage>en</originallanguage>
+  <director>Steve McQueen</director>
+  <writer>John Ridley</writer>
+  <writer>Solomon Northup</writer>
+  <credits>John Ridley</credits>
+  <credits>Solomon Northup</credits>
+  <trailer>plugin://plugin.video.youtube/play/?video_id=EQ5eLT_pQ_o</trailer>
+  <trailer>plugin://plugin.video.youtube/play/?video_id=vthK6HV6wzw</trailer>
+  <trailer>plugin://plugin.video.youtube/play/?video_id=zWottOuvRyU</trailer>
+  <rating>7.926</rating>
+  <year>2013</year>
+  <mpaa>FSK-12</mpaa>
+  <imdbid>tt2024544</imdbid>
+  <tmdbid>76203</tmdbid>
+  <premiered>2013-10-17</premiered>
+  <releasedate>2013-10-17</releasedate>
+  <criticrating>95</criticrating>
+  <runtime>134</runtime>
+  <tagline></tagline>
+  <country>United Kingdom</country>
+  <country>United States of America</country>
+  <genre>Drama</genre>
+  <genre>Historie</genre>
+  <studio />
+  <studio>Film4 Productions</studio>
+  <studio>New Regency Pictures</studio>
+  <studio>Plan B Entertainment</studio>
+  <studio>Regency Enterprises</studio>
+  <studio>River Road Entertainment</studio>
+  <tag>19th century</tag>
+  <tag>abolitionist</tag>
+  <tag>african american history</tag>
+  <tag>american history</tag>
+  <tag>based on memoir or autobiography</tag>
+  <tag>based on true story</tag>
+  <tag>chattel slavery</tag>
+  <tag>deep south</tag>
+  <tag>harsh</tag>
+  <tag>louisiana</tag>
+  <tag>period drama</tag>
+  <tag>racism</tag>
+  <tag>shocking</tag>
+  <tag>slave owner</tag>
+  <tag>slavery</tag>
+  <tag>sold into slavery</tag>
+  <art>
+    <poster>/media/Filme/12 Years a Slave (2013)/folder.jpg</poster>
+    <fanart>/media/Filme/12 Years a Slave (2013)/backdrop.jpg</fanart>
+  </art>
+  <actor>
+    <name>Anthony Katagas</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/A/Anthony Katagas/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Arnon Milchan</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/A/Arnon Milchan/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Bianca Stigter</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/B/Bianca Stigter/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Bill Pohlad</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/B/Bill Pohlad/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Brad Pitt</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/B/Brad Pitt/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Chiwetel Ejiofor</name>
+    <role>Solomon Northup</role>
+    <type>Actor</type>
+    <sortorder>0</sortorder>
+    <thumb>/config/data/metadata/People/C/Chiwetel Ejiofor/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Dede Gardner</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/D/Dede Gardner/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Jeremy Kleiner</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/J/Jeremy Kleiner/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Steve McQueen</name>
+    <role>Producer</role>
+    <type>Producer</type>
+    <thumb>/config/data/metadata/People/S/Steve McQueen/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Michael Fassbender</name>
+    <role>Edwin Epps</role>
+    <type>Actor</type>
+    <sortorder>1</sortorder>
+    <thumb>/config/data/metadata/People/M/Michael Fassbender/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Lupita Nyong'o</name>
+    <role>Patsey</role>
+    <type>Actor</type>
+    <sortorder>2</sortorder>
+    <thumb>/config/data/metadata/People/L/Lupita Nyong'o/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Benedict Cumberbatch</name>
+    <role>William Ford</role>
+    <type>Actor</type>
+    <sortorder>3</sortorder>
+    <thumb>/config/data/metadata/People/B/Benedict Cumberbatch/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Paul Dano</name>
+    <role>John Tibeats</role>
+    <type>Actor</type>
+    <sortorder>4</sortorder>
+    <thumb>/config/data/metadata/People/P/Paul Dano/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Sarah Paulson</name>
+    <role>Mary Epps</role>
+    <type>Actor</type>
+    <sortorder>5</sortorder>
+    <thumb>/config/data/metadata/People/S/Sarah Paulson/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Adepero Oduye</name>
+    <role>Eliza</role>
+    <type>Actor</type>
+    <sortorder>6</sortorder>
+    <thumb>/config/data/metadata/People/A/Adepero Oduye/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Scoot McNairy</name>
+    <role>Brown</role>
+    <type>Actor</type>
+    <sortorder>7</sortorder>
+    <thumb>/config/data/metadata/People/S/Scoot McNairy/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Paul Giamatti</name>
+    <role>Theophilus Freeman</role>
+    <type>Actor</type>
+    <sortorder>8</sortorder>
+    <thumb>/config/data/metadata/People/P/Paul Giamatti/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Brad Pitt</name>
+    <role>Samuel Bass</role>
+    <type>Actor</type>
+    <sortorder>9</sortorder>
+    <thumb>/config/data/metadata/People/B/Brad Pitt/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Michael Kenneth Williams</name>
+    <role>Robert</role>
+    <type>Actor</type>
+    <sortorder>10</sortorder>
+    <thumb>/config/data/metadata/People/M/Michael Kenneth Williams/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Alfre Woodard</name>
+    <role>Mistress Shaw</role>
+    <type>Actor</type>
+    <sortorder>11</sortorder>
+    <thumb>/config/data/metadata/People/A/Alfre Woodard/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Chris Chalk</name>
+    <role>Clemens</role>
+    <type>Actor</type>
+    <sortorder>12</sortorder>
+    <thumb>/config/data/metadata/People/C/Chris Chalk/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Taran Killam</name>
+    <role>Hamilton</role>
+    <type>Actor</type>
+    <sortorder>13</sortorder>
+    <thumb>/config/data/metadata/People/T/Taran Killam/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Bill Camp</name>
+    <role>Radburn</role>
+    <type>Actor</type>
+    <sortorder>14</sortorder>
+    <thumb>/config/data/metadata/People/B/Bill Camp/folder.jpg</thumb>
+  </actor>
+  <id>tt2024544</id>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <micodec>h264</micodec>
+        <bitrate>10120910</bitrate>
+        <width>1920</width>
+        <height>800</height>
+        <aspect>2.40:1</aspect>
+        <aspectratio>2.40:1</aspectratio>
+        <framerate>23.976025</framerate>
+        <language>eng</language>
+        <scantype>progressive</scantype>
+        <default>True</default>
+        <forced>False</forced>
+        <duration>134</duration>
+        <durationinseconds>8050</durationinseconds>
+      </video>
+      <audio>
+        <codec>dts</codec>
+        <micodec>dts</micodec>
+        <bitrate>1536000</bitrate>
+        <language>eng</language>
+        <scantype>progressive</scantype>
+        <channels>6</channels>
+        <samplingrate>48000</samplingrate>
+        <default>True</default>
+        <forced>False</forced>
+      </audio>
+      <subtitle>
+        <codec>subrip</codec>
+        <micodec>subrip</micodec>
+        <language>eng</language>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+      </subtitle>
+      <subtitle>
+        <codec>subrip</codec>
+        <micodec>subrip</micodec>
+        <language>eng</language>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+      </subtitle>
+    </streamdetails>
+  </fileinfo>
+</movie>

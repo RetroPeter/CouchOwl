@@ -1,0 +1,53 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<tvshow>
+  <plot>Im Zentrum stehen die FBI-Agenten Dana Scully und Fox Mulder, die ungeklärte Fälle untersuchen. Sie sucht nach wissenschaftlichen Erklärungen, er glaubt an das Übernatürliche.</plot>
+  <outline>Im Zentrum stehen die FBI-Agenten Dana Scully und Fox Mulder, die ungeklärte Fälle untersuchen. Sie sucht nach wissenschaftlichen Erklärungen, er glaubt an das Übernatürliche.</outline>
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-16 20:35:00</dateadded>
+  <title>Akte X - Die unheimlichen Fälle des FBI</title>
+  <originaltitle>The X-Files</originaltitle>
+  <originallanguage>en</originallanguage>
+  <rating>8.367</rating>
+  <year>1993</year>
+  <mpaa>FSK-16</mpaa>
+  <imdb_id>tt0106179</imdb_id>
+  <tmdbid>4087</tmdbid>
+  <premiered>1993-09-10</premiered>
+  <releasedate>1993-09-10</releasedate>
+  <enddate>2018-03-21</enddate>
+  <runtime>0</runtime>
+  <genre>Krimi</genre>
+  <genre>Mystery</genre>
+  <genre>Sci-Fi &amp; Fantasy</genre>
+  <studio />
+  <studio>20th Century Fox Television</studio>
+  <studio>FOX</studio>
+  <studio>Ten Thirteen Productions</studio>
+  <tag>alien</tag>
+  <tag>american folklore</tag>
+  <tag>candid</tag>
+  <tag>conspiracy</tag>
+  <tag>fbi</tag>
+  <tag>fbi agent</tag>
+  <tag>government cover-up</tag>
+  <tag>investigation</tag>
+  <tag>paranormal investigation</tag>
+  <tag>paranormal phenomena</tag>
+  <tag>phenomenon</tag>
+  <tag>supernatural</tag>
+  <tag>supernatural power</tag>
+  <tag>ufo</tag>
+  <tvrageid>6312</tvrageid>
+  <tvdbid>77398</tvdbid>
+  <art>
+    <poster>/media/Serien/Akte X (1993)/folder.jpg</poster>
+    <fanart>/media/Serien/Akte X (1993)/backdrop.jpg</fanart>
+  </art>
+  <id>77398</id>
+  <episodeguide>
+    <url cache="77398.xml">http://www.thetvdb.com/api/1D62F2F90030C444/series/77398/all/de.zip</url>
+  </episodeguide>
+  <season>-1</season>
+  <episode>-1</episode>
+  <status>Ended</status>
+</tvshow>

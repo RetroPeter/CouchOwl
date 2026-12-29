@@ -1,0 +1,171 @@
+//! Bibliotheken verwalten und einlesen.
+
+use crate::auth::{Admin, CurrentUser};
+use crate::error::{ApiError, ApiResult};
+use crate::library::{self, ScanReport};
+use crate::now;
+use crate::state::AppState;
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize)]
+pub struct Library {
+    id: i64,
+    name: String,
+    kind: String,
+    path: String,
+    /// Titel, die es auf der Platte gibt
+    titles: i64,
+    scan: ScanReport,
+}
+
+type Row = (i64, String, String, String, String, i64);
+
+const SELECT: &str = "SELECT l.id, l.name, l.kind, l.path, l.scan,
+    (SELECT COUNT(*) FROM titles t WHERE t.library_id = l.id AND t.missing_since IS NULL)
+    FROM libraries l";
+
+fn library((id, name, kind, path, scan, titles): Row) -> Library {
+    Library {
+        id,
+        name,
+        kind,
+        path,
+        titles,
+        scan: serde_json::from_str(&scan).unwrap_or_default(),
+    }
+}
+
+pub async fn list(State(state): State<AppState>, _: CurrentUser) -> ApiResult<Json<Vec<Library>>> {
+    let rows: Vec<Row> = sqlx::query_as(&format!("{SELECT} ORDER BY l.name COLLATE NOCASE"))
+        .fetch_all(&state.db)
+        .await?;
+    Ok(Json(rows.into_iter().map(library).collect()))
+}
+
+#[derive(Deserialize)]
+pub struct NewLibrary {
+    name: String,
+    kind: String,
+    path: String,
+}
+
+/// Legt die Bibliothek an und liest sie im Hintergrund ein.
+pub async fn create(
+    State(state): State<AppState>,
+    _: Admin,
+    Json(new): Json<NewLibrary>,
+) -> ApiResult<(StatusCode, Json<Library>)> {
+    let name = new.name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(ApiError::bad_request("invalid_name"));
+    }
+    if !["movies", "shows"].contains(&new.kind.as_str()) {
+        return Err(ApiError::bad_request("invalid_kind"));
+    }
+    let path = new.path.trim_matches('/');
+    // Die Medienordner selbst sind keine Bibliothek: Filme und Serien liegen darunter getrennt
+    if path.is_empty() || library::resolve(&state.cfg.media_dir, path).is_none() {
+        return Err(ApiError::bad_request("invalid_path"));
+    }
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO libraries (name, kind, path, created_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(path) DO NOTHING RETURNING id",
+    )
+    .bind(name)
+    .bind(&new.kind)
+    .bind(path)
+    .bind(now())
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::new(StatusCode::CONFLICT, "already_exists"))?;
+    start(&state, id).await?;
+    Ok((StatusCode::CREATED, Json(load(&state, id).await?)))
+}
+
+async fn load(state: &AppState, id: i64) -> ApiResult<Library> {
+    let row: Option<Row> = sqlx::query_as(&format!("{SELECT} WHERE l.id = ?"))
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
+    row.map(library).ok_or(ApiError::not_found("not_found"))
+}
+
+/// Entfernt die Bibliothek aus dem Server. Die Dateien auf der Platte bleiben.
+pub async fn delete(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    let deleted = sqlx::query("DELETE FROM libraries WHERE id = ?")
+        .bind(id)
+        .execute(&state.db)
+        .await?
+        .rows_affected();
+    if deleted == 0 {
+        return Err(ApiError::not_found("not_found"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Startet das Einlesen im Hintergrund; der Stand steht danach an der Bibliothek.
+pub async fn scan(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    load(&state, id).await?;
+    start(&state, id).await?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+async fn start(state: &AppState, id: i64) -> ApiResult<()> {
+    if !library::begin(&state.db, id).await? {
+        return Err(ApiError::new(StatusCode::CONFLICT, "scan_running"));
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        library::run(&state, id).await;
+    });
+    Ok(())
+}
+
+#[derive(Deserialize)]
+pub struct FolderQuery {
+    #[serde(default)]
+    path: String,
+}
+
+#[derive(Serialize)]
+pub struct Folders {
+    path: String,
+    folders: Vec<String>,
+}
+
+/// Unterordner im Medienordner, für die Auswahl beim Anlegen.
+pub async fn folders(
+    State(state): State<AppState>,
+    _: Admin,
+    Query(q): Query<FolderQuery>,
+) -> ApiResult<Json<Folders>> {
+    let path = q.path.trim_matches('/').to_owned();
+    let dir = library::resolve(&state.cfg.media_dir, &path)
+        .ok_or(ApiError::bad_request("invalid_path"))?;
+    let folders = tokio::task::spawn_blocking(move || {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .filter(|e| std::fs::metadata(e.path()).is_ok_and(|m| m.is_dir()))
+            .filter_map(|e| e.file_name().into_string().ok())
+            .filter(|n| !n.starts_with(['.', '@', '#']))
+            .collect();
+        names.sort_by_key(|n| n.to_lowercase());
+        names
+    })
+    .await
+    .map_err(|_| ApiError::INTERNAL)?;
+    Ok(Json(Folders { path, folders }))
+}

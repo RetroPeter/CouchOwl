@@ -1,0 +1,113 @@
+# CouchOwl – technische Notizen
+
+Selbst gehosteter Server für Filme, Serien und Musik, mit einer App für Android, iOS und den Browser.
+Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und aus Stufe 2 das Einlesen von Filmen und Serien.
+
+## Was schon geht
+
+- Server: Kennung unter `/api/v1/system`, Ersteinrichtung, Anmeldung mit Token-Erneuerung,
+  Anmeldesperre, Benutzerverwaltung, Einstellungen je Benutzer, Modus „nur Heimnetz“.
+- Anmeldeseite „Wer schaut heute?“: Im Heimnetz oder per VPN nennt der Server die Konten
+  (`GET /api/v1/system/login-page`), die App zeigt sie als Kacheln, und nur das Passwort fehlt.
+  Von außen bleibt die Antwort leer, die App fragt dann nach Benutzername und Passwort.
+  Der Verwalter stellt ein, ob Konten und Plakatwand erscheinen, bis zu welcher Altersfreigabe
+  und ab wie vielen Titeln (`/api/v1/settings/login-page`, in der App unter „Anmeldeseite“).
+- App: Server-Adresse eingeben (https zuerst, http nur im eigenen Netz), Prüfung der Server-Kennung
+  vor der Anmeldung, Ersteinrichtung, Anmelden, Abmelden, Darstellung Dunkel/OLED/Hell, Deutsch/Englisch.
+
+- Bibliotheken: Der Verwalter wählt einen Ordner unter dem Medienordner (`/media`) und die Art
+  (Filme oder Serien). Der Server liest ihn im Hintergrund ein und deutet die Namen wie Jellyfin:
+  `Film (2013)/Film (2013).mkv`, `Serie (1993)/Staffel 11/Serie S11E02.mkv` (auch „Season“, `1x02`).
+- Jellyfin-NFO (`movie.nfo`, `tvshow.nfo`, `<Folge>.nfo`) und die Bilder neben den Dateien
+  (`folder.jpg`, `backdrop.jpg`, `<Folge>-thumb.jpg`) werden übernommen. Geschrieben wird nichts.
+- Technische Daten je Datei über `ffprobe`: Laufzeit, Auflösung, HDR, Tonspuren, Untertitel.
+- App: Startseite, Film- und Serienseite und Einstellungen nach dem Entwurf „Ambient“ (Leiste mit Reitern, „Heute für dich“,
+  Kopf mit Marken, Karten „Wiedergabe“ und „Details“, „Ähnlich wie …“ nach Genre), Verwaltung der
+  Bibliotheken. Was noch keine Funktion hat, steht blass an seinem Platz (`NotYet` in
+  `app/lib/widgets/ambient.dart`); beim Einbauen der Funktion fällt nur diese Hülle weg.
+- Reiter „Filme“ und „Serien“: Bibliothek mit Filtern (4K, Genre, Jahrzehnt, ohne Metadaten),
+  Sortierung und Buchstabenleiste; das Raster baut nur, was zu sehen ist.
+- Einstellungen › Darstellung: Farbschema, Stärke des Farbscheins, feste Akzentfarbe und Sprache,
+  gespeichert auf dem Gerät und sofort wirksam.
+- Drei Aufteilungen nach der Breite (`Layout` in `app/lib/widgets/ambient.dart`): Handy unter 600
+  mit schwebender Leiste unten und eigenen Seiten (`home_phone.dart`, `title_phone.dart`), iPad
+  hochkant bis 1023, darüber iPad quer und Browser.
+- Farbe je Titel: Beim Einlesen bestimmt der Server die kräftigste Farbe des Plakats, sonst des
+  Hintergrundbilds (`server/src/color.rs`), und liefert sie als `color` mit. Die App färbt damit die
+  Seite des Titels (`Skin.tinted`, abschaltbar unter Einstellungen › Darstellung). Vom Plakat kommt
+  nur der Farbton; Helligkeit und Sättigung stehen fest, damit alles lesbar bleibt.
+- Abspielen (Direct Play) mit `media_kit`: Player nach dem Entwurf mit Spulen, 10 Sekunden vor und
+  zurück, Wahl von Tonspur und Untertiteln, nächste Folge. Der Player holt für jede Datei eine Karte
+  (`POST /api/v1/files/<id>/ticket`), die zwölf Stunden gilt und nur diese Datei öffnet; das
+  Zugriffstoken liefe sonst mitten im Film ab. Im Browser steht die Karte in der Adresse
+  (`?ticket=`), weil ein Video dort keine Kopfzeilen schicken kann; sie taucht dann im Protokoll
+  eines Reverse-Proxys auf.
+- Stand je Konto und Datei: Fortsetzen, „Weiterschauen“ auf der Startseite, Gesehen (ab 90 % der
+  Laufzeit oder von Hand, auch je Staffel), „Als Nächstes“, zufällige Folge, Merkliste, Filter
+  „Ungesehen“. Der Stand hängt am Pfad der Datei: Wird sie umbenannt oder verschoben, beginnt er neu.
+- Die Plakatwand der Anmeldeseite nimmt die Hintergrundbilder der Titel bis zur eingestellten
+  Altersfreigabe.
+- Die Datei selbst liefert `GET /api/v1/files/<id>/stream` unverändert aus, auch in Teilen.
+
+## Was noch fehlt
+
+- Der Player ist noch auf keinem echten Gerät gelaufen. Im Browser spielt er nur, was der Browser
+  kennt; MKV mit HEVC oder DTS braucht die App oder später die Transkodierung.
+- Suche, Musik, Trailer, Kapitel und Extras; die übrigen Bereiche der Einstellungen.
+- TMDB und OMDb: Metadaten für Titel ohne NFO, Plakate ohne Schriftzug für die Plakatwand, Besetzung.
+- Eigene Metadaten-Datei schreiben und Jellyfin-NFO aufräumen; das wartet auf den Projektnamen.
+- `ffprobe` im Docker-Image. Das Image enthält es noch nicht; ohne es fehlen die technischen Daten,
+  alles andere läuft. Zum Entwickeln genügt ein installiertes `ffmpeg`.
+
+## Einlesen: was der Server schützt
+
+- Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert
+  das Einlesen nichts und meldet den Grund.
+- Ein Titel, dessen Dateien fehlen, bleibt noch 7 Tage gespeichert und wird erst danach gelöscht.
+- Ordner der Synology (`@eaDir`, `#recycle`) und versteckte Ordner werden übergangen.
+
+## Hinter einem Reverse-Proxy
+
+`COUCHOWL_TRUSTED_PROXIES` muss die Adresse des Proxys nennen (z. B. die der Synology).
+Sonst kennt der Server den wahren Absender nicht. Er zeigt dann über den Proxy niemandem
+Konten oder Plakate, auch nicht im Heimnetz, statt sie versehentlich nach außen zu geben.
+
+## Aufbau
+
+- `server/` Rust (axum, sqlx, SQLite). Tests: `cargo test`, `cargo clippy --all-targets -- -D warnings`
+- `app/` Flutter. Tests: `flutter analyze`, `flutter test`
+- `testdata/server-addresses.json` gemeinsame Testadressen (in allen Projekten dieselbe Datei)
+- `testdata/nfo/` NFO-Dateien aus Jellyfin, `testdata/ffprobe/` eine echte Ausgabe von ffprobe,
+  `testdata/media/sample.mkv` ein Video von einer Sekunde für die Tests
+- `docker-compose.yml` für die NAS, Port 7070
+
+## Name und Logo
+
+Der Name steht an diesen Stellen:
+
+- `server/src/lib.rs` (`NAME`), `server/Cargo.toml` (Paketname), Umgebungsvariablen `COUCHOWL_…`
+- `app/lib/core/api.dart` (`serverName`), `app/lib/core/app_info.dart` (`appName`), `app/pubspec.yaml`
+- `app/web/index.html`, `app/web/manifest.json`
+- `docker-compose.yml`, `server/Dockerfile`
+
+Das Logo liegt als Bild in `app/assets/brand` (Querlogo hell und dunkel), die Symbole der
+Weboberfläche in `app/web`. Schrift des Schriftzugs: Fredoka SemiBold (SIL Open Font License 1.1).
+
+## Android und iOS
+
+Die App-Kennung ist `de.retropeter.couchowl` (Android `applicationId`, iOS Bundle Identifier). Sie
+lässt sich nach der ersten Veröffentlichung nicht mehr ändern.
+
+- Symbole: dunkles App-Symbol. Android mit anpassbarem Symbol (Vordergrund in `mipmap-*`,
+  Grund `#221C29` in `values/colors.xml`), iOS in `Assets.xcassets/AppIcon.appiconset`. Ein
+  einfarbiges Symbol für die Themen-Symbole ab Android 13 gibt es noch nicht.
+- http: Beide Plattformen lassen unverschlüsselte Verbindungen zu (`usesCleartextTraffic`,
+  `NSAllowsArbitraryLoads`), weil sie nicht nach Adressbereichen unterscheiden können. Dass http
+  nur im eigenen Netz und im VPN benutzt wird, stellt die App selbst sicher (`lib/core/server_url.dart`).
+- iOS fragt beim ersten Zugriff auf das eigene Netz um Erlaubnis; der Text dazu steht in `Info.plist`.
+- Mindestens Android 7.0 (API 24) und iOS 15.
+- Auf dem Handy starten: Gerät anschließen, dann `flutter run` im Ordner `app`.
+
+## Lizenz
+
+AGPL-3.0. Schrift Manrope: SIL Open Font License (`app/assets/licenses/Manrope-OFL.txt`).

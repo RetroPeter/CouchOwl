@@ -1,0 +1,40 @@
+name: couchowl
+description: App und Weboberfläche für CouchOwl.
+publish_to: 'none'
+# Version (Major.Minor.Patch) + Build-Nummer
+version: 0.0.1+1
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  dio: ^5.7.0
+  shared_preferences: ^2.3.0
+  flutter_secure_storage: ^10.3.1
+  web: ^1.1.0
+  package_info_plus: ^10.2.2
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_video: ^1.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  generate: true
+  assets:
+    - assets/licenses/
+    - assets/brand/
+  fonts:
+    # Eine Datei für alle Stärken (variable Schrift); nichts wird aus dem Netz geladen
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf

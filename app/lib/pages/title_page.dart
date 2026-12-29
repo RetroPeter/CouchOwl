@@ -1,0 +1,512 @@
+import 'package:flutter/material.dart';
+
+import '../core/media.dart';
+import '../core/models.dart';
+import '../core/playback.dart';
+import '../core/scope.dart';
+import '../core/texts.dart';
+import '../theme/skin.dart';
+import '../widgets/ambient.dart';
+import '../widgets/api_image.dart';
+import 'home_sections.dart';
+import 'play_actions.dart';
+import 'player_page.dart';
+import 'title_parts.dart';
+import 'title_phone.dart';
+
+/// Ein Film oder eine Serie nach dem Entwurf „Ambient“: großes Hintergrundbild, Plakat
+/// und Kopf, darunter links die Reihen und rechts Wiedergabe und Details. Die Seite färbt
+/// sich nach dem Plakat des Titels. Das Handy hat eine eigene Aufteilung.
+class TitlePage extends StatefulWidget {
+  const TitlePage(this.id, {super.key, this.library = const []});
+
+  final int id;
+
+  /// Alle Titel, aus denen „Ähnlich wie …“ entsteht
+  final List<TitleSummary> library;
+
+  @override
+  State<TitlePage> createState() => _TitlePageState();
+}
+
+class _TitlePageState extends State<TitlePage> {
+  late Future<TitleDetail> _title = _load();
+
+  Future<TitleDetail> _load() => context.app.session.api
+      .get<Json>('/titles/${widget.id}')
+      .then(TitleDetail.fromJson);
+
+  /// Lädt neu; bis die Antwort da ist, bleibt der bisherige Stand zu sehen.
+  Future<void> _reload() async {
+    if (!mounted) return;
+    final next = _load();
+    setState(() {
+      _title = next;
+    });
+    await next.then<void>((_) {}, onError: (_) {});
+  }
+
+  TitleActions _actions(TitleDetail title) => TitleActions(
+    play: ({fileId, random = false}) async {
+      final request = requestFor(title, fileId: fileId, random: random);
+      if (request == null) return;
+      await openPlayer(context, request);
+      await _reload();
+    },
+    setSeen: (seen, {season}) async {
+      await putTitleState(context, widget.id, 'seen', {
+        'seen': seen,
+        'season': ?season,
+      });
+      await _reload();
+    },
+    setWatchlist: (on) async {
+      await putTitleState(context, widget.id, 'watchlist', {'on': on});
+      await _reload();
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _title,
+    builder: (context, snapshot) {
+      final title = snapshot.data;
+      return Tinted(
+        // Bis der Titel geladen ist, gilt die Farbe aus der Liste: So springt sie nicht
+        color:
+            title?.color ??
+            widget.library.where((t) => t.id == widget.id).firstOrNull?.color,
+        child: Scaffold(
+          body: title != null
+              ? (Layout.of(context) == Layout.phone
+                    ? PhoneTitle(
+                        title,
+                        library: widget.library,
+                        actions: _actions(title),
+                      )
+                    : _Body(
+                        title,
+                        library: widget.library,
+                        actions: _actions(title),
+                      ))
+              : SafeArea(
+                  child: Stack(
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: BackCircle(),
+                      ),
+                      Center(
+                        child: snapshot.hasError
+                            ? Padding(
+                                padding: const EdgeInsets.all(32),
+                                child: Text(
+                                  errorText(context, snapshot.error!),
+                                  textAlign: TextAlign.center,
+                                ),
+                              )
+                            : const CircularProgressIndicator(),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      );
+    },
+  );
+}
+
+/// Die Datei, deren Technik die Seite zeigt: beim Film die erste Fassung, bei der Serie
+/// die erste Folge.
+MediaFile? mainFile(TitleDetail title) =>
+    title.files.firstOrNull ??
+    title.seasons.firstOrNull?.episodes.firstOrNull?.files.firstOrNull;
+
+class _Body extends StatelessWidget {
+  const _Body(this.title, {required this.library, required this.actions});
+
+  final TitleDetail title;
+  final List<TitleSummary> library;
+  final TitleActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    // iPad hochkant; das Handy hat mit [PhoneTitle] eine eigene Seite
+    final tablet = Layout.of(context) == Layout.tablet;
+    // Serien haben einen eigenen Kopf (ohne Plakat) und statt der Reihen ihre Staffeln
+    final show = title.isShow;
+    const edge = 48.0;
+    final bg = skin.background;
+    final file = mainFile(title);
+    final media = file?.media;
+
+    final head = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title.title,
+          style: TextStyle(
+            // Hochkant wie im Entwurf der Serienseite; ein Filmtitel hat dort neben dem
+            // Plakat weniger Platz
+            fontSize: tablet ? (show ? 72 : 56) : (show ? 80 : 72),
+            fontWeight: FontWeight.w800,
+            letterSpacing: tablet ? -2.5 : (show ? -3.6 : -2.9),
+            height: show && !tablet ? .92 : .95,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              [
+                if (show)
+                  l.showSeasons(title.seasons.where((s) => s.number > 0).length)
+                else
+                  ?title.genres.firstOrNull,
+                ?title.year?.toString(),
+                if (title.runtimeMin case final minutes? when !show)
+                  runtimeText(context, minutes),
+              ].join(' · '),
+              style: TextStyle(fontSize: 14, color: skin.body),
+            ),
+            if (title.age case final age?)
+              Tag(l.ageRating(age), outlined: true),
+            for (final tag in [
+              ?media?.resolution,
+              ?media?.hdr,
+              ?media?.channels,
+            ])
+              Tag(tag),
+          ],
+        ),
+        const SizedBox(height: 14),
+        // Bisher kennt der Server nur die Bewertung aus der NFO; die anderen Quellen
+        // stehen schon an ihrem Platz.
+        Wrap(
+          spacing: 20,
+          children: [
+            Rating(
+              title.rating?.toStringAsFixed(1).replaceAll('.', ','),
+              l.ratingFromNfo,
+            ),
+            if (show)
+              const NotYet(child: Rating(null, 'TVDB'))
+            else ...const [
+              NotYet(child: Rating(null, 'IMDb')),
+              NotYet(child: Rating(null, 'OMDb')),
+            ],
+          ],
+        ),
+        if (title.plot case final plot?) ...[
+          const SizedBox(height: 14),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Text(
+              plot,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 16, height: 1.55, color: skin.body),
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            PlayButton(
+              height: 52,
+              label: playLabel(context, title),
+              onTap: () => actions.play(),
+            ),
+            if (show)
+              GhostPill(
+                l.randomEpisode,
+                onTap: () => actions.play(random: true),
+              )
+            else
+              NotYet(child: GhostPill(l.trailer)),
+            GhostCircle(
+              icon: title.watchlist ? Icons.bookmark : Icons.add,
+              label: title.watchlist ? l.watchlistRemove : l.watchlistAdd,
+              size: 52,
+              active: title.watchlist,
+              onTap: () => actions.setWatchlist(!title.watchlist),
+            ),
+            if (!show) ...[
+              GhostCircle(
+                icon: Icons.check,
+                label: title.seen ? l.markUnseen : l.markSeen,
+                size: 52,
+                active: title.seen,
+                onTap: () => actions.setSeen(!title.seen),
+              ),
+              NotYet(
+                child: GhostCircle(
+                  icon: Icons.edit_outlined,
+                  label: l.editMetadata,
+                  size: 52,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: PillTabs(
+            labels: [l.tabOverview, l.tabCast, l.tabChapters, l.tabExtras],
+            selected: 0,
+            enabled: const {0},
+          ),
+        ),
+        const SizedBox(height: 28),
+        RowHeading(l.tabCast),
+        const SizedBox(height: 14),
+        // Die Besetzung kommt mit TMDB
+        NotYet(
+          child: SizedBox(
+            height: 130,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 6,
+              separatorBuilder: (_, _) => const SizedBox(width: 18),
+              itemBuilder: (_, _) => const SizedBox(
+                width: 96,
+                child: Column(
+                  children: [
+                    Blank(width: 84, height: 84, circle: true),
+                    SizedBox(height: 10),
+                    Blank(width: 70, height: 10, radius: 5),
+                    SizedBox(height: 6),
+                    Blank(width: 48, height: 8, radius: 4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        SimilarRow(title, library: library),
+      ],
+    );
+
+    final aside = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PlaybackCard(file),
+        const SizedBox(height: 16),
+        DetailsCard(media),
+      ],
+    );
+
+    return SingleChildScrollView(
+      child: Stack(
+        children: [
+          // Hintergrundbild oben, nach unten und links in die Grundfarbe auslaufend
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: tablet ? 620 : 644,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (title.hasBackdrop)
+                  ApiImage(title.backdropPath, fallback: ColoredBox(color: bg)),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, .22, .62, 1],
+                      colors: [
+                        bg.withValues(alpha: .55),
+                        bg.withValues(alpha: .1),
+                        bg.withValues(alpha: .55),
+                        bg,
+                      ],
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: .625,
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            bg.withValues(alpha: .85),
+                            bg.withValues(alpha: 0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(edge, 24, edge, 48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const BackCircle(),
+                      const SizedBox(width: 14),
+                      Text(
+                        title.isShow ? l.kindShows : l.kindMovies,
+                        style: TextStyle(fontSize: 14, color: skin.body),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Text('/', style: TextStyle(color: skin.muted)),
+                      ),
+                      Expanded(
+                        child: Text(
+                          title.title,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      NotYet(
+                        child: GhostCircle(
+                          icon: Icons.more_horiz,
+                          label: l.moreActions,
+                          size: 46,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 80),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (title.hasPoster && !show) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: SizedBox(
+                            width: 220,
+                            height: 330,
+                            child: ApiImage(title.posterPath),
+                          ),
+                        ),
+                        const SizedBox(width: 36),
+                      ],
+                      Expanded(child: head),
+                    ],
+                  ),
+                  const SizedBox(height: 60),
+                  if (show && title.seasons.isNotEmpty)
+                    Seasons(title, actions: actions)
+                  else if (tablet) ...[
+                    // Hochkant ist neben den Reihen kein Platz für die Karten
+                    rows,
+                    const SizedBox(height: 28),
+                    aside,
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: rows),
+                        const SizedBox(width: 40),
+                        SizedBox(
+                          width: 380,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 62),
+                            child: aside,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reihe „Ähnlich wie …“: Titel derselben Art mit einem gemeinsamen Genre.
+class SimilarRow extends StatelessWidget {
+  const SimilarRow(this.title, {super.key, required this.library});
+
+  final TitleDetail title;
+  final List<TitleSummary> library;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final similar = library
+        .where(
+          (t) =>
+              t.id != title.id &&
+              t.isShow == title.isShow &&
+              t.genres.any(title.genres.contains),
+        )
+        .take(8)
+        .toList();
+    if (similar.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          RowHeading(context.l.similarTo(title.title)),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 210,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: similar.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 16),
+              itemBuilder: (context, i) => Semantics(
+                button: true,
+                label: similar[i].title,
+                excludeSemantics: true,
+                child: Material(
+                  color: skin.panel,
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            TitlePage(similar[i].id, library: library),
+                      ),
+                    ),
+                    child: SizedBox(
+                      width: 140,
+                      child: PosterOrName(similar[i]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

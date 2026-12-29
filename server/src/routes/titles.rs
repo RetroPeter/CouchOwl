@@ -1,0 +1,341 @@
+//! Filme und Serien für die App: Listen, Einzelheiten, Bilder und die Dateien selbst.
+
+use crate::auth::CurrentUser;
+use crate::error::{ApiError, ApiResult};
+use crate::probe::MediaInfo;
+use crate::state::AppState;
+use axum::Json;
+use axum::extract::{FromRequestParts, Path, Query, Request, State};
+use axum::http::{HeaderValue, header};
+use axum::response::{IntoResponse, Response};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use tower::ServiceExt;
+use tower_http::services::ServeFile;
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct TitleSummary {
+    id: i64,
+    library_id: i64,
+    kind: String,
+    title: String,
+    year: Option<i64>,
+    age: Option<i64>,
+    runtime_min: Option<i64>,
+    /// Farbe des Plakats als „#RRGGBB“; fehlt bei grauen Bildern oder ohne Bild
+    color: Option<String>,
+    genres: sqlx::types::Json<Vec<String>>,
+    /// Seit wann der Server den Titel kennt (Sekunden seit 1970), für „Neu“
+    added_at: i64,
+    has_poster: bool,
+    has_backdrop: bool,
+    /// Ohne Beschreibung gilt ein Titel in der App als „ohne Metadaten“
+    has_plot: bool,
+    /// Größtes Bild unter den Dateien des Titels, für die Marke „4K“ oder „HD“
+    video_width: Option<i64>,
+    video_height: Option<i64>,
+    /// Für den angemeldeten Benutzer: Film gesehen, bei Serien alle Folgen
+    seen: bool,
+    watchlist: bool,
+}
+
+const SUMMARY: &str =
+    "SELECT id, library_id, kind, title, year, age, runtime_min, color, genres, added_at,
+    poster IS NOT NULL AS has_poster, backdrop IS NOT NULL AS has_backdrop,
+    plot IS NOT NULL AS has_plot,
+    (SELECT MAX(json_extract(f.probe, '$.video.width')) FROM files f
+      WHERE f.title_id = titles.id) AS video_width,
+    (SELECT MAX(json_extract(f.probe, '$.video.height')) FROM files f
+      WHERE f.title_id = titles.id) AS video_height,
+    CASE kind WHEN 'show' THEN
+        EXISTS (SELECT 1 FROM files f WHERE f.title_id = titles.id)
+        AND NOT EXISTS (SELECT 1 FROM files f WHERE f.title_id = titles.id
+            AND NOT EXISTS (SELECT 1 FROM files g JOIN progress p
+                ON p.file_id = g.id AND p.user_id = ?1 AND p.seen
+                WHERE g.episode_id = f.episode_id))
+    ELSE EXISTS (SELECT 1 FROM files f JOIN progress p
+        ON p.file_id = f.id AND p.user_id = ?1 AND p.seen WHERE f.title_id = titles.id)
+    END AS seen,
+    EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = titles.id AND w.user_id = ?1)
+        AS watchlist
+    FROM titles";
+
+#[derive(Deserialize)]
+pub struct ListQuery {
+    library: Option<i64>,
+}
+
+pub async fn list(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Query(q): Query<ListQuery>,
+) -> ApiResult<Json<Vec<TitleSummary>>> {
+    Ok(Json(
+        sqlx::query_as(&format!(
+            "{SUMMARY} WHERE missing_since IS NULL AND (?2 IS NULL OR library_id = ?2)
+             ORDER BY title COLLATE NOCASE, year"
+        ))
+        .bind(user.id)
+        .bind(q.library)
+        .fetch_all(&state.db)
+        .await?,
+    ))
+}
+
+#[derive(Serialize)]
+pub struct TitleDetail {
+    #[serde(flatten)]
+    summary: TitleSummary,
+    original_title: Option<String>,
+    plot: Option<String>,
+    tagline: Option<String>,
+    rating: Option<f64>,
+    premiered: Option<String>,
+    tmdb_id: Option<String>,
+    imdb_id: Option<String>,
+    tvdb_id: Option<String>,
+    /// Filme: die Fassungen. Serien: leer, die Dateien hängen an den Folgen.
+    files: Vec<File>,
+    seasons: Vec<Season>,
+}
+
+#[derive(Serialize)]
+pub struct File {
+    id: i64,
+    /// Dateiname ohne Ordner
+    name: String,
+    size: i64,
+    /// Fehlt, solange die Datei noch nicht gelesen ist
+    media: Option<MediaInfo>,
+    /// Stand des angemeldeten Benutzers: Stelle zum Fortsetzen (0 = von vorn)
+    position_s: f64,
+    seen: bool,
+}
+
+#[derive(Serialize)]
+pub struct Season {
+    /// 0 = Specials
+    season: i64,
+    episodes: Vec<Episode>,
+}
+
+#[derive(Serialize)]
+pub struct Episode {
+    id: i64,
+    episode: i64,
+    name: Option<String>,
+    plot: Option<String>,
+    aired: Option<String>,
+    has_thumb: bool,
+    files: Vec<File>,
+}
+
+type DetailRow = (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<f64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+pub async fn get_one(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<TitleDetail>> {
+    let db = &state.db;
+    let summary: TitleSummary = sqlx::query_as(&format!(
+        "{SUMMARY} WHERE id = ?2 AND missing_since IS NULL"
+    ))
+    .bind(user.id)
+    .bind(id)
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::not_found("not_found"))?;
+    let d: DetailRow = sqlx::query_as(
+        "SELECT original_title, plot, tagline, rating, premiered,
+                tmdb_id, imdb_id, tvdb_id FROM titles WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(db)
+    .await?;
+
+    type FileRow = (i64, String, i64, Option<String>, Option<i64>, f64, bool);
+    let rows: Vec<FileRow> = sqlx::query_as(
+        "SELECT f.id, f.path, f.size, f.probe, f.episode_id,
+                COALESCE(p.position_s, 0.0), COALESCE(p.seen, 0)
+         FROM files f LEFT JOIN progress p ON p.file_id = f.id AND p.user_id = ?
+         WHERE f.title_id = ? ORDER BY f.path",
+    )
+    .bind(user.id)
+    .bind(id)
+    .fetch_all(db)
+    .await?;
+    let mut files = Vec::new();
+    let mut by_episode = std::collections::HashMap::<i64, Vec<File>>::new();
+    for (file_id, path, size, probe, episode_id, position_s, seen) in rows {
+        let file = File {
+            id: file_id,
+            name: path.rsplit('/').next().unwrap_or(&path).to_owned(),
+            size,
+            media: probe.and_then(|p| serde_json::from_str(&p).ok()),
+            position_s,
+            seen,
+        };
+        match episode_id {
+            Some(e) => by_episode.entry(e).or_default().push(file),
+            None => files.push(file),
+        }
+    }
+
+    type EpisodeRow = (
+        i64,
+        i64,
+        i64,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        bool,
+    );
+    let episodes: Vec<EpisodeRow> = sqlx::query_as(
+        "SELECT id, season, episode, name, plot, aired, thumb IS NOT NULL
+         FROM episodes WHERE title_id = ? ORDER BY season, episode",
+    )
+    .bind(id)
+    .fetch_all(db)
+    .await?;
+    let mut seasons: Vec<Season> = Vec::new();
+    for (episode_id, season, episode, name, plot, aired, has_thumb) in episodes {
+        if seasons.last().is_none_or(|s| s.season != season) {
+            seasons.push(Season {
+                season,
+                episodes: Vec::new(),
+            });
+        }
+        if let Some(current) = seasons.last_mut() {
+            current.episodes.push(Episode {
+                id: episode_id,
+                episode,
+                name,
+                plot,
+                aired,
+                has_thumb,
+                files: by_episode.remove(&episode_id).unwrap_or_default(),
+            });
+        }
+    }
+
+    Ok(Json(TitleDetail {
+        summary,
+        original_title: d.0,
+        plot: d.1,
+        tagline: d.2,
+        rating: d.3,
+        premiered: d.4,
+        tmdb_id: d.5,
+        imdb_id: d.6,
+        tvdb_id: d.7,
+        files,
+        seasons,
+    }))
+}
+
+/// Liefert eine Datei aus einer Bibliothek aus, mit Teilabrufen (für das Spulen im Film).
+/// `found`: Ordner der Bibliothek und Pfad darin, wie die Datenbank sie nennt.
+pub async fn serve(
+    state: &AppState,
+    found: Option<(String, Option<String>)>,
+    req: Request,
+    cache: &'static str,
+) -> ApiResult<Response> {
+    let missing = || ApiError::not_found("not_found");
+    let (library, Some(path)) = found.ok_or_else(missing)? else {
+        return Err(missing());
+    };
+    let file: PathBuf = state.cfg.media_dir.join(library).join(path);
+    let mut response = ServeFile::new(file)
+        .oneshot(req)
+        .await
+        .map_err(|_| ApiError::INTERNAL)?
+        .into_response();
+    if !response.status().is_success() {
+        return Err(missing());
+    }
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    Ok(response)
+}
+
+/// Bilder ändern sich selten; nur der angemeldete Browser darf sie behalten
+const IMAGE_CACHE: &str = "private, max-age=86400";
+
+async fn title_image(state: &AppState, id: i64, column: &str, req: Request) -> ApiResult<Response> {
+    let found = sqlx::query_as(&format!(
+        "SELECT l.path, t.{column} FROM titles t JOIN libraries l ON l.id = t.library_id
+         WHERE t.id = ?"
+    ))
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
+    serve(state, found, req, IMAGE_CACHE).await
+}
+
+pub async fn poster(
+    State(state): State<AppState>,
+    _: CurrentUser,
+    Path(id): Path<i64>,
+    req: Request,
+) -> ApiResult<Response> {
+    title_image(&state, id, "poster", req).await
+}
+
+pub async fn backdrop(
+    State(state): State<AppState>,
+    _: CurrentUser,
+    Path(id): Path<i64>,
+    req: Request,
+) -> ApiResult<Response> {
+    title_image(&state, id, "backdrop", req).await
+}
+
+pub async fn episode_thumb(
+    State(state): State<AppState>,
+    _: CurrentUser,
+    Path(id): Path<i64>,
+    req: Request,
+) -> ApiResult<Response> {
+    let found = sqlx::query_as(
+        "SELECT l.path, e.thumb FROM episodes e JOIN titles t ON t.id = e.title_id
+         JOIN libraries l ON l.id = t.library_id WHERE e.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
+    serve(&state, found, req, IMAGE_CACHE).await
+}
+
+/// Die Mediendatei selbst, unverändert (Direct Play). Zugang mit Anmeldung oder mit einer
+/// Karte für diese Datei (`playback::ticket`).
+pub async fn stream(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    req: Request,
+) -> ApiResult<Response> {
+    let (mut parts, body) = req.into_parts();
+    if !super::playback::ticket_allows(&state, &parts, id) {
+        CurrentUser::from_request_parts(&mut parts, &state).await?;
+    }
+    let req = Request::from_parts(parts, body);
+    let found = sqlx::query_as(
+        "SELECT l.path, f.path FROM files f JOIN libraries l ON l.id = f.library_id
+         WHERE f.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
+    serve(&state, found, req, "no-store").await
+}

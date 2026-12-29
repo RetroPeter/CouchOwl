@@ -1,0 +1,110 @@
+pub mod auth;
+pub mod color;
+pub mod config;
+pub mod error;
+pub mod library;
+pub mod netguard;
+pub mod nfo;
+pub mod probe;
+pub mod routes;
+pub mod scan;
+pub mod state;
+pub mod throttle;
+pub mod wall;
+pub mod web;
+
+use axum::Router;
+use axum::http::{HeaderValue, header};
+use axum::routing::{get, post, put};
+use routes::{libraries, login_page, playback, system, titles, users};
+use tower_http::set_header::SetResponseHeaderLayer;
+
+/// An diesem Namen unter `/system` erkennt die App den Server (dort `Api.serverName`).
+pub const NAME: &str = "CouchOwl";
+
+pub fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+pub fn app(state: state::AppState) -> Router {
+    let api = Router::new()
+        .route("/system", get(system::info))
+        .route("/system/setup", post(system::setup))
+        .route("/system/login-page", get(login_page::public))
+        .route(
+            "/settings/login-page",
+            get(login_page::get_settings).put(login_page::put_settings),
+        )
+        .route(
+            "/system/login-page/wall/{index}",
+            get(login_page::wall_image),
+        )
+        .route("/libraries", get(libraries::list).post(libraries::create))
+        .route("/libraries/folders", get(libraries::folders))
+        .route("/libraries/{id}", axum::routing::delete(libraries::delete))
+        .route("/libraries/{id}/scan", post(libraries::scan))
+        .route("/titles", get(titles::list))
+        .route("/titles/{id}", get(titles::get_one))
+        .route("/titles/{id}/poster", get(titles::poster))
+        .route("/titles/{id}/backdrop", get(titles::backdrop))
+        .route("/episodes/{id}/thumb", get(titles::episode_thumb))
+        .route("/files/{id}/stream", get(titles::stream))
+        .route("/files/{id}/ticket", post(playback::ticket))
+        .route("/files/{id}/progress", put(playback::put_progress))
+        .route("/titles/{id}/seen", put(playback::put_seen))
+        .route("/titles/{id}/watchlist", put(playback::put_watchlist))
+        .route("/continue", get(playback::continue_watching))
+        .route("/auth/login", post(auth::login))
+        .route("/auth/refresh", post(auth::refresh))
+        .route("/auth/logout", post(auth::logout))
+        .route("/me", get(users::me).patch(users::update_me))
+        .route("/me/password", put(users::change_password))
+        .route(
+            "/me/preferences",
+            get(users::get_preferences)
+                .put(users::put_preferences)
+                .patch(users::patch_preferences),
+        )
+        .route("/users", get(users::list).post(users::create))
+        .route(
+            "/users/{id}",
+            get(users::get_one)
+                .patch(users::update)
+                .delete(users::delete),
+        )
+        // Unbekannte Schnittstellen-Pfade sind ein Fehler, nicht die Weboberfläche
+        .fallback(|| async { error::ApiError::not_found("not_found") });
+
+    let web_dir = state.cfg.web_dir.clone();
+    Router::new()
+        // Antworten mit Tokens und persönlichen Daten nirgends zwischenspeichern
+        .nest(
+            "/api/v1",
+            api.layer(SetResponseHeaderLayer::if_not_present(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-store"),
+            )),
+        )
+        .fallback_service(web::service(&web_dir))
+        .layer(axum::middleware::map_response(error::normalize_response))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            netguard::middleware,
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::X_FRAME_OPTIONS,
+            HeaderValue::from_static("DENY"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
+        ))
+        .layer(tower_http::trace::TraceLayer::new_for_http())
+        .with_state(state)
+}

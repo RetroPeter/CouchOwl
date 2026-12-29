@@ -1,0 +1,448 @@
+//! Einlesen einer Bibliothek: Ordner durchgehen, Titel und Dateien in die Datenbank
+//! übernehmen, Jellyfin-NFO lesen, technische Daten der Dateien holen.
+
+use crate::error::{ApiError, ApiResult};
+use crate::scan::{Found, FoundFile, FoundTitle, LibraryKind};
+use crate::state::AppState;
+use crate::{nfo, now, probe, scan};
+use serde::{Deserialize, Serialize};
+use sqlx::{Sqlite, SqlitePool, Transaction};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+/// So lange bleibt ein nicht mehr gefundener Titel erhalten (Merkliste, Fortschritt).
+const KEEP_MISSING_SECS: i64 = 7 * 86_400;
+/// So viele nicht erkannte Dateien nennt der Bericht beim Namen
+const REPORT_NAMES: usize = 50;
+
+/// Stand des Einlesens, liegt als JSON an der Bibliothek.
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct ScanReport {
+    pub running: bool,
+    pub started: Option<i64>,
+    pub finished: Option<i64>,
+    pub titles: i64,
+    pub files: i64,
+    /// Videodateien ohne erkennbaren Titel oder ohne Staffel und Folge
+    pub unrecognized: i64,
+    pub unrecognized_names: Vec<String>,
+    /// Ohne `ffprobe` fehlen Laufzeit, Auflösung, Ton und Untertitel
+    pub ffprobe: bool,
+    /// `library_not_found`, `library_empty`
+    pub error: Option<String>,
+}
+
+pub fn kind_of(kind: &str) -> LibraryKind {
+    if kind == "shows" {
+        LibraryKind::Shows
+    } else {
+        LibraryKind::Movies
+    }
+}
+
+async fn save_report(db: &SqlitePool, library: i64, report: &ScanReport) -> ApiResult<()> {
+    let json = serde_json::to_string(report).map_err(|_| ApiError::INTERNAL)?;
+    sqlx::query("UPDATE libraries SET scan = ? WHERE id = ?")
+        .bind(json)
+        .bind(library)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Markiert die Bibliothek als „läuft“. `false`: Es läuft schon ein Einlesen.
+pub async fn begin(db: &SqlitePool, library: i64) -> ApiResult<bool> {
+    let started = ScanReport {
+        running: true,
+        started: Some(now()),
+        ..Default::default()
+    };
+    let json = serde_json::to_string(&started).map_err(|_| ApiError::INTERNAL)?;
+    let changed = sqlx::query(
+        "UPDATE libraries SET scan = ?
+         WHERE id = ? AND COALESCE(json_extract(scan, '$.running'), 0) = 0",
+    )
+    .bind(json)
+    .bind(library)
+    .execute(db)
+    .await?
+    .rows_affected();
+    Ok(changed == 1)
+}
+
+/// Liest die Bibliothek ein; vorher [`begin`] aufrufen. Der Bericht wird immer gespeichert,
+/// auch nach einem Fehler, damit „läuft“ nicht stehen bleibt.
+pub async fn run(state: &AppState, library: i64) -> ScanReport {
+    let mut report = match scan_library(state, library).await {
+        Ok(report) => report,
+        Err(code) => ScanReport {
+            error: Some(code.to_owned()),
+            ..Default::default()
+        },
+    };
+    report.finished = Some(now());
+    if let Err(e) = save_report(&state.db, library, &report).await {
+        tracing::error!("Bericht des Einlesens nicht gespeichert: {e:?}");
+    }
+    report
+}
+
+async fn scan_library(state: &AppState, library: i64) -> Result<ScanReport, &'static str> {
+    const DB: &str = "internal";
+    let db = &state.db;
+    let (kind, path, scan): (String, String, String) =
+        sqlx::query_as("SELECT kind, path, scan FROM libraries WHERE id = ?")
+            .bind(library)
+            .fetch_optional(db)
+            .await
+            .map_err(|_| DB)?
+            .ok_or("library_not_found")?;
+    let started = serde_json::from_str::<ScanReport>(&scan)
+        .ok()
+        .and_then(|r| r.started);
+    let root = state.cfg.media_dir.join(&path);
+    let kind = kind_of(&kind);
+    let walk_root = root.clone();
+    let found = tokio::task::spawn_blocking(move || scan::walk(&walk_root, kind))
+        .await
+        .map_err(|_| DB)?
+        // Ordner weg oder nicht lesbar: nichts anfassen
+        .map_err(|_| "library_not_found")?;
+
+    // Ein nicht eingehängtes Laufwerk sieht aus wie ein leerer Ordner. Dann bleibt alles,
+    // wie es ist, statt die ganze Bibliothek als verschwunden zu führen.
+    let known: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM titles WHERE library_id = ?")
+        .bind(library)
+        .fetch_one(db)
+        .await
+        .map_err(|_| DB)?;
+    if found.titles.is_empty() && known > 0 {
+        return Err("library_empty");
+    }
+
+    let mut report = ScanReport {
+        started,
+        titles: found.titles.len() as i64,
+        files: found.titles.iter().map(|t| t.files.len() as i64).sum(),
+        unrecognized: found.unrecognized.len() as i64,
+        unrecognized_names: found
+            .unrecognized
+            .iter()
+            .take(REPORT_NAMES)
+            .cloned()
+            .collect(),
+        ..Default::default()
+    };
+    store(db, library, kind, &root, found).await.map_err(|e| {
+        tracing::error!("Einlesen: {e:?}");
+        DB
+    })?;
+    report.ffprobe = probe_new_files(db, library, &root).await.map_err(|_| DB)?;
+    color_titles(db, library, &root).await.map_err(|_| DB)?;
+    Ok(report)
+}
+
+async fn store(
+    db: &SqlitePool,
+    library: i64,
+    kind: LibraryKind,
+    root: &Path,
+    found: Found,
+) -> ApiResult<()> {
+    // NFO vorab lesen: In der Transaktion soll kein langsames Netzlaufwerk warten
+    let mut paths: Vec<&String> = Vec::new();
+    for title in &found.titles {
+        paths.extend(&title.nfo);
+        paths.extend(title.files.iter().filter_map(|f| f.nfo.as_ref()));
+    }
+    let mut texts = HashMap::new();
+    for path in paths {
+        if let Some(read) = read_nfo(root, path).await {
+            texts.insert(path.clone(), read);
+        }
+    }
+
+    // Gleich als Schreiber anmelden: Eine Transaktion, die erst liest und dann schreibt,
+    // scheitert sofort, sobald währenddessen jemand anderes schreibt (Anmeldung, zweites
+    // Einlesen). So wartet sie stattdessen, bis sie dran ist.
+    let mut tx = db.begin_with("BEGIN IMMEDIATE").await?;
+    let mut old: HashMap<String, i64> =
+        sqlx::query_as::<_, (String, i64)>("SELECT path, id FROM files WHERE library_id = ?")
+            .bind(library)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .collect();
+    for title in &found.titles {
+        let title_id = store_title(&mut tx, library, kind, title, &texts).await?;
+        for file in &title.files {
+            let episode_id = match file.episode {
+                Some(numbers) => {
+                    Some(store_episode(&mut tx, title_id, numbers, file, &texts).await?)
+                }
+                None => None,
+            };
+            old.remove(&file.path);
+            // Geänderte Datei: technische Daten neu lesen
+            sqlx::query(
+                "INSERT INTO files (library_id, title_id, episode_id, path, size, mtime)
+                 VALUES (?, ?, ?, ?, ?, ?)
+                 ON CONFLICT(library_id, path) DO UPDATE SET
+                   title_id = excluded.title_id, episode_id = excluded.episode_id,
+                   probe = CASE WHEN size = excluded.size AND mtime = excluded.mtime
+                                THEN probe END,
+                   size = excluded.size, mtime = excluded.mtime",
+            )
+            .bind(library)
+            .bind(title_id)
+            .bind(episode_id)
+            .bind(&file.path)
+            .bind(file.size)
+            .bind(file.mtime)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    for id in old.into_values() {
+        sqlx::query("DELETE FROM files WHERE id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query(
+        "DELETE FROM episodes WHERE id NOT IN (SELECT episode_id FROM files WHERE episode_id IS NOT NULL)
+         AND title_id IN (SELECT id FROM titles WHERE library_id = ?)",
+    )
+    .bind(library)
+    .execute(&mut *tx)
+    .await?;
+    // Titel ohne Dateien: erst merken, nach der Wartezeit löschen
+    sqlx::query(
+        "UPDATE titles SET missing_since = COALESCE(missing_since, ?)
+         WHERE library_id = ? AND id NOT IN (SELECT title_id FROM files)",
+    )
+    .bind(now())
+    .bind(library)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM titles WHERE library_id = ? AND missing_since < ?")
+        .bind(library)
+        .bind(now() - KEEP_MISSING_SECS)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Inhalt und Änderungszeit einer NFO. Übergroße Dateien sind keine NFO.
+async fn read_nfo(root: &Path, path: &str) -> Option<(i64, String)> {
+    const MAX_BYTES: u64 = 2 * 1024 * 1024;
+    let full = root.join(path);
+    let meta = tokio::fs::metadata(&full).await.ok()?;
+    if meta.len() > MAX_BYTES {
+        return None;
+    }
+    let mtime = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
+    let bytes = tokio::fs::read(&full).await.ok()?;
+    Some((mtime as i64, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+type NfoTexts = HashMap<String, (i64, String)>;
+
+/// Die NFO, falls sie sich seit dem letzten Übernehmen geändert hat.
+fn changed_nfo(
+    texts: &NfoTexts,
+    path: Option<&String>,
+    known_mtime: Option<i64>,
+    kind: nfo::Kind,
+) -> Option<(i64, nfo::Nfo)> {
+    let (mtime, text) = texts.get(path?)?;
+    if known_mtime == Some(*mtime) {
+        return None;
+    }
+    Some((*mtime, nfo::parse(text, kind)?))
+}
+
+async fn store_title(
+    tx: &mut Transaction<'_, Sqlite>,
+    library: i64,
+    kind: LibraryKind,
+    title: &FoundTitle,
+    texts: &NfoTexts,
+) -> ApiResult<i64> {
+    let (kind_name, nfo_kind) = match kind {
+        LibraryKind::Movies => ("movie", nfo::Kind::Movie),
+        LibraryKind::Shows => ("show", nfo::Kind::Show),
+    };
+    // Schon bekannt: Name und Jahr bleiben (sie können aus NFO oder Abgleich stammen),
+    // Bilder folgen der Platte, eine ID im Ordnernamen hat Vorrang.
+    let (id, nfo_mtime): (i64, Option<i64>) = sqlx::query_as(
+        "INSERT INTO titles (library_id, kind, folder, title, year, tmdb_id, imdb_id, tvdb_id,
+                             poster, backdrop, added_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(library_id, folder) DO UPDATE SET
+           poster = excluded.poster, backdrop = excluded.backdrop, missing_since = NULL,
+           tmdb_id = COALESCE(excluded.tmdb_id, tmdb_id),
+           imdb_id = COALESCE(excluded.imdb_id, imdb_id),
+           tvdb_id = COALESCE(excluded.tvdb_id, tvdb_id)
+         RETURNING id, nfo_mtime",
+    )
+    .bind(library)
+    .bind(kind_name)
+    .bind(&title.folder)
+    .bind(&title.name)
+    .bind(title.year)
+    .bind(&title.tmdb_id)
+    .bind(&title.imdb_id)
+    .bind(&title.tvdb_id)
+    .bind(&title.poster)
+    .bind(&title.backdrop)
+    .bind(now())
+    .fetch_one(&mut **tx)
+    .await?;
+    if let Some((mtime, n)) = changed_nfo(texts, title.nfo.as_ref(), nfo_mtime, nfo_kind) {
+        let genres =
+            (!n.genres.is_empty()).then(|| serde_json::to_string(&n.genres).unwrap_or_default());
+        sqlx::query(
+            "UPDATE titles SET
+               title = COALESCE(?, title), original_title = COALESCE(?, original_title),
+               year = COALESCE(?, year), plot = COALESCE(?, plot),
+               tagline = COALESCE(?, tagline), age = COALESCE(?, age),
+               runtime_min = COALESCE(?, runtime_min), rating = COALESCE(?, rating),
+               premiered = COALESCE(?, premiered), genres = COALESCE(?, genres),
+               tmdb_id = COALESCE(?, ?, tmdb_id), imdb_id = COALESCE(?, ?, imdb_id),
+               tvdb_id = COALESCE(?, ?, tvdb_id), nfo_mtime = ?
+             WHERE id = ?",
+        )
+        .bind(n.title)
+        .bind(n.original_title)
+        .bind(n.year)
+        .bind(n.plot)
+        .bind(n.tagline)
+        .bind(n.age)
+        .bind(n.runtime_min)
+        .bind(n.rating)
+        .bind(n.premiered)
+        .bind(genres)
+        .bind(&title.tmdb_id)
+        .bind(n.tmdb_id)
+        .bind(&title.imdb_id)
+        .bind(n.imdb_id)
+        .bind(&title.tvdb_id)
+        .bind(n.tvdb_id)
+        .bind(mtime)
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(id)
+}
+
+async fn store_episode(
+    tx: &mut Transaction<'_, Sqlite>,
+    title_id: i64,
+    (season, episode): (i64, i64),
+    file: &FoundFile,
+    texts: &NfoTexts,
+) -> ApiResult<i64> {
+    let (id, nfo_mtime): (i64, Option<i64>) = sqlx::query_as(
+        "INSERT INTO episodes (title_id, season, episode, thumb) VALUES (?, ?, ?, ?)
+         ON CONFLICT(title_id, season, episode) DO UPDATE SET thumb = excluded.thumb
+         RETURNING id, nfo_mtime",
+    )
+    .bind(title_id)
+    .bind(season)
+    .bind(episode)
+    .bind(&file.thumb)
+    .fetch_one(&mut **tx)
+    .await?;
+    if let Some((mtime, n)) = changed_nfo(texts, file.nfo.as_ref(), nfo_mtime, nfo::Kind::Episode) {
+        sqlx::query(
+            "UPDATE episodes SET name = COALESCE(?, name), plot = COALESCE(?, plot),
+               aired = COALESCE(?, aired), nfo_mtime = ? WHERE id = ?",
+        )
+        .bind(n.title)
+        .bind(n.plot)
+        .bind(n.premiered)
+        .bind(mtime)
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(id)
+}
+
+/// Holt die technischen Daten aller Dateien, die noch keine haben. `false`: kein `ffprobe`.
+async fn probe_new_files(db: &SqlitePool, library: i64, root: &Path) -> ApiResult<bool> {
+    if !probe::available().await {
+        return Ok(false);
+    }
+    let files: Vec<(i64, String)> =
+        sqlx::query_as("SELECT id, path FROM files WHERE library_id = ? AND probe IS NULL")
+            .bind(library)
+            .fetch_all(db)
+            .await?;
+    for (id, path) in files {
+        // Unlesbare Datei: leere Angaben, damit nicht jedes Einlesen es wieder versucht.
+        // Ändert sich die Datei, wird sie neu gelesen.
+        let info = probe::run(&root.join(path)).await.unwrap_or_default();
+        sqlx::query("UPDATE files SET probe = ? WHERE id = ?")
+            .bind(serde_json::to_string(&info).map_err(|_| ApiError::INTERNAL)?)
+            .bind(id)
+            .execute(db)
+            .await?;
+    }
+    Ok(true)
+}
+
+/// Bestimmt die Farbe jedes Titels aus seinem Plakat, sonst aus dem Hintergrundbild.
+/// Gerechnet wird nur, wenn das Bild neu ist oder sich geändert hat.
+async fn color_titles(db: &SqlitePool, library: i64, root: &Path) -> ApiResult<()> {
+    let titles: Vec<(i64, String, Option<i64>)> = sqlx::query_as(
+        "SELECT id, COALESCE(poster, backdrop), color_mtime FROM titles
+         WHERE library_id = ? AND COALESCE(poster, backdrop) IS NOT NULL",
+    )
+    .bind(library)
+    .fetch_all(db)
+    .await?;
+    for (id, image, known) in titles {
+        let file = root.join(image);
+        let Some(mtime) = tokio::fs::metadata(&file)
+            .await
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64)
+        else {
+            continue;
+        };
+        if known == Some(mtime) {
+            continue;
+        }
+        // Bilder entpacken ist Rechenarbeit und gehört nicht auf die Fäden der Anfragen
+        let color = tokio::task::spawn_blocking(move || crate::color::of_image(&file))
+            .await
+            .map_err(|_| ApiError::INTERNAL)?;
+        sqlx::query("UPDATE titles SET color = ?, color_mtime = ? WHERE id = ?")
+            .bind(color)
+            .bind(mtime)
+            .bind(id)
+            .execute(db)
+            .await?;
+    }
+    Ok(())
+}
+
+/// Ordner einer Bibliothek unterhalb des Medienordners; `None`, wenn `path` hinausführt
+/// oder kein Ordner ist.
+pub fn resolve(media_dir: &Path, path: &str) -> Option<PathBuf> {
+    let media = media_dir.canonicalize().ok()?;
+    let full = media.join(path.trim_matches('/')).canonicalize().ok()?;
+    (full.starts_with(&media) && full.is_dir()).then_some(full)
+}

@@ -1,0 +1,93 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<episodedetails>
+  <plot>Mulder und Scully erhalten eine Nachricht von einem Totgeglaubten und geraten dadurch selbst ins Visier.</plot>
+  <lockdata>false</lockdata>
+  <dateadded>2021-02-26 08:19:10</dateadded>
+  <title>Dieses Leben, jenes Leben</title>
+  <originallanguage>en</originallanguage>
+  <rating>6.457</rating>
+  <year>2018</year>
+  <imdbid>tt6803224</imdbid>
+  <tvdbid>6453502</tvdbid>
+  <tmdbid>1393711</tmdbid>
+  <runtime>44</runtime>
+  <studio />
+  <art>
+    <poster>/media/Serien/Akte X (1993)/Staffel 11/S11E02 - Dieses Leben, jenes Leben [1080p]-thumb.jpg</poster>
+  </art>
+  <showtitle>Akte X - Die unheimlichen Fälle des FBI</showtitle>
+  <episode>2</episode>
+  <season>11</season>
+  <aired>2018-01-09</aired>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <micodec>h264</micodec>
+        <bitrate>4814970</bitrate>
+        <width>1920</width>
+        <height>1080</height>
+        <aspect>16:9</aspect>
+        <aspectratio>16:9</aspectratio>
+        <framerate>23.976025</framerate>
+        <scantype>progressive</scantype>
+        <default>True</default>
+        <forced>False</forced>
+        <duration>44</duration>
+        <durationinseconds>2641</durationinseconds>
+      </video>
+      <audio>
+        <codec>dts</codec>
+        <micodec>dts</micodec>
+        <bitrate>768000</bitrate>
+        <language>deu</language>
+        <scantype>progressive</scantype>
+        <channels>6</channels>
+        <samplingrate>48000</samplingrate>
+        <default>True</default>
+        <forced>False</forced>
+      </audio>
+      <audio>
+        <codec>dts</codec>
+        <micodec>dts</micodec>
+        <bitrate>3693049</bitrate>
+        <language>eng</language>
+        <scantype>progressive</scantype>
+        <channels>6</channels>
+        <samplingrate>48000</samplingrate>
+        <default>False</default>
+        <forced>False</forced>
+      </audio>
+      <subtitle>
+        <codec>PGSSUB</codec>
+        <micodec>PGSSUB</micodec>
+        <width>1920</width>
+        <height>1080</height>
+        <language>deu</language>
+        <scantype>progressive</scantype>
+        <default>True</default>
+        <forced>False</forced>
+      </subtitle>
+      <subtitle>
+        <codec>PGSSUB</codec>
+        <micodec>PGSSUB</micodec>
+        <width>1920</width>
+        <height>1080</height>
+        <language>deu</language>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+      </subtitle>
+      <subtitle>
+        <codec>PGSSUB</codec>
+        <micodec>PGSSUB</micodec>
+        <width>1920</width>
+        <height>1080</height>
+        <language>eng</language>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+      </subtitle>
+    </streamdetails>
+  </fileinfo>
+</episodedetails>
