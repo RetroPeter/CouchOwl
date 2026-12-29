@@ -12,7 +12,11 @@ import '../theme/skin.dart';
 import '../widgets/api_image.dart';
 
 /// Öffnet die Bildauswahl eines Titels. `true`: Ein Bild wurde übernommen.
-Future<bool> openPictures(BuildContext context, TitleDetail title) async =>
+Future<bool> openPictures(
+  BuildContext context,
+  TitleDetail title, {
+  bool backdrop = false,
+}) async =>
     await showDialog<bool>(
       context: context,
       builder: (_) => Dialog(
@@ -22,7 +26,7 @@ Future<bool> openPictures(BuildContext context, TitleDetail title) async =>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1300, maxHeight: 800),
-          child: PicturesDialog(title),
+          child: PicturesDialog(title, backdrop: backdrop),
         ),
       ),
     ) ??
@@ -31,9 +35,12 @@ Future<bool> openPictures(BuildContext context, TitleDetail title) async =>
 /// Cover und Hintergrundbild von Hand wählen: was die Quellen haben, oder eine eigene
 /// Datei. Das gewählte Bild sperrt sich gegen den nächsten Abgleich.
 class PicturesDialog extends StatefulWidget {
-  const PicturesDialog(this.title, {super.key});
+  const PicturesDialog(this.title, {super.key, this.backdrop = false});
 
   final TitleDetail title;
+
+  /// Öffnet gleich beim Hintergrundbild (Klick im Abgleich)
+  final bool backdrop;
 
   @override
   State<PicturesDialog> createState() => _PicturesDialogState();
@@ -44,7 +51,23 @@ class _PicturesDialogState extends State<PicturesDialog> {
 
   /// Je Art („poster“, „backdrop“) die Antwort des Servers
   final _found = <String, Future<Json>>{};
-  String _kind = 'poster';
+  late String _kind = widget.backdrop ? 'backdrop' : 'poster';
+
+  /// Anzahl der Bilder je Art, sobald der Server geantwortet hat
+  final _counts = <String, int>{};
+
+  @override
+  void initState() {
+    super.initState();
+    // Beide Arten gleich holen: Die Reiter nennen ihre Anzahl
+    for (final kind in ['poster', 'backdrop']) {
+      _load(kind).then((found) {
+        if (mounted) {
+          setState(() => _counts[kind] = (found['pictures'] as List).length);
+        }
+      }, onError: (_) {});
+    }
+  }
 
   /// Sprachfilter: `null` alle, sonst „de“, „en“ oder „“ für ohne Schrift
   String? _language;
@@ -155,7 +178,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
           ),
         ),
         child: Text(
-          label,
+          [label, ?_counts[kind]?.toString()].join('  '),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w800,
@@ -280,16 +303,27 @@ class _PicturesDialogState extends State<PicturesDialog> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  chip(l.picturesAll, null),
-                  chip(l.languageGerman, 'de'),
-                  chip(l.languageEnglish, 'en'),
-                  chip(l.picturesTextless, ''),
-                ],
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        chip(l.picturesAll, null),
+                        chip(l.languageGerman, 'de'),
+                        chip(l.languageEnglish, 'en'),
+                        chip(l.picturesTextless, ''),
+                      ],
+                    ),
+                  ),
+                ),
+                if (wide)
+                  Text(
+                    l.picturesSources,
+                    style: TextStyle(fontSize: 13, color: skin.muted),
+                  ),
+              ],
             ),
             for (final error in errors)
               Padding(
@@ -392,10 +426,26 @@ class _PicturesDialogState extends State<PicturesDialog> {
             ),
           const SizedBox(height: 14),
           if (picked != null)
-            Text(
-              '${_languageName(picked)} · ${picked['width']} × ${picked['height']} · ${_source(picked)}',
-              style: TextStyle(fontSize: 13, color: skin.body),
-            ),
+            for (final (name, value) in [
+              (l.picturesLanguage, _languageName(picked)),
+              (l.picturesSize, '${picked['width']} × ${picked['height']}'),
+              (l.picturesSource, _source(picked)),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 80,
+                      child: Text(
+                        name,
+                        style: TextStyle(fontSize: 13, color: skin.muted),
+                      ),
+                    ),
+                    Text(value, style: const TextStyle(fontSize: 13)),
+                  ],
+                ),
+              ),
           const SizedBox(height: 14),
         ],
         Container(

@@ -1473,4 +1473,57 @@ class LDe extends L {
 
   @override
   String get err_not_an_image => 'Das ist kein Bild in JPG, PNG oder WebP.';
+
+  @override
+  String get picturesSources => 'Quellen: TMDB, TheTVDB';
+
+  @override
+  String get picturesSize => 'Größe';
+
+  @override
+  String get picturesSource => 'Quelle';
+
+  @override
+  String get picturesLanguage => 'Sprache';
+
+  @override
+  String personMovies(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Filmen',
+      one: '1 Film',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personShows(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Serien',
+      one: '1 Serie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personAlbums(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Alben',
+      one: '1 Album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personWithYou(String text) {
+    return 'bei dir in $text';
+  }
+
+  @override
+  String get listAnd => 'und';
 }

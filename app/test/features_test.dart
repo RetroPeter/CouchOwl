@@ -549,14 +549,17 @@ void main() {
     await tester.tap(find.text('Alba Ruiz'));
     await settle(tester);
     await settle(tester);
-    expect(find.text('spielt hier Inés'), findsOneWidget);
+    expect(
+      find.text('spielt hier Inés · bei dir in 1 Film und 1 Album'),
+      findsOneWidget,
+    );
     expect(find.text('Kupfermond'), findsOneWidget);
     expect(find.text('als Lena · 2021'), findsOneWidget);
     expect(find.text('Blaue Stunde'), findsOneWidget);
     expect(find.text('als Inés · 2022'), findsNothing);
     await tester.tap(find.text('Alba Ruiz').first);
     await settle(tester);
-    expect(find.text('spielt hier Inés'), findsNothing);
+    expect(find.textContaining('spielt hier Inés'), findsNothing);
 
     await tester.tap(find.byTooltip('Mehr Aktionen'));
     await settle(tester);

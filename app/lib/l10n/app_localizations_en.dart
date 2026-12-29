@@ -1470,4 +1470,57 @@ class LEn extends L {
 
   @override
   String get err_not_an_image => 'This is not a JPG, PNG or WebP image.';
+
+  @override
+  String get picturesSources => 'Sources: TMDB, TheTVDB';
+
+  @override
+  String get picturesSize => 'Size';
+
+  @override
+  String get picturesSource => 'Source';
+
+  @override
+  String get picturesLanguage => 'Language';
+
+  @override
+  String personMovies(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n movies',
+      one: '1 movie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personShows(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n shows',
+      one: '1 show',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personAlbums(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n albums',
+      one: '1 album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personWithYou(String text) {
+    return 'in $text of yours';
+  }
+
+  @override
+  String get listAnd => 'and';
 }

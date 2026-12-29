@@ -2553,6 +2553,60 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Das ist kein Bild in JPG, PNG oder WebP.'**
   String get err_not_an_image;
+
+  /// No description provided for @picturesSources.
+  ///
+  /// In de, this message translates to:
+  /// **'Quellen: TMDB, TheTVDB'**
+  String get picturesSources;
+
+  /// No description provided for @picturesSize.
+  ///
+  /// In de, this message translates to:
+  /// **'Größe'**
+  String get picturesSize;
+
+  /// No description provided for @picturesSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Quelle'**
+  String get picturesSource;
+
+  /// No description provided for @picturesLanguage.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprache'**
+  String get picturesLanguage;
+
+  /// No description provided for @personMovies.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Film} other{{n} Filmen}}'**
+  String personMovies(int n);
+
+  /// No description provided for @personShows.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Serie} other{{n} Serien}}'**
+  String personShows(int n);
+
+  /// No description provided for @personAlbums.
+  ///
+  /// In de, this message translates to:
+  /// **'{n, plural, =1{1 Album} other{{n} Alben}}'**
+  String personAlbums(int n);
+
+  /// No description provided for @personWithYou.
+  ///
+  /// In de, this message translates to:
+  /// **'bei dir in {text}'**
+  String personWithYou(String text);
+
+  /// No description provided for @listAnd.
+  ///
+  /// In de, this message translates to:
+  /// **'und'**
+  String get listAnd;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

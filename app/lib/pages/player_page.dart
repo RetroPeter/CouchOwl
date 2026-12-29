@@ -470,6 +470,9 @@ class _PlayerPageState extends State<PlayerPage> {
                   behavior: HitTestBehavior.opaque,
                   onTap: () =>
                       _controls ? setState(() => _controls = false) : _show(),
+                  // Nur im Browser: Dort gibt es Vollbild, und der einfache Klick wartet
+                  // sonst unnötig auf einen zweiten
+                  onDoubleTap: device.canFullscreen ? _fullscreen : null,
                 ),
                 if (_error == null && _buffering)
                   const IgnorePointer(
@@ -603,16 +606,6 @@ class _PlayerPageState extends State<PlayerPage> {
                         _plan,
                         quality: quality,
                         sourceHeight: media?.videoHeight,
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    if (device.canFullscreen) ...[
-                      _Circle(
-                        icon: device.isFullscreen
-                            ? Icons.fullscreen_exit
-                            : Icons.fullscreen,
-                        label: l.fullscreen,
-                        onTap: _fullscreen,
                       ),
                       const SizedBox(width: 12),
                     ],
@@ -810,6 +803,16 @@ class _PlayerPageState extends State<PlayerPage> {
                             label: l.audioAndSubs,
                             onTap: _pickTracks,
                           ),
+                          if (device.canFullscreen) ...[
+                            const SizedBox(width: 8),
+                            _Circle(
+                              icon: device.isFullscreen
+                                  ? Icons.fullscreen_exit
+                                  : Icons.fullscreen,
+                              label: l.fullscreen,
+                              onTap: _fullscreen,
+                            ),
+                          ],
                           if (_next case final next? when !narrow) ...[
                             const SizedBox(width: 8),
                             Flexible(

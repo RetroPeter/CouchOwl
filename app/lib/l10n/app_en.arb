@@ -618,5 +618,18 @@
   "picturesApplyBackdrop": "Use this backdrop",
   "picturesNone": "The sources have no images for this title. Matching with TMDB or TheTVDB stores the title's number.",
   "err_image_not_loaded": "The image could not be loaded.",
-  "err_not_an_image": "This is not a JPG, PNG or WebP image."
+  "err_not_an_image": "This is not a JPG, PNG or WebP image.",
+  "picturesSources": "Sources: TMDB, TheTVDB",
+  "picturesSize": "Size",
+  "picturesSource": "Source",
+  "picturesLanguage": "Language",
+  "personMovies": "{n, plural, =1{1 movie} other{{n} movies}}",
+  "@personMovies": {"placeholders": {"n": {"type": "int"}}},
+  "personShows": "{n, plural, =1{1 show} other{{n} shows}}",
+  "@personShows": {"placeholders": {"n": {"type": "int"}}},
+  "personAlbums": "{n, plural, =1{1 album} other{{n} albums}}",
+  "@personAlbums": {"placeholders": {"n": {"type": "int"}}},
+  "personWithYou": "in {text} of yours",
+  "@personWithYou": {"placeholders": {"text": {"type": "String"}}},
+  "listAnd": "and"
 }

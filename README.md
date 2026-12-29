@@ -159,7 +159,7 @@ ist teuer: Eine NAS ohne Grafikeinheit schafft 4K dabei nicht flüssig.
 In `docker-compose.yml` lässt sich das einstellen:
 
 - `COUCHOWL_TRANSCODES=2`: So viele Bilder kodiert der Server höchstens zugleich neu.
-- `COUCHOWL_HWACCEL=vaapi`: Intel-Grafik (auch Quick Sync) übernimmt das Kodieren. Dazu das
+- `COUCHOWL_HWACCEL=vaapi`: Intel-Grafik (auch Quick Sync) oder AMD übernimmt das Kodieren. Dazu das
   Gerät in den Container reichen (`devices: - /dev/dri:/dev/dri`) und dem Container die Gruppe
   geben, der das Gerät gehört (`group_add`).
 - `COUCHOWL_HWACCEL=nvenc`: eine Nvidia-Karte, mit dem NVIDIA Container Toolkit.

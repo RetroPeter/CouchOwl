@@ -379,101 +379,94 @@ class _Stage extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 ApiImage(title.backdropPath),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      stops: const [0, .45, .75],
-                      colors: [
-                        skin.background.withValues(alpha: .92),
-                        skin.background.withValues(alpha: .55),
-                        skin.background.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
                 Positioned(
-                  left: 32,
-                  bottom: 30,
-                  width: 380,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (title.hasPoster)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(
-                            width: 84,
-                            height: 126,
-                            child: ApiImage(title.posterPath),
+                  left: 16,
+                  bottom: 16,
+                  width: 412,
+                  child: Glass(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (title.hasPoster)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: SizedBox(
+                              width: 84,
+                              height: 126,
+                              child: ApiImage(title.posterPath),
+                            ),
                           ),
-                        ),
-                      const SizedBox(height: 12),
-                      Text(
-                        title.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 44,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -1.3,
-                          height: 1,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text.rich(
-                        TextSpan(
-                          text: facts,
-                          children: [
-                            if (quality.isNotEmpty)
-                              TextSpan(
-                                text: ' · $quality',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                          ],
-                        ),
-                        style: TextStyle(fontSize: 14, color: skin.body),
-                      ),
-                      if (title.plot case final plot?) ...[
                         const SizedBox(height: 12),
                         Text(
-                          plot,
+                          title.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.5,
-                            color: skin.body,
+                          style: const TextStyle(
+                            fontSize: 44,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1.3,
+                            height: 1,
                           ),
                         ),
-                      ],
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          PlayButton(
-                            label: playLabel(context, title),
-                            onTap: onPlay,
+                        const SizedBox(height: 12),
+                        Text.rich(
+                          TextSpan(
+                            text: facts,
+                            children: [
+                              if (quality.isNotEmpty)
+                                TextSpan(
+                                  text: ' · $quality',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                            ],
                           ),
-                          GhostCircle(
-                            icon: title.watchlist ? Icons.bookmark : Icons.add,
-                            label: title.watchlist
-                                ? l.watchlistRemove
-                                : l.watchlistAdd,
-                            active: title.watchlist,
-                            onTap: onWatchlist,
-                          ),
-                          GhostCircle(
-                            icon: Icons.info_outline,
-                            label: l.moreInfo,
-                            onTap: onOpen,
+                          style: TextStyle(fontSize: 14, color: skin.body),
+                        ),
+                        if (title.plot case final plot?) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            plot,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              height: 1.5,
+                              color: skin.body,
+                            ),
                           ),
                         ],
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            PlayButton(
+                              label: playLabel(context, title),
+                              onTap: onPlay,
+                            ),
+                            GhostCircle(
+                              icon: title.watchlist
+                                  ? Icons.bookmark
+                                  : Icons.add,
+                              label: title.watchlist
+                                  ? l.watchlistRemove
+                                  : l.watchlistAdd,
+                              active: title.watchlist,
+                              onTap: onWatchlist,
+                            ),
+                            GhostCircle(
+                              icon: Icons.info_outline,
+                              label: l.moreInfo,
+                              onTap: onOpen,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

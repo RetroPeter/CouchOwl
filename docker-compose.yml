@@ -45,7 +45,7 @@ services:
       # - COUCHOWL_NETWORK=lan
       # Umwandlung beim Abspielen: so viele Bilder kodiert der Server höchstens zugleich neu.
       # - COUCHOWL_TRANSCODES=2
-      # Grafikeinheit fürs Kodieren: „vaapi“ (Intel, auch Quick Sync) oder „nvenc“ (Nvidia).
+      # Grafikeinheit fürs Kodieren: „vaapi“ (Intel, auch Quick Sync, und AMD) oder „nvenc“ (Nvidia).
       # Für vaapi zusätzlich unten „devices“ und „group_add“ aktivieren.
       # - COUCHOWL_HWACCEL=vaapi
     # devices:

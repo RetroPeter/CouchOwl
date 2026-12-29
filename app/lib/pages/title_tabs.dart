@@ -80,6 +80,25 @@ class _TitleTabsState extends State<TitleTabs> {
   void _toggle(Person person) =>
       setState(() => _person = _person == person ? null : person);
 
+  /// Im Reiter „Besetzung“ stehen die Köpfe in mehreren Zeilen; wo die Spitze hingehört,
+  /// zeigt erst die fertige Anordnung
+  final _tileKey = GlobalKey();
+  final _panelKey = GlobalKey();
+  double? _tabPointer;
+
+  void _measurePointer() {
+    _tabPointer = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tile = _tileKey.currentContext?.findRenderObject() as RenderBox?;
+      final panel = _panelKey.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || tile == null || panel == null) return;
+      final center = tile.localToGlobal(Offset(tile.size.width / 2, 0)).dx;
+      setState(
+        () => _tabPointer = center - panel.localToGlobal(Offset.zero).dx,
+      );
+    });
+  }
+
   /// Die Fläche unter der Besetzung, mit einer Spitze unter dem gewählten Kopf
   Widget _panel(Person person, {double? pointer}) {
     final skin = context.skin;
@@ -149,8 +168,20 @@ class _TitleTabsState extends State<TitleTabs> {
         const SizedBox(height: 28),
         ...switch (_tab) {
           1 => [
-            _People(title, selected: _person, onTap: _toggle),
-            if (_person case final person?) _panel(person),
+            _People(
+              title,
+              selected: _person,
+              selectedKey: _tileKey,
+              onTap: (person) {
+                _toggle(person);
+                _measurePointer();
+              },
+            ),
+            if (_person case final person?)
+              KeyedSubtree(
+                key: _panelKey,
+                child: _panel(person, pointer: _tabPointer),
+              ),
           ],
           2 => [
             for (final (i, chapter) in chapters.indexed)
@@ -308,10 +339,18 @@ class _PersonTile extends StatelessWidget {
 }
 
 class _People extends StatelessWidget {
-  const _People(this.title, {required this.selected, required this.onTap});
+  const _People(
+    this.title, {
+    required this.selected,
+    required this.selectedKey,
+    required this.onTap,
+  });
 
   final TitleDetail title;
   final Person? selected;
+
+  /// Sitzt am gewählten Kopf, damit sich seine Lage messen lässt
+  final Key selectedKey;
   final void Function(Person) onTap;
 
   @override
@@ -359,6 +398,7 @@ class _People extends StatelessWidget {
           children: [
             for (final person in title.cast)
               SizedBox(
+                key: person == selected ? selectedKey : null,
                 width: 96,
                 child: _PersonTile(
                   person,

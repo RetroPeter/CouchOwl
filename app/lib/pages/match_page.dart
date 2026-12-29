@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
+import 'pictures_page.dart';
 import '../widgets/api_image.dart';
 
 /// Ein Treffer einer Quelle (`/titles/<id>/match`).
@@ -134,7 +135,8 @@ class _MatchDialogState extends State<MatchDialog> {
     ];
     _failedSources = {
       for (final e in found['errors'] as List)
-        if ((e as Json)['code'] != 'not_found') e['source'] as String,
+        // Rot nur, wenn die Quelle den Schlüssel ablehnt
+        if ((e as Json)['code'] == 'invalid_key') e['source'] as String,
     };
     _sourceErrors = [
       for (final e in found['errors'] as List)
@@ -142,6 +144,25 @@ class _MatchDialogState extends State<MatchDialog> {
     ];
     _anySource = found['any_source'] as bool? ?? true;
     if (_candidates.isNotEmpty) await _select(_candidates.first);
+  }
+
+  /// Öffnet die Bildauswahl aus dem Abgleich heraus. Ein gewähltes Bild ist danach
+  /// gesperrt; der Haken zum Übernehmen aus dem Treffer fällt weg.
+  Future<void> _pickImage({required bool backdrop}) async {
+    final title = _title;
+    if (title == null) return;
+    if (!await openPictures(context, title, backdrop: backdrop) || !mounted) {
+      return;
+    }
+    await _guard(() async {
+      final fresh = TitleDetail.fromJson(
+        await _api.get<Json>('/titles/${title.id}'),
+      );
+      if (!mounted) return;
+      _title = fresh;
+      _take.remove(backdrop ? 'backdrop' : 'cover');
+      _changed = true;
+    });
   }
 
   Future<void> _select(MatchCandidate candidate) async {
@@ -382,7 +403,7 @@ class _MatchDialogState extends State<MatchDialog> {
                 child: _SourceChip(
                   name,
                   on: on,
-                  // Schlüssel hinterlegt, aber die Quelle lehnt ab oder antwortet nicht
+                  // Schlüssel hinterlegt, aber die Quelle lehnt ihn ab
                   failed: on && _failedSources.contains(source),
                 ),
               ),
@@ -528,6 +549,11 @@ class _MatchDialogState extends State<MatchDialog> {
                     onChanged: (on) => setState(
                       () => on ? _take.add(row.field) : _take.remove(row.field),
                     ),
+                    onPickImage: switch (row.field) {
+                      'cover' => () => _pickImage(backdrop: false),
+                      'backdrop' => () => _pickImage(backdrop: true),
+                      _ => null,
+                    },
                     stacked: !wide,
                   ),
               ],
@@ -808,7 +834,11 @@ class _CompareRow extends StatelessWidget {
     required this.newImage,
     required this.onChanged,
     required this.stacked,
+    this.onPickImage,
   });
+
+  /// Bei Cover und Hintergrundbild: öffnet die Bildauswahl für dieses Feld
+  final VoidCallback? onPickImage;
 
   final _Row row;
   final String source;
@@ -826,12 +856,25 @@ class _CompareRow extends StatelessWidget {
     final skin = context.skin;
     final dash = l.unknownValue;
     final muted = TextStyle(fontSize: 13, color: skin.muted);
-    final now = Text(
+    final nowText = Text(
       row.now.isEmpty ? dash : row.now,
       maxLines: 5,
       overflow: TextOverflow.ellipsis,
       style: row.now.isEmpty ? muted : const TextStyle(fontSize: 13),
     );
+    final now = onPickImage == null
+        ? nowText
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              nowText,
+              TextButton.icon(
+                onPressed: onPickImage,
+                icon: const Icon(Icons.image_outlined, size: 18),
+                label: Text(l.picturesTitle),
+              ),
+            ],
+          );
     final next = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -843,7 +886,8 @@ class _CompareRow extends StatelessWidget {
               child: SizedBox(
                 width: row.field == 'cover' ? 84 : 168,
                 height: row.field == 'cover' ? 126 : 94,
-                child: RemoteImage(image),
+                // Ein Klick auf das Bild öffnet die Auswahl aller Bilder
+                child: InkWell(onTap: onPickImage, child: RemoteImage(image)),
               ),
             ),
           )

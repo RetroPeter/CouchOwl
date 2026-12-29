@@ -103,6 +103,31 @@ class _PersonPanelState extends State<PersonPanel> {
     );
   }
 
+  /// Die anderen Titel dieses Menschen, ohne den, auf dessen Seite die Fläche steht
+  List<Json> _others(Json found) => [
+    for (final t in (found['titles'] as List).cast<Json>())
+      if (t['id'] != widget.titleId) t,
+  ];
+
+  /// „bei dir in 3 Filmen, 1 Serie und 1 Album“; `null`, wenn es sonst nichts gibt
+  String? _counts(Json found) {
+    final l = context.l;
+    final others = _others(found);
+    final movies = others.where((t) => t['kind'] == 'movie').length;
+    final shows = others.where((t) => t['kind'] == 'show').length;
+    final albums = (found['albums'] as List).length;
+    final parts = [
+      if (movies > 0) l.personMovies(movies),
+      if (shows > 0) l.personShows(shows),
+      if (albums > 0) l.personAlbums(albums),
+    ];
+    if (parts.isEmpty) return null;
+    final text = parts.length == 1
+        ? parts.single
+        : '${parts.sublist(0, parts.length - 1).join(', ')} ${l.listAnd} ${parts.last}';
+    return l.personWithYou(text);
+  }
+
   Widget _group(String name, List<Widget> tiles) {
     final skin = context.skin;
     return Column(
@@ -155,11 +180,26 @@ class _PersonPanelState extends State<PersonPanel> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    if (person.role case final role?)
-                      Text(
-                        l.personPlaysHere(role),
-                        style: TextStyle(fontSize: 13, color: skin.body),
-                      ),
+                    // „spielt hier Inés · bei dir in 3 Filmen, 1 Serie und 1 Album“
+                    FutureBuilder(
+                      future: _found,
+                      builder: (context, snapshot) {
+                        final line = [
+                          if (person.role case final role?)
+                            l.personPlaysHere(role),
+                          if (snapshot.data case final found?) ?_counts(found),
+                        ].join(' · ');
+                        return line.isEmpty
+                            ? const SizedBox.shrink()
+                            : Text(
+                                line,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: skin.body,
+                                ),
+                              );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -187,10 +227,7 @@ class _PersonPanelState extends State<PersonPanel> {
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              final titles = [
-                for (final t in (found['titles'] as List).cast<Json>())
-                  if (t['id'] != widget.titleId) t,
-              ];
+              final titles = _others(found);
               Widget title(Json t) => _tile(
                 image: '/titles/${t['id']}/poster',
                 hasImage: t['has_poster'] == true,
@@ -236,6 +273,91 @@ class _PersonPanelState extends State<PersonPanel> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Besetzung auf dem Handy: die Reihe der Köpfe, und unter ihr klappt der gewählte auf.
+class PhoneCast extends StatefulWidget {
+  const PhoneCast(this.title, {super.key, required this.library});
+
+  final TitleDetail title;
+  final List<TitleSummary> library;
+
+  @override
+  State<PhoneCast> createState() => _PhoneCastState();
+}
+
+class _PhoneCastState extends State<PhoneCast> {
+  Person? _person;
+
+  @override
+  Widget build(BuildContext context) {
+    final cast = widget.title.cast;
+    const side = EdgeInsets.symmetric(horizontal: 20);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 104,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: side,
+            itemCount: cast.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final selected = cast[i] == _person;
+              return SizedBox(
+                width: 64,
+                child: Semantics(
+                  button: true,
+                  selected: selected,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () =>
+                        setState(() => _person = selected ? null : cast[i]),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              width: 2,
+                              color: selected
+                                  ? context.skin.accent
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          child: PersonAvatar(cast[i], size: 52),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          cast[i].name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (_person case final person? when cast.contains(person))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: PersonPanel(
+              person,
+              titleId: widget.title.id,
+              library: widget.library,
+              onClose: () => setState(() => _person = null),
+            ),
+          ),
+      ],
     );
   }
 }

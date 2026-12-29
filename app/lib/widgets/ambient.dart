@@ -29,9 +29,14 @@ class BrandLogo extends StatelessWidget {
 /// Milchglas hinter Text auf einem Bild: das Bild dahinter weichgezeichnet und in der
 /// Grundfarbe getönt. Hell in der hellen Darstellung, dunkel in Dunkel und OLED.
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.child});
+  const Glass({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(32, 28, 32, 28),
+  });
 
   final Widget child;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +48,7 @@ class Glass extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
+          padding: padding,
           decoration: BoxDecoration(
             color: skin.background.withValues(alpha: .74),
             borderRadius: radius,

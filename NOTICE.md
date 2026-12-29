@@ -26,7 +26,7 @@ be presented as the original.
 | Schrift Fredoka im Schriftzug des Logos, als Formen / Fredoka font in the wordmark of the logo, as outlines | SIL Open Font License 1.1 |
 | media_kit (Abspielen in der App / playback in the app) | MIT |
 | mpv (libmpv) und FFmpeg, von media_kit mitgeliefert / shipped by media_kit (`media_kit_libs_video`) | je nach Bau LGPL-2.1 oder neuer bzw. GPL-2.0 oder neuer / depending on the build LGPL-2.1-or-later or GPL-2.0-or-later |
-| FFmpeg (ffmpeg, ffprobe) samt Bibliotheken und den Intel-Treibern für VAAPI aus Debian 12 im Docker-Image des Servers / FFmpeg (ffmpeg, ffprobe) with its libraries and the Intel VAAPI drivers from Debian 12 in the server's Docker image | GPL-2.0 oder neuer und die Lizenzen der einzelnen Bibliotheken; Quelltexte bei Debian (`apt-get source ffmpeg`) / GPL-2.0-or-later and the licences of the individual libraries; sources at Debian |
+| FFmpeg (ffmpeg, ffprobe) samt Bibliotheken und den Treibern für VAAPI (Intel, Mesa für AMD) aus Debian 12 im Docker-Image des Servers / FFmpeg (ffmpeg, ffprobe) with its libraries and the VAAPI drivers (Intel, Mesa for AMD) from Debian 12 in the server's Docker image | GPL-2.0 oder neuer und die Lizenzen der einzelnen Bibliotheken; Quelltexte bei Debian (`apt-get source ffmpeg`) / GPL-2.0-or-later and the licences of the individual libraries; sources at Debian |
 | Flutter und Dart-Pakete der App / Flutter and Dart packages of the app (dio, shared_preferences, flutter_secure_storage, package_info_plus, url_launcher, file_selector u. a.) | BSD-3-Clause, MIT, Apache-2.0 (je Paket / per package, siehe `pubspec.lock`) |
 
 ## Metadaten-Quellen / Metadata sources

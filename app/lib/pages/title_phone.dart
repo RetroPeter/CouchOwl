@@ -6,10 +6,10 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import 'person_panel.dart';
 import 'play_actions.dart';
 import 'title_page.dart';
 import 'title_parts.dart';
-import 'title_tabs.dart';
 
 /// Film oder Serie auf dem Handy nach der Canvas-Seite „Handy & iPad“: Hintergrundbild
 /// oben, darunter Kopf, großer Abspielknopf und die Abschnitte untereinander.
@@ -348,32 +348,7 @@ class PhoneTitle extends StatelessWidget {
                         // Die Reihe läuft wie im Entwurf über den rechten Rand hinaus.
                         // Ohne Abgleich stehen leere Kreise an ihrem Platz.
                         if (title.cast.isNotEmpty)
-                          SizedBox(
-                            height: 96,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              padding: side,
-                              itemCount: title.cast.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: 8),
-                              itemBuilder: (_, i) => SizedBox(
-                                width: 64,
-                                child: Column(
-                                  children: [
-                                    PersonAvatar(title.cast[i], size: 56),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      title.cast[i].name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 11),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          )
+                          PhoneCast(title, library: library)
                         else
                           NotYet(
                             child: SizedBox(

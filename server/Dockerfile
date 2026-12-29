@@ -33,14 +33,16 @@ RUN --mount=type=secret,id=tvdb_key,required=false \
 # ffprobe liest die technischen Daten der Dateien, ffmpeg wandelt beim Abspielen um, was ein
 # Gerät nicht kann. Beide kommen aus Debian, samt allen Bibliotheken, die sie laden; so
 # bleibt das Abbild unten ohne Shell und Paketmanager. Die Treiber für Intel-Grafik
-# (VAAPI, darüber auch Quick Sync) lädt ffmpeg erst bei Bedarf, deshalb stehen sie eigens da.
+# (VAAPI, darüber auch Quick Sync) und für AMD lädt ffmpeg erst bei Bedarf, deshalb stehen
+# sie eigens da.
 # Die Grundbibliotheken (glibc, libgcc, libstdc++) bringt das Abbild unten selbst mit.
 FROM debian:bookworm-slim AS ffmpeg
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ffmpeg intel-media-va-driver i965-va-driver \
+        ffmpeg intel-media-va-driver i965-va-driver mesa-va-drivers \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /out/lib /out/dri \
-    && cp /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so /usr/lib/x86_64-linux-gnu/dri/i965_drv_video.so /out/dri/ \
+    && cp -L /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so /usr/lib/x86_64-linux-gnu/dri/i965_drv_video.so \
+          /usr/lib/x86_64-linux-gnu/dri/radeonsi_drv_video.so /out/dri/ \
     && ldd /usr/bin/ffmpeg /usr/bin/ffprobe /out/dri/*.so | awk '$3 ~ /^\// {print $3}' | sort -u \
        | grep -Ev '/(libc|libm|libdl|libpthread|librt|libresolv|libgcc_s|libstdc\+\+)\.so' \
        | xargs -I{} cp -L {} /out/lib/ \

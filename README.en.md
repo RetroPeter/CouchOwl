@@ -134,7 +134,7 @@ offer, or uploaded.
 Settings in `docker-compose.yml`:
 
 - `COUCHOWL_TRANSCODES=2`: how many pictures the server re-encodes at the same time at most.
-- `COUCHOWL_HWACCEL=vaapi`: Intel graphics (Quick Sync included) does the encoding. Pass the
+- `COUCHOWL_HWACCEL=vaapi`: Intel graphics (Quick Sync included) or AMD does the encoding. Pass the
   device into the container (`devices: - /dev/dri:/dev/dri`) and give the container the group
   that owns the device (`group_add`).
 - `COUCHOWL_HWACCEL=nvenc`: an Nvidia card, with the NVIDIA Container Toolkit.

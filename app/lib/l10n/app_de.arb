@@ -811,5 +811,18 @@
   "picturesApplyBackdrop": "Hintergrundbild übernehmen",
   "picturesNone": "Die Quellen haben dazu keine Bilder. Ein Abgleich mit TMDB oder TheTVDB trägt die Nummer des Titels ein.",
   "err_image_not_loaded": "Das Bild ließ sich nicht laden.",
-  "err_not_an_image": "Das ist kein Bild in JPG, PNG oder WebP."
+  "err_not_an_image": "Das ist kein Bild in JPG, PNG oder WebP.",
+  "picturesSources": "Quellen: TMDB, TheTVDB",
+  "picturesSize": "Größe",
+  "picturesSource": "Quelle",
+  "picturesLanguage": "Sprache",
+  "personMovies": "{n, plural, =1{1 Film} other{{n} Filmen}}",
+  "@personMovies": {"placeholders": {"n": {"type": "int"}}},
+  "personShows": "{n, plural, =1{1 Serie} other{{n} Serien}}",
+  "@personShows": {"placeholders": {"n": {"type": "int"}}},
+  "personAlbums": "{n, plural, =1{1 Album} other{{n} Alben}}",
+  "@personAlbums": {"placeholders": {"n": {"type": "int"}}},
+  "personWithYou": "bei dir in {text}",
+  "@personWithYou": {"placeholders": {"text": {"type": "String"}}},
+  "listAnd": "und"
 }
