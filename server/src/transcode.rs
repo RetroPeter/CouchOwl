@@ -134,7 +134,8 @@ pub fn args(
             }
         }
         VideoMode::H264 => {
-            let wanted = plan.height.unwrap_or(1080).clamp(144, 2160);
+            // Ohne Vorgabe bleibt die Höhe der Datei (bis 4K)
+            let wanted = plan.height.unwrap_or(2160).clamp(144, 2160);
             let fitting = if video.height > 0 {
                 wanted.min(video.height)
             } else {
@@ -445,6 +446,16 @@ mod tests {
         let got = line(&info("hevc", 2160, Some("hdr10")), &plan, Encoder::Software);
         assert!(got.contains("-vf scale=-2:720,zscale=t=linear") && got.contains("format=yuv420p"));
         assert!(got.contains("-c:v libx264") && got.contains("-maxrate 4000k"));
+        // Ohne Vorgabe bleibt die Höhe der Datei, auch in 4K
+        let full = Plan {
+            video: VideoMode::H264,
+            ..Default::default()
+        };
+        let got = line(&info("hevc", 2160, None), &full, Encoder::Software);
+        assert!(
+            !got.contains("scale=") && got.contains("-maxrate 20000k"),
+            "{got}"
+        );
         // Eine kleine Datei bleibt klein
         let small = line(&info("mpeg2video", 576, None), &plan, Encoder::Nvenc);
         assert!(small.contains("-vf format=yuv420p -c:v h264_nvenc") && small.contains("1500k"));

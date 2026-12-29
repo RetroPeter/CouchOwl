@@ -91,7 +91,8 @@ void main() {
       final old = media(video: 'mpeg2video', height: 576, audio: ['mp2']);
       final plan = planFor(old, caps: browser, serverConverts: true);
       expect(plan.newPicture, isTrue);
-      expect(plan.height, 1080);
+      // Ohne gewählte Qualität bleibt die Höhe der Datei
+      expect(plan.height, isNull);
       final burned = planFor(
         media(
           video: 'h264',
@@ -105,7 +106,7 @@ void main() {
       );
       expect(
         burned.query(0),
-        contains('video=h264&height=1080&audio=0&acodec=copy&burn=0'),
+        contains('video=h264&audio=0&acodec=copy&burn=0'),
       );
     },
   );

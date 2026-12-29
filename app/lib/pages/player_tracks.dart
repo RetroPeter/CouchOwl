@@ -213,7 +213,10 @@ class PlanChip extends StatelessWidget {
                 l.playerAudioConverted,
               // Neu kodiert wird nie größer als die Datei
               if (plan.newPicture)
-                '${min(plan.height ?? 1080, sourceHeight ?? 1080)}p'
+                if (plan.height ?? sourceHeight case final known?)
+                  '${min(known, sourceHeight ?? known)}p'
+                else
+                  ...const <String>[]
               else if (quality.isNotEmpty)
                 quality,
             ].join(' · '),

@@ -139,8 +139,8 @@ StreamPlan planFor(
   final newPicture = !pictureFine || tooTall || burn != null;
   return StreamPlan.converted(
     video: newPicture ? 'h264' : 'copy',
-    // Ohne Vorgabe höchstens 1080 Zeilen: mehr lohnt beim Neukodieren selten
-    height: newPicture ? (maxHeight ?? 1080) : null,
+    // Ohne Vorgabe bleibt die Höhe der Datei
+    height: newPicture ? maxHeight : null,
     audio: track,
     audioCopy: audioFine && _mp4Audio.contains(codec),
     burn: burn,
