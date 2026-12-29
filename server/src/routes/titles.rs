@@ -336,7 +336,9 @@ pub async fn serve(
 }
 
 /// Bilder ändern sich selten; nur der angemeldete Browser darf sie behalten
-const IMAGE_CACHE: &str = "private, max-age=86400";
+// „no-cache“: Der Browser fragt nach, ob es noch dasselbe ist; ein neu gewähltes Cover
+// erscheint so sofort
+const IMAGE_CACHE: &str = "private, no-cache";
 
 /// Das Bild neben der Datei, sonst das aus dem Netz geladene. `column` ist `poster` oder
 /// `backdrop`, nie etwas aus der Anfrage.
@@ -346,14 +348,29 @@ async fn title_image(
     column: &'static str,
     req: Request,
 ) -> ApiResult<Response> {
-    let found: Option<(String, Option<String>, Option<String>)> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT l.path, t.{column}, t.{column}_dl FROM titles t
-             JOIN libraries l ON l.id = t.library_id WHERE t.id = ?"
-        )))
-        .bind(id)
-        .fetch_optional(&state.db)
-        .await?;
+    type Row = (
+        String,
+        Option<String>,
+        Option<String>,
+        sqlx::types::Json<Vec<String>>,
+    );
+    let found: Option<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT l.path, t.{column}, t.{column}_dl, t.locked FROM titles t
+         JOIN libraries l ON l.id = t.library_id WHERE t.id = ?"
+    )))
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
+    // Ein von Hand gewähltes Bild ist gesperrt und gilt dann vor dem neben der Datei
+    let field = if column == "poster" {
+        "cover"
+    } else {
+        "backdrop"
+    };
+    let found = found.map(|(library, local, stored, locked)| {
+        let picked = stored.is_some() && locked.iter().any(|l| l == field);
+        (library, if picked { None } else { local }, stored)
+    });
     local_or_stored(state, found, req).await
 }
 
@@ -365,7 +382,7 @@ async fn local_or_stored(
     match found {
         Some((library, None, Some(stored))) => {
             let _ = library;
-            super::metadata::serve_stored(state, &stored, req).await
+            super::metadata::serve_stored(state, &stored, req, IMAGE_CACHE).await
         }
         Some((library, local, _)) => serve(state, Some((library, local)), req, IMAGE_CACHE).await,
         None => Err(ApiError::not_found("not_found")),

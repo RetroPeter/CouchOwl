@@ -276,7 +276,7 @@
     }
   },
   "markSeasonSeen": "Mark season as watched",
-  "episodeShort": "E{number}",
+  "episodeShort": "Episode {number}",
   "@episodeShort": {
     "placeholders": {
       "number": {
@@ -589,5 +589,34 @@
   "err_password_change_disabled": "Password changes are disabled for this account.",
   "err_cannot_demote_self": "You cannot remove your own administrator role.",
   "err_cannot_delete_self": "You cannot remove your own account.",
-  "err_user_not_found": "This account no longer exists."
+  "err_user_not_found": "This account no longer exists.",
+  "playerConverted": "Converted",
+  "playerRepacked": "Repacked",
+  "playerAudioConverted": "Audio converted",
+  "playerQuality": "Quality",
+  "playerQualityOriginal": "Original",
+  "playerNoAudio": "The browser cannot play this audio track, and the server cannot convert it.",
+  "playerTextSubsWeb": "Text subtitles do not work in the browser yet. They are available in the phone and tablet app.",
+  "fullscreen": "Full screen",
+  "personPlaysHere": "plays {role} here",
+  "@personPlaysHere": {"placeholders": {"role": {"type": "String"}}},
+  "personAs": "as {role}",
+  "@personAs": {"placeholders": {"role": {"type": "String"}}},
+  "personNothingElse": "Does not appear anywhere else in your library.",
+  "languageGerman": "German",
+  "languageEnglish": "English",
+  "picturesTitle": "Choose images",
+  "picturesAll": "All",
+  "picturesTextless": "No text",
+  "picturesOwn": "Upload your own image",
+  "picturesOwnFormats": "JPG, PNG or WebP",
+  "picturesCurrent": "Current",
+  "picturesYourChoice": "Your choice",
+  "picturesPickOne": "Pick an image on the left.",
+  "picturesLockNote": "The image gets locked. The next match leaves it in place.",
+  "picturesApply": "Use this cover",
+  "picturesApplyBackdrop": "Use this backdrop",
+  "picturesNone": "The sources have no images for this title. Matching with TMDB or TheTVDB stores the title's number.",
+  "err_image_not_loaded": "The image could not be loaded.",
+  "err_not_an_image": "This is not a JPG, PNG or WebP image."
 }

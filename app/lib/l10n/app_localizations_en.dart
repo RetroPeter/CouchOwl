@@ -587,7 +587,7 @@ class LEn extends L {
 
   @override
   String episodeShort(int number) {
-    return 'E$number';
+    return 'Episode $number';
   }
 
   @override
@@ -1380,4 +1380,94 @@ class LEn extends L {
 
   @override
   String get err_user_not_found => 'This account no longer exists.';
+
+  @override
+  String get playerConverted => 'Converted';
+
+  @override
+  String get playerRepacked => 'Repacked';
+
+  @override
+  String get playerAudioConverted => 'Audio converted';
+
+  @override
+  String get playerQuality => 'Quality';
+
+  @override
+  String get playerQualityOriginal => 'Original';
+
+  @override
+  String get playerNoAudio =>
+      'The browser cannot play this audio track, and the server cannot convert it.';
+
+  @override
+  String get playerTextSubsWeb =>
+      'Text subtitles do not work in the browser yet. They are available in the phone and tablet app.';
+
+  @override
+  String get fullscreen => 'Full screen';
+
+  @override
+  String personPlaysHere(String role) {
+    return 'plays $role here';
+  }
+
+  @override
+  String personAs(String role) {
+    return 'as $role';
+  }
+
+  @override
+  String get personNothingElse =>
+      'Does not appear anywhere else in your library.';
+
+  @override
+  String get languageGerman => 'German';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get picturesTitle => 'Choose images';
+
+  @override
+  String get picturesAll => 'All';
+
+  @override
+  String get picturesTextless => 'No text';
+
+  @override
+  String get picturesOwn => 'Upload your own image';
+
+  @override
+  String get picturesOwnFormats => 'JPG, PNG or WebP';
+
+  @override
+  String get picturesCurrent => 'Current';
+
+  @override
+  String get picturesYourChoice => 'Your choice';
+
+  @override
+  String get picturesPickOne => 'Pick an image on the left.';
+
+  @override
+  String get picturesLockNote =>
+      'The image gets locked. The next match leaves it in place.';
+
+  @override
+  String get picturesApply => 'Use this cover';
+
+  @override
+  String get picturesApplyBackdrop => 'Use this backdrop';
+
+  @override
+  String get picturesNone =>
+      'The sources have no images for this title. Matching with TMDB or TheTVDB stores the title\'s number.';
+
+  @override
+  String get err_image_not_loaded => 'The image could not be loaded.';
+
+  @override
+  String get err_not_an_image => 'This is not a JPG, PNG or WebP image.';
 }

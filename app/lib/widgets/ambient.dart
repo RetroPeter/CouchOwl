@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 
 import '../core/app_info.dart';
@@ -22,6 +24,40 @@ class BrandLogo extends StatelessWidget {
     semanticLabel: appName,
     filterQuality: FilterQuality.medium,
   );
+}
+
+/// Milchglas hinter Text auf einem Bild: das Bild dahinter weichgezeichnet und in der
+/// Grundfarbe getönt. Hell in der hellen Darstellung, dunkel in Dunkel und OLED.
+class Glass extends StatelessWidget {
+  const Glass({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final light = Theme.of(context).brightness == Brightness.light;
+    const radius = BorderRadius.all(Radius.circular(28));
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
+          decoration: BoxDecoration(
+            color: skin.background.withValues(alpha: .74),
+            borderRadius: radius,
+            border: Border.all(
+              color: light
+                  ? Colors.white.withValues(alpha: .6)
+                  : skin.text.withValues(alpha: .1),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 /// Aufteilung einer Seite nach der Breite, wie auf der Canvas-Seite „Handy & iPad“:

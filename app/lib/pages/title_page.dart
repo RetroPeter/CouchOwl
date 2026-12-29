@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'edit_title_page.dart';
 import 'home_sections.dart';
 import 'match_page.dart';
+import 'pictures_page.dart';
 import 'play_actions.dart';
 import 'player_page.dart';
 import 'title_parts.dart';
@@ -78,6 +79,9 @@ class _TitlePageState extends State<TitlePage> {
     },
     match: () async {
       if (await openMatch(context, [widget.id])) await _reload();
+    },
+    pictures: () async {
+      if (await openPictures(context, title)) await _reload();
     },
     trailer: switch ((
       title.extras.where((e) => e.isTrailer).firstOrNull,
@@ -275,6 +279,19 @@ class _Body extends StatelessWidget {
       ],
     );
 
+    // Mit Hintergrundbild sitzt der Text auf Milchglas: lesbar auf jedem Bild, und das
+    // Bild bleibt überall sichtbar
+    final glass = title.hasBackdrop;
+    final framed = !glass
+        ? head
+        : Align(
+            alignment: Alignment.bottomLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Glass(child: head),
+            ),
+          );
+
     final rows = TitleTabs(title, library: library, actions: actions);
 
     final aside = Column(
@@ -299,7 +316,15 @@ class _Body extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (title.hasBackdrop)
-                  ApiImage(title.backdropPath, fallback: ColoredBox(color: bg)),
+                  // Etwas kürzer als der Verlauf darüber, sonst bleibt am unteren Rand
+                  // des Bilds ein feiner Strich stehen
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: ApiImage(
+                      title.backdropPath,
+                      fallback: ColoredBox(color: bg),
+                    ),
+                  ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -315,23 +340,25 @@ class _Body extends StatelessWidget {
                     ),
                   ),
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: .625,
-                    heightFactor: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            bg.withValues(alpha: .85),
-                            bg.withValues(alpha: 0),
-                          ],
+                // Ohne Milchglas dunkelt ein Verlauf von links den Platz für den Text ab
+                if (!glass)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: .625,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              bg.withValues(alpha: .85),
+                              bg.withValues(alpha: 0),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -382,7 +409,7 @@ class _Body extends StatelessWidget {
                         ),
                         const SizedBox(width: 36),
                       ],
-                      Expanded(child: head),
+                      Expanded(child: framed),
                     ],
                   ),
                   const SizedBox(height: 60),
@@ -539,6 +566,7 @@ class TitleMenu extends StatelessWidget {
       itemBuilder: (_) => [
         PopupMenuItem(value: actions.match, child: Text(l.matchOnline)),
         PopupMenuItem(value: actions.edit, child: Text(l.editMetadata)),
+        PopupMenuItem(value: actions.pictures, child: Text(l.picturesTitle)),
       ],
       child: Container(
         width: size,

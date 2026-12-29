@@ -124,6 +124,11 @@ pub async fn scan(
             .await
     };
     let albums = cleanup.await.map_err(|_| DB)?;
+    if state.transcoder.encoder.is_some() {
+        embedded_covers(state, library, root)
+            .await
+            .map_err(|_| DB)?;
+    }
     Ok(ScanReport {
         started,
         titles: albums,
@@ -179,6 +184,50 @@ async fn store(
     .bind(&tags.genre)
     .execute(db)
     .await?;
+    Ok(())
+}
+
+/// Alben ohne Bild im Ordner bekommen das Bild, das in ihrem ersten Stück steckt.
+/// `ffmpeg` holt es heraus und verkleinert es; ohne Bild im Stück bleibt das Album ohne.
+async fn embedded_covers(state: &AppState, library: i64, root: &Path) -> sqlx::Result<()> {
+    let albums: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT a.id, MIN(t.path) FROM albums a JOIN tracks t ON t.album_id = a.id
+         WHERE a.library_id = ? AND a.cover IS NULL AND a.cover_dl IS NULL GROUP BY a.id",
+    )
+    .bind(library)
+    .fetch_all(&state.db)
+    .await?;
+    let dir = crate::meta::images::dir(state);
+    if albums.is_empty() || tokio::fs::create_dir_all(&dir).await.is_err() {
+        return Ok(());
+    }
+    for (album, track) in albums {
+        let name = format!("album-{album}.jpg");
+        let temp = dir.join(format!("{name}.tmp.jpg"));
+        let mut command = tokio::process::Command::new("ffmpeg");
+        command
+            .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"])
+            .arg(root.join(&track))
+            .args(["-an", "-map", "0:v:0", "-frames:v", "1"])
+            .args(["-vf", "scale='min(1000,iw)':-2", "-q:v", "3"])
+            .arg(&temp)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .kill_on_drop(true);
+        let done = tokio::time::timeout(std::time::Duration::from_secs(30), command.status())
+            .await
+            .is_ok_and(|status| status.is_ok_and(|s| s.success()));
+        if done && tokio::fs::rename(&temp, dir.join(&name)).await.is_ok() {
+            sqlx::query("UPDATE albums SET cover_dl = ? WHERE id = ?")
+                .bind(&name)
+                .bind(album)
+                .execute(&state.db)
+                .await?;
+        } else {
+            tokio::fs::remove_file(&temp).await.ok();
+        }
+    }
     Ok(())
 }
 

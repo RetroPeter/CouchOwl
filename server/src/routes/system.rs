@@ -15,6 +15,8 @@ pub struct SystemInfo {
     id: String,
     version: &'static str,
     setup_required: bool,
+    /// Der Server kann Dateien beim Abspielen umwandeln (`ffmpeg` ist da)
+    transcode: bool,
 }
 
 pub async fn info(State(state): State<AppState>) -> ApiResult<Json<SystemInfo>> {
@@ -26,6 +28,7 @@ pub async fn info(State(state): State<AppState>) -> ApiResult<Json<SystemInfo>> 
         id: server_id(&state.db).await?,
         version: env!("CARGO_PKG_VERSION"),
         setup_required: users == 0,
+        transcode: state.transcoder.encoder.is_some(),
     }))
 }
 

@@ -588,7 +588,7 @@ class LDe extends L {
 
   @override
   String episodeShort(int number) {
-    return 'F$number';
+    return 'Folge $number';
   }
 
   @override
@@ -952,7 +952,7 @@ class LDe extends L {
   String get editCommaHint => 'Mehrere mit Komma trennen';
 
   @override
-  String get editDateHint => 'JJJJ-MM-TT';
+  String get editDateHint => 'TT.MM.JJJJ';
 
   @override
   String get editTrailerHint => 'Adresse mit https://';
@@ -1384,4 +1384,93 @@ class LDe extends L {
 
   @override
   String get err_user_not_found => 'Dieses Konto gibt es nicht mehr.';
+
+  @override
+  String get playerConverted => 'Umgewandelt';
+
+  @override
+  String get playerRepacked => 'Umgepackt';
+
+  @override
+  String get playerAudioConverted => 'Ton umgewandelt';
+
+  @override
+  String get playerQuality => 'Qualität';
+
+  @override
+  String get playerQualityOriginal => 'Original';
+
+  @override
+  String get playerNoAudio =>
+      'Diese Tonspur kann der Browser nicht abspielen, und der Server kann sie nicht umwandeln.';
+
+  @override
+  String get playerTextSubsWeb =>
+      'Textuntertitel laufen im Browser noch nicht. In der App für Handy und Tablet sind sie da.';
+
+  @override
+  String get fullscreen => 'Vollbild';
+
+  @override
+  String personPlaysHere(String role) {
+    return 'spielt hier $role';
+  }
+
+  @override
+  String personAs(String role) {
+    return 'als $role';
+  }
+
+  @override
+  String get personNothingElse => 'Kommt in deiner Bibliothek sonst nicht vor.';
+
+  @override
+  String get languageGerman => 'Deutsch';
+
+  @override
+  String get languageEnglish => 'Englisch';
+
+  @override
+  String get picturesTitle => 'Bilder auswählen';
+
+  @override
+  String get picturesAll => 'Alle';
+
+  @override
+  String get picturesTextless => 'Ohne Schrift';
+
+  @override
+  String get picturesOwn => 'Eigenes Bild hochladen';
+
+  @override
+  String get picturesOwnFormats => 'JPG, PNG oder WebP';
+
+  @override
+  String get picturesCurrent => 'Aktuell';
+
+  @override
+  String get picturesYourChoice => 'Deine Auswahl';
+
+  @override
+  String get picturesPickOne => 'Wähle links ein Bild.';
+
+  @override
+  String get picturesLockNote =>
+      'Das Bild wird gesperrt. Der nächste Abgleich lässt es stehen.';
+
+  @override
+  String get picturesApply => 'Cover übernehmen';
+
+  @override
+  String get picturesApplyBackdrop => 'Hintergrundbild übernehmen';
+
+  @override
+  String get picturesNone =>
+      'Die Quellen haben dazu keine Bilder. Ein Abgleich mit TMDB oder TheTVDB trägt die Nummer des Titels ein.';
+
+  @override
+  String get err_image_not_loaded => 'Das Bild ließ sich nicht laden.';
+
+  @override
+  String get err_not_an_image => 'Das ist kein Bild in JPG, PNG oder WebP.';
 }

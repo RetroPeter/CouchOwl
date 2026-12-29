@@ -96,6 +96,20 @@ impl Kind {
     }
 }
 
+/// Ein Bild zur Auswahl (Cover oder Hintergrundbild)
+#[derive(Debug, Clone, Serialize)]
+pub struct Picture {
+    pub source: &'static str,
+    /// Volle Größe; diese Adresse wird beim Übernehmen geladen
+    pub url: String,
+    /// Kleine Fassung für die Übersicht
+    pub preview: String,
+    /// „de“, „en“ …; `None`: ohne Schrift
+    pub language: Option<String>,
+    pub width: i64,
+    pub height: i64,
+}
+
 /// Warum eine Quelle nichts geliefert hat; die App übersetzt den Code.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MetaError {

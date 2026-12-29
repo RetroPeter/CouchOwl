@@ -300,3 +300,49 @@ pub async fn episodes(
     }
     Ok(out)
 }
+
+/// Alle Plakate oder Hintergrundbilder eines Titels, deutsche zuerst, dann englische,
+/// dann die ohne Schrift; innerhalb einer Sprache die beliebtesten vorn.
+pub async fn pictures(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    tmdb_id: &str,
+    backdrop: bool,
+) -> MetaResult<Vec<super::Picture>> {
+    let v = json(
+        request(state, keys, &format!("/{}/{tmdb_id}/images", part(kind)))?
+            .query(&[("include_image_language", "de,en,null")]),
+    )
+    .await?;
+    let (key, small) = if backdrop {
+        ("backdrops", "w780")
+    } else {
+        ("posters", "w342")
+    };
+    let mut found: Vec<(i64, super::Picture)> = list(&v, key)
+        .iter()
+        .filter_map(|p| {
+            let language = text(p, "iso_639_1");
+            let rank = match language.as_deref() {
+                Some("de") => 0,
+                Some("en") => 1,
+                _ => 2,
+            };
+            Some((
+                rank,
+                super::Picture {
+                    source: "tmdb",
+                    url: image(state, "original", p, "file_path")?,
+                    preview: image(state, small, p, "file_path")?,
+                    language,
+                    width: p.get("width").and_then(Value::as_i64).unwrap_or(0),
+                    height: p.get("height").and_then(Value::as_i64).unwrap_or(0),
+                },
+            ))
+        })
+        .collect();
+    // Die Quelle liefert schon nach Beliebtheit; das stabile Sortieren behält das bei
+    found.sort_by_key(|(rank, _)| *rank);
+    Ok(found.into_iter().map(|(_, p)| p).take(60).collect())
+}

@@ -13,6 +13,7 @@ pub mod scan;
 pub mod sidecar;
 pub mod state;
 pub mod throttle;
+pub mod transcode;
 pub mod wall;
 pub mod web;
 
@@ -75,6 +76,17 @@ pub fn app(state: state::AppState) -> Router {
         .route("/images/{name}", get(metadata::stored_image))
         .route("/maintenance/nfo", get(metadata::nfo_preview))
         .route("/maintenance/nfo/delete", post(metadata::nfo_delete))
+        .route(
+            "/titles/{id}/images",
+            get(routes::pictures::list).post(routes::pictures::pick),
+        )
+        .route(
+            "/titles/{id}/images/upload",
+            post(routes::pictures::upload).layer(axum::extract::DefaultBodyLimit::max(
+                meta::images::MAX_BYTES,
+            )),
+        )
+        .route("/people", get(routes::pictures::person))
         .route("/search", get(search::search))
         .route("/music/albums", get(routes::music::albums))
         .route("/music/albums/{id}", get(routes::music::album))
@@ -91,6 +103,7 @@ pub fn app(state: state::AppState) -> Router {
         .route("/titles/{id}/backdrop", get(titles::backdrop))
         .route("/episodes/{id}/thumb", get(titles::episode_thumb))
         .route("/files/{id}/stream", get(titles::stream))
+        .route("/files/{id}/transcode", get(routes::transcode::stream))
         .route("/files/{id}/ticket", post(playback::ticket))
         .route("/files/{id}/progress", put(playback::put_progress))
         .route("/titles/{id}/seen", put(playback::put_seen))

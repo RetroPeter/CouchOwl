@@ -43,6 +43,16 @@ services:
       # - COUCHOWL_TRUSTED_PROXIES=172.16.0.0/12
       # Nur Geräte aus dem Heimnetz oder per VPN zulassen:
       # - COUCHOWL_NETWORK=lan
+      # Umwandlung beim Abspielen: so viele Bilder kodiert der Server höchstens zugleich neu.
+      # - COUCHOWL_TRANSCODES=2
+      # Grafikeinheit fürs Kodieren: „vaapi“ (Intel, auch Quick Sync) oder „nvenc“ (Nvidia).
+      # Für vaapi zusätzlich unten „devices“ und „group_add“ aktivieren.
+      # - COUCHOWL_HWACCEL=vaapi
+    # devices:
+    #   - /dev/dri:/dev/dri
+    # group_add:
+    #   # Gruppe, der /dev/dri/renderD128 auf der NAS gehört (ls -n /dev/dri)
+    #   - "937"
     # Härtung: Dateisystem nur lesbar, keine Sonderrechte.
     read_only: true
     cap_drop:

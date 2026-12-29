@@ -522,10 +522,15 @@ pub async fn stored_image(
     if !images::valid_name(&name) {
         return Err(missing());
     }
-    serve_stored(&state, &name, req).await
+    serve_stored(&state, &name, req, "private, max-age=86400").await
 }
 
-pub async fn serve_stored(state: &AppState, name: &str, req: Request) -> ApiResult<Response> {
+pub async fn serve_stored(
+    state: &AppState,
+    name: &str,
+    req: Request,
+    cache: &'static str,
+) -> ApiResult<Response> {
     let mut response = ServeFile::new(images::dir(state).join(name))
         .oneshot(req)
         .await
@@ -534,10 +539,9 @@ pub async fn serve_stored(state: &AppState, name: &str, req: Request) -> ApiResu
     if !response.status().is_success() {
         return Err(ApiError::not_found("not_found"));
     }
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, max-age=86400"),
-    );
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     Ok(response)
 }
 

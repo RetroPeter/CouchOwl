@@ -274,3 +274,42 @@ pub async fn episodes(
     }
     Ok(out)
 }
+
+/// Alle Plakate oder Hintergrundbilder eines Titels bei TheTVDB.
+pub async fn pictures(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    tvdb_id: &str,
+    backdrop: bool,
+) -> MetaResult<Vec<super::Picture>> {
+    let (part, wanted) = match (kind, backdrop) {
+        (Kind::Show, false) => ("series", 2),
+        (Kind::Show, true) => ("series", 3),
+        (Kind::Movie, false) => ("movies", 14),
+        (Kind::Movie, true) => ("movies", 15),
+    };
+    let answer = get(state, keys, &format!("/{part}/{tvdb_id}/extended"), &[]).await?;
+    let v = answer.get("data").ok_or(MetaError::NotFound)?;
+    Ok(list(v, "artworks")
+        .iter()
+        .filter(|a| a.get("type").and_then(Value::as_i64) == Some(wanted))
+        .filter_map(|a| {
+            let url = text(a, "image")?;
+            Some(super::Picture {
+                source: "tvdb",
+                preview: text(a, "thumbnail").unwrap_or_else(|| url.clone()),
+                url,
+                // TheTVDB nennt Sprachen mit drei Buchstaben
+                language: text(a, "language").map(|l| match l.as_str() {
+                    "deu" => "de".to_owned(),
+                    "eng" => "en".to_owned(),
+                    _ => l,
+                }),
+                width: a.get("width").and_then(Value::as_i64).unwrap_or(0),
+                height: a.get("height").and_then(Value::as_i64).unwrap_or(0),
+            })
+        })
+        .take(60)
+        .collect())
+}

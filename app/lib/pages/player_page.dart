@@ -7,13 +7,18 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../core/api.dart';
+import '../core/device_caps.dart' as device;
 import '../core/media.dart';
 import '../core/models.dart';
 import '../core/playback.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
+import '../core/transcode.dart';
 import '../theme/skin.dart';
+import '../core/music.dart' show MusicPlayer;
 import '../widgets/ambient.dart';
+import 'music_page.dart';
+import 'player_tracks.dart';
 
 /// Baut die Seite, die einen Auftrag abspielt. Tests setzen hier eine Attrappe ein: Der
 /// echte Player braucht den Abspielkern des Geräts.
@@ -38,7 +43,8 @@ String episodeLine(BuildContext context, PlayItem item) {
 }
 
 /// Der Player nach dem Entwurf: Bild über die ganze Fläche, darüber Kopfzeile, Leiste zum
-/// Spulen und die Knöpfe. Spielt die Datei unverändert ab (Direct Play).
+/// Spulen und die Knöpfe. Spielt die Datei unverändert ab, wenn das Gerät sie kann; sonst
+/// wandelt der Server um, was nötig ist.
 class PlayerPage extends StatefulWidget {
   const PlayerPage(this.request, {super.key});
 
@@ -75,6 +81,33 @@ class _PlayerPageState extends State<PlayerPage> {
   /// Die Vorgaben für Ton und Untertitel sind für diese Datei schon angewendet
   bool _preferred = false;
   bool _leaving = false;
+
+  static final _caps = DeviceCaps(
+    everything: device.playsEverything,
+    canPlay: device.canPlay,
+  );
+
+  /// Weg der laufenden Datei: unverändert oder umgewandelt
+  StreamPlan _plan = const StreamPlan.direct();
+
+  /// Bei Umwandlung beginnt der Datenstrom an dieser Stelle der Datei; der Abspielkern
+  /// zählt von dort ab null
+  Duration _offset = Duration.zero;
+
+  /// Im Browser gewählte Tonspur und eingebrannter Untertitel (Nummer in der Datei)
+  int? _audio;
+  int? _burn;
+
+  /// Die Datei läuft wirklich; davor gilt eine Meldung des Abspielkerns als Fehlstart
+  bool _started = false;
+  bool? _serverConverts;
+
+  /// Ziel eines Sprungs, solange der neue Datenstrom noch nicht läuft
+  Duration? _pending;
+  Timer? _seeking;
+
+  /// In den Apps gewählte Spuren, die einen neuen Datenstrom überdauern sollen
+  Track? _keep;
   Timer? _hide;
   Timer? _saver;
 
@@ -92,27 +125,39 @@ class _PlayerPageState extends State<PlayerPage> {
       DeviceOrientation.landscapeRight,
     ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    // Über dem Film schwebt keine Musikleiste, und Musik läuft nicht mit
+    MusicBarHost.hidden.value++;
+    MusicPlayer.instance.silence();
     void on<T>(Stream<T> stream, void Function(T) apply) => _subscriptions.add(
       stream.listen((value) {
         if (mounted) setState(() => apply(value));
       }),
     );
     final stream = _player.stream;
-    on(stream.position, (v) => _position = v);
-    on(stream.duration, (v) {
-      _duration = v;
-      if (v > Duration.zero) _error = null;
+    on(stream.position, (v) {
+      if (v > Duration.zero) _started = true;
+      // Während eines Sprungs zählt noch der alte Datenstrom
+      if (_pending == null) _position = _offset + v;
     });
-    on(stream.buffer, (v) => _buffer = v);
+    on(stream.duration, (v) {
+      // Ein umgewandelter Datenstrom kennt seine Länge nicht; die steht in der Datei
+      if (_plan.direct) _duration = v;
+      if (v > Duration.zero) {
+        _started = true;
+        _error = null;
+      }
+    });
+    on(stream.buffer, (v) => _buffer = _offset + v);
     on(stream.buffering, (v) => _buffering = v);
     on(stream.tracks, (v) {
       _tracks = v;
       _applyPreferred();
+      _restoreTracks();
     });
     // Der Abspielkern meldet auch Kleinigkeiten (ein Untertitel, den er nicht lesen kann).
     // Als gescheitert gilt nur, was gar nicht erst anläuft.
     on(stream.error, (v) {
-      if (_duration == Duration.zero) _error = v;
+      if (!_started) _error = v;
     });
     on(stream.playing, (v) {
       _playing = v;
@@ -133,6 +178,9 @@ class _PlayerPageState extends State<PlayerPage> {
   void dispose() {
     _hide?.cancel();
     _saver?.cancel();
+    _seeking?.cancel();
+    MusicBarHost.hidden.value--;
+    if (device.isFullscreen) device.toggleFullscreen();
     for (final subscription in _subscriptions) {
       subscription.cancel();
     }
@@ -142,39 +190,136 @@ class _PlayerPageState extends State<PlayerPage> {
     super.dispose();
   }
 
-  Future<void> _open() async {
+  /// Kann der Server umwandeln? Nach einem Neustart der App ist das noch nicht bekannt.
+  Future<bool> _converts() async {
+    final session = context.app.session;
+    try {
+      return session.system?.transcode ??
+          (await _api.identify())['transcode'] == true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Öffnet die Datei. [at] setzt an dieser Stelle neu an (Sprung in einem umgewandelten
+  /// Datenstrom, andere Tonspur oder Qualität); ohne [at] beginnt eine neue Datei.
+  Future<void> _open({Duration? at}) async {
     final file = _item.file;
+    final resume = at != null;
+    final play = !resume || _playing;
     setState(() {
       _error = null;
       _buffering = true;
-      _position = _duration = _buffer = Duration.zero;
+      _started = false;
+      if (!resume) {
+        _position = _duration = _buffer = Duration.zero;
+        _audio = _burn = _keep = null;
+      }
     });
     try {
       // Eine Karte nur für diese Datei: Das Zugriffstoken liefe mitten im Film ab
       final ticket =
           (await _api.post<Json>('${file.apiPath}/ticket'))['ticket'] as String;
+      _serverConverts ??= await _converts();
       if (!mounted) return;
-      final url = '${_api.baseUrl}${file.apiPath}/stream';
       // Ein Sprung zu einem Kapitel gilt nur für die erste Datei des Auftrags
       final jump = _index == widget.request.index
           ? widget.request.startAt
           : null;
-      _preferred = false;
+      final start =
+          at ??
+          jump ??
+          (file.positionS > _resumeFrom
+              ? Duration(milliseconds: (file.positionS * 1000).round())
+              : Duration.zero);
+      // Trailer und Zusatzmaterial laufen immer unverändert
+      final plan = file.isExtra
+          ? const StreamPlan.direct()
+          : planFor(
+              file.media,
+              caps: _caps,
+              serverConverts: _serverConverts!,
+              maxHeight: context.app.settings.maxHeight,
+              audio: _audio,
+              burn: _burn,
+            );
+      final base = '${_api.baseUrl}${file.apiPath}';
+      final url = plan.direct
+          ? '$base/stream'
+          : '$base/transcode?${plan.query(start.inMilliseconds / 1000)}';
+      if (!resume) _preferred = false;
+      setState(() {
+        _plan = plan;
+        _pending = null;
+        _offset = plan.direct ? Duration.zero : start;
+        if (!plan.direct) {
+          _position = start;
+          _duration = Duration(
+            milliseconds: ((file.media?.durationS ?? 0) * 1000).round(),
+          );
+        }
+      });
       await _player.open(
         Media(
           // Im Browser kann ein Video keine Kopfzeilen schicken
-          kIsWeb ? '$url?ticket=$ticket' : url,
+          kIsWeb ? '$url${plan.direct ? '?' : '&'}ticket=$ticket' : url,
           httpHeaders: kIsWeb ? null : {'x-stream-ticket': ticket},
-          start:
-              jump ??
-              (file.positionS > _resumeFrom
-                  ? Duration(milliseconds: (file.positionS * 1000).round())
-                  : null),
+          // Ein umgewandelter Datenstrom beginnt schon an der richtigen Stelle
+          start: plan.direct && start > Duration.zero ? start : null,
         ),
+        play: play,
       );
+      if (plan.silent && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l.playerNoAudio)));
+      }
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(context, e));
     }
+  }
+
+  /// Dieselbe Datei an derselben Stelle neu holen: andere Tonspur, Untertitel oder Qualität.
+  Future<void> _reopen() {
+    if (_caps.everything) _keep = _player.state.track;
+    return _open(at: _position);
+  }
+
+  /// In den Apps trägt ein umgewandelter Datenstrom alle Spuren; die gewählten gelten weiter.
+  void _restoreTracks() {
+    final keep = _keep;
+    if (keep == null) return;
+    final audio = _tracks.audio.where((t) => t.id == keep.audio.id).firstOrNull;
+    final subtitle = _tracks.subtitle
+        .where((t) => t.id == keep.subtitle.id)
+        .firstOrNull;
+    if (audio == null && subtitle == null) return;
+    _keep = null;
+    if (audio != null) _player.setAudioTrack(audio);
+    if (subtitle != null) _player.setSubtitleTrack(subtitle);
+  }
+
+  /// Springt an eine Stelle. Unverändert spult der Abspielkern selbst; umgewandelt
+  /// beginnt der Server dort einen neuen Datenstrom.
+  void _seekTo(Duration target) {
+    final to = target < Duration.zero
+        ? Duration.zero
+        : target > _duration
+        ? _duration
+        : target;
+    if (_plan.direct) {
+      _player.seek(to);
+      return;
+    }
+    setState(() => _position = _pending = to);
+    // Mehrere Sprünge kurz hintereinander ergeben einen Aufruf, nicht fünf
+    _seeking?.cancel();
+    _seeking = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) {
+        if (_caps.everything) _keep = _player.state.track;
+        _open(at: to);
+      }
+    });
   }
 
   /// Wählt einmal je Datei die Spuren nach „Einstellungen › Wiedergabe“: die bevorzugte
@@ -247,15 +392,16 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   void _seekBy(Duration step) {
-    final target = _position + step;
-    _player.seek(
-      target < Duration.zero
-          ? Duration.zero
-          : target > _duration
-          ? _duration
-          : target,
-    );
+    _seekTo(_position + step);
     _show();
+  }
+
+  void _fullscreen() {
+    device.toggleFullscreen();
+    // Der Browser schaltet einen Augenblick später um; dann stimmt das Symbol
+    Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() {});
+    });
   }
 
   static String _clock(Duration d) {
@@ -267,89 +413,29 @@ class _PlayerPageState extends State<PlayerPage> {
         : '$minutes:$seconds';
   }
 
-  String _trackName(String id, String? title, String? language, int number) {
-    final l = context.l;
-    return switch (id) {
-      'auto' => l.trackAuto,
-      'no' => l.subtitlesOff,
-      _ => switch ([?MediaInfo.languageName(language), ?title].join(' · ')) {
-        '' => l.trackNumber(number),
-        final name => name,
-      },
-    };
-  }
-
   Future<void> _pickTracks() async {
-    final l = context.l;
     _hide?.cancel();
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: context.skin.panel,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => StreamBuilder(
-        // Die Auswahl zeigt sofort, was gewählt ist
-        stream: _player.stream.track,
-        builder: (context, _) {
-          final current = _player.state.track;
-          Widget heading(String text) => Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-            child: Text(
-              text.toUpperCase(),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.2,
-                color: context.skin.muted,
-              ),
-            ),
-          );
-          Widget choice(String name, bool selected, VoidCallback onTap) =>
-              ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                title: Text(
-                  name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                trailing: selected
-                    ? Icon(Icons.check, color: context.skin.accent)
-                    : null,
-                onTap: onTap,
-              );
-          // „Automatisch“ und „keine“ führt media_kit als eigene Einträge
-          final audio = _tracks.audio.where((t) => t.id != 'no').toList();
-          final subtitles = _tracks.subtitle
-              .where((t) => t.id != 'auto')
-              .toList();
-          return SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .8,
-              ),
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  heading(l.mediaAudio),
-                  for (final (i, t) in audio.indexed)
-                    choice(
-                      _trackName(t.id, t.title, t.language, i),
-                      current.audio.id == t.id,
-                      () => _player.setAudioTrack(t),
-                    ),
-                  heading(l.mediaSubtitles),
-                  for (final (i, t) in subtitles.indexed)
-                    choice(
-                      _trackName(t.id, t.title, t.language, i),
-                      current.subtitle.id == t.id,
-                      () => _player.setSubtitleTrack(t),
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    final file = _item.file;
+    await showTrackSheet(
+      context,
+      player: _player,
+      tracks: _tracks,
+      media: file.media,
+      // Im Browser kennt der Abspielkern die Spuren nicht; sie stehen in den Daten der
+      // Datei, und der Server sucht die gewählte heraus
+      fromFile: !_caps.everything && file.media != null,
+      converts: _serverConverts == true && !file.isExtra,
+      audio: _audio,
+      burn: _burn,
+      onAudio: (index) {
+        _audio = index;
+        _reopen();
+      },
+      onBurn: (index) {
+        _burn = index;
+        _reopen();
+      },
+      onQuality: _reopen,
     );
     _armHide();
   }
@@ -371,6 +457,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 _seekBy(-_skip),
             const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
                 _seekBy(_skip),
+            const SingleActivator(LogicalKeyboardKey.keyF): _fullscreen,
           },
           child: Focus(
             autofocus: true,
@@ -512,38 +599,20 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
                     if (!narrow) ...[
-                      Container(
-                        height: 28,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: ShapeDecoration(
-                          color: Colors.black.withValues(alpha: .45),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: BoxDecoration(
-                                color: skin.accent,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              [
-                                l.playerDirect,
-                                if (quality.isNotEmpty) quality,
-                              ].join(' · '),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: white,
-                              ),
-                            ),
-                          ],
-                        ),
+                      PlanChip(
+                        _plan,
+                        quality: quality,
+                        sourceHeight: media?.videoHeight,
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    if (device.canFullscreen) ...[
+                      _Circle(
+                        icon: device.isFullscreen
+                            ? Icons.fullscreen_exit
+                            : Icons.fullscreen,
+                        label: l.fullscreen,
+                        onTap: _fullscreen,
                       ),
                       const SizedBox(width: 12),
                     ],
@@ -645,7 +714,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           }
                         : null,
                     onChangeEnd: (v) {
-                      _player.seek(Duration(milliseconds: v.round()));
+                      _seekTo(Duration(milliseconds: v.round()));
                       setState(() => _dragging = null);
                       _armHide();
                     },

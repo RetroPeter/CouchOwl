@@ -17,6 +17,7 @@ class TitleActions {
     required this.open,
     required this.edit,
     required this.match,
+    required this.pictures,
     required this.trailer,
   });
 
@@ -26,6 +27,9 @@ class TitleActions {
   /// „Metadaten bearbeiten“ und „Online abgleichen“; nur für den Verwalter
   final Future<void> Function() edit;
   final Future<void> Function() match;
+
+  /// „Bilder auswählen“: Cover und Hintergrundbild von Hand
+  final Future<void> Function() pictures;
 
   /// Der Trailer neben dem Film, sonst der im Netz; `null`: Es gibt keinen
   final Future<void> Function()? trailer;

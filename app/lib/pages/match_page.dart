@@ -73,6 +73,7 @@ class _MatchDialogState extends State<MatchDialog> {
   Json? _sources;
   List<MatchCandidate> _candidates = const [];
   List<String> _sourceErrors = const [];
+  Set<String> _failedSources = const {};
   bool _anySource = true;
   MatchCandidate? _selected;
   Json? _preview;
@@ -131,6 +132,10 @@ class _MatchDialogState extends State<MatchDialog> {
       for (final c in found['candidates'] as List)
         MatchCandidate.fromJson(c as Json),
     ];
+    _failedSources = {
+      for (final e in found['errors'] as List)
+        if ((e as Json)['code'] != 'not_found') e['source'] as String,
+    };
     _sourceErrors = [
       for (final e in found['errors'] as List)
         '${sourceName((e as Json)['source'] as String)}: ${errorText(context, ApiException(e['code'] as String))}',
@@ -264,8 +269,11 @@ class _MatchDialogState extends State<MatchDialog> {
       (
         field: 'premiered',
         label: l.fieldPremiered,
-        now: title.premiered ?? '',
-        next: text('premiered'),
+        now: shownDate(title.premiered, german: germanApp(context)),
+        next: switch (text('premiered')) {
+          null => null,
+          final date => shownDate(date, german: germanApp(context)),
+        },
       ),
       (
         field: 'studios',
@@ -358,19 +366,25 @@ class _MatchDialogState extends State<MatchDialog> {
             ),
           ),
           if (wide && _sources != null) ...[
-            for (final (name, on) in [
-              ('TMDB', _sources!['tmdb_key_set'] == true),
-              ('OMDb', _sources!['omdb_key_set'] == true),
+            for (final (source, name, on) in [
+              ('tmdb', 'TMDB', _sources!['tmdb_key_set'] == true),
+              ('omdb', 'OMDb', _sources!['omdb_key_set'] == true),
               (
+                'tvdb',
                 l.matchTvdbShows,
                 _sources!['tvdb_key_set'] == true ||
                     _sources!['tvdb_builtin'] == true,
               ),
-              (l.matchLocalNfo, title?.hasNfo ?? false),
+              ('', l.matchLocalNfo, title?.hasNfo ?? false),
             ])
               Padding(
                 padding: const EdgeInsets.only(left: 6, top: 6),
-                child: _SourceChip(name, on: on),
+                child: _SourceChip(
+                  name,
+                  on: on,
+                  // Schlüssel hinterlegt, aber die Quelle lehnt ab oder antwortet nicht
+                  failed: on && _failedSources.contains(source),
+                ),
               ),
             const SizedBox(width: 12),
           ],
@@ -623,10 +637,11 @@ class _MatchDialogState extends State<MatchDialog> {
 }
 
 class _SourceChip extends StatelessWidget {
-  const _SourceChip(this.name, {required this.on});
+  const _SourceChip(this.name, {required this.on, this.failed = false});
 
   final String name;
   final bool on;
+  final bool failed;
 
   @override
   Widget build(BuildContext context) {
@@ -646,7 +661,11 @@ class _SourceChip extends StatelessWidget {
             height: 7,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: on ? const Color(0xFF6FE0A0) : skin.muted,
+              color: failed
+                  ? const Color(0xFFE5484D)
+                  : on
+                  ? const Color(0xFF6FE0A0)
+                  : skin.muted,
             ),
           ),
           const SizedBox(width: 6),

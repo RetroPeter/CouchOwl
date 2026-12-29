@@ -11,13 +11,17 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
   <title>CouchOwl</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Vor dem ersten Bild: die gewählte Darstellung für den Ladebildschirm -->
+  <script src="boot.js"></script>
 </head>
 <body>
   <!-- Bis Flutter das erste Bild malt: Grundfarbe und ein pulsierender Punkt, hell oder dunkel wie
-       das System. Flutter malt darüber; ein Skript braucht es nicht (die CSP erlaubt keine Inline-Skripte). -->
+       in den Einstellungen gewählt (boot.js), sonst wie das System. Flutter malt darüber; ein Skript braucht es nicht (die CSP erlaubt keine Inline-Skripte). -->
   <style>
     body { margin: 0; background: #FBF3EE; --fill: #C9542C; }
     @media (prefers-color-scheme: dark) { body { background: #160C09; --fill: #EE8A3C; } }
+    html[data-look="light"] body { background: #FBF3EE; --fill: #C9542C; }
+    html[data-look="dark"] body { background: #160C09; --fill: #EE8A3C; }
     .boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
     .boot i { width: 28px; height: 28px; border-radius: 9px; background: var(--fill); animation: pulse 1.4s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; transform: scale(.85); } }

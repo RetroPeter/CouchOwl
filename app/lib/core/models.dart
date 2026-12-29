@@ -5,7 +5,8 @@ class SystemInfo {
   SystemInfo.fromJson(Json j)
     : id = j['id'] as String?,
       version = j['version'] as String,
-      setupRequired = j['setup_required'] as bool;
+      setupRequired = j['setup_required'] as bool,
+      transcode = j['transcode'] as bool? ?? false;
 
   /// Feste Nummer des Servers, unter jeder Adresse gleich
   final String? id;
@@ -13,6 +14,9 @@ class SystemInfo {
 
   /// Noch kein Konto angelegt: Die App zeigt die Ersteinrichtung.
   final bool setupRequired;
+
+  /// Der Server kann Dateien beim Abspielen umwandeln
+  final bool transcode;
 }
 
 class User {

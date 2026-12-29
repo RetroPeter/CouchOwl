@@ -380,6 +380,15 @@ class Resume {
 class MediaInfo {
   MediaInfo.fromJson(Json j)
     : durationS = (j['duration_s'] as num?)?.toDouble(),
+      container = j['container'] as String?,
+      imageSubtitles = [
+        for (final s in (j['subtitles'] as List).cast<Json>())
+          const {
+            'hdmv_pgs_subtitle',
+            'dvd_subtitle',
+            'dvb_subtitle',
+          }.contains(s['codec']),
+      ],
       _video = j['video'] as Json?,
       _audio = (j['audio'] as List).cast<Json>(),
       chapters = [
@@ -395,10 +404,30 @@ class MediaInfo {
       ];
 
   final double? durationS;
+
+  /// Verpackung, wie ffprobe sie nennt: „matroska“, „mov“ …
+  final String? container;
   final Json? _video;
   final List<Json> _audio;
   final List<String> subtitles;
+
+  /// Je Untertitel: liegt er als Bild vor (Blu-ray, DVD)? Nur solche lassen sich einbrennen.
+  final List<bool> imageSubtitles;
   final List<Chapter> chapters;
+
+  /// Name des Bildformats, wie die Datei ihn nennt: „h264“, „hevc“ …
+  String? get videoCodecId => _video?['codec'] as String?;
+  int get videoHeight => _video?['height'] as int? ?? 0;
+
+  /// Nummer der Spur, mit der die Datei startet; `null` ohne Ton
+  int? get mainAudioIndex {
+    if (_audio.isEmpty) return null;
+    final marked = _audio.indexWhere((a) => a['default'] == true);
+    return marked < 0 ? 0 : marked;
+  }
+
+  String? audioCodec(int index) =>
+      index < _audio.length ? _audio[index]['codec'] as String? : null;
 
   /// Nummer (ab 1) und Kapitel an dieser Stelle; `null` ohne Kapitel
   (int, Chapter)? chapterAt(double seconds) {
@@ -406,7 +435,7 @@ class MediaInfo {
     return index < 0 ? null : (index + 1, chapters[index]);
   }
 
-  /// „4K“, „1080p“, „720p“ oder die Zeilenzahl. Breitbildfilme sind niedriger als
+  /// „4K“, „1080p“, „720p“ oder „SD“. Breitbildfilme sind niedriger als
   /// 2160 Zeilen, deshalb zählt die Breite mit.
   String? get resolution {
     final v = _video;
@@ -415,7 +444,7 @@ class MediaInfo {
     if (width >= 3800 || height >= 2000) return '4K';
     if (width >= 1900 || height >= 1000) return '1080p';
     if (width >= 1260 || height >= 700) return '720p';
-    return '${height}p';
+    return 'SD';
   }
 
   String? get hdr => switch (_video?['hdr']) {

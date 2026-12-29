@@ -53,14 +53,12 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 
 ## Was noch fehlt
 
-- Der Player ist noch auf keinem echten Gerät gelaufen. Im Browser spielt er nur, was der Browser
-  kennt; MKV mit HEVC oder DTS braucht die App oder später die Transkodierung.
-- Der Abgleich mit TMDB, TheTVDB und OMDb ist gegen nachgebaute Antworten getestet
-  (`server/tests/metadata.rs`), noch nicht gegen die Dienste selbst.
-- Musik spielt nur, solange die App offen ist. Bilder, die nur in der Musikdatei stecken, liest
-  der Server nicht (im Image liegt `ffprobe`, kein `ffmpeg`).
-- Playlists, Favoriten, Mischungen; Sicherung aus der App zurückspielen; Transkodierung;
-  Fernseher.
+- Die Apps für Android und iOS sind noch auf keinem echten Gerät gelaufen.
+- Die Umwandlung mit einer Grafikeinheit (VAAPI, NVENC) ist nur als Aufruf geprüft, nicht auf
+  echter Hardware. Bild-Untertitel einbrennen ebenso.
+- Textuntertitel im Browser; Musik spielt nur, solange die App offen ist.
+- Playlists, Favoriten, Mischungen; Metadaten für Musik aus dem Netz; Sicherung aus der App
+  zurückspielen; Fernseher.
 
 ## Seit 0.0.2
 
@@ -79,6 +77,23 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - **Aufgaben:** `scan`, `enrich`, `files` unter `/tasks`; Stand im Arbeitsspeicher.
 - **Sicherung:** `VACUUM INTO` nach `backups` im Datenordner, täglich und auf Knopfdruck, die
   letzten zehn bleiben.
+
+## Seit 0.0.3
+
+- **Umwandlung:** `server/src/transcode.rs` baut den Aufruf von `ffmpeg`, `routes/transcode.rs`
+  schickt dessen Ausgabe direkt als Antwort (`/files/<id>/transcode`). Keine Zwischendateien;
+  schließt der Player die Verbindung, endet `ffmpeg`. Spulen ist eine neue Anfrage mit
+  `start=`. Für Browser MP4 in Stücken mit einer Tonspur, für die Apps Matroska mit allen
+  Spuren. Welcher Weg nötig ist, entscheidet die App (`app/lib/core/transcode.dart`): im
+  Browser nach dem, was der Browser auf `canPlayType` antwortet.
+- **Plätze:** Neukodieren des Bildes ist begrenzt (`COUCHOWL_TRANSCODES`), Ton und Umpacken auf
+  16 zugleich. Die Grafikeinheit prüft der Server beim Start mit einer Probe.
+- **Bilder wählen:** `routes/pictures.rs`. Ein gewähltes Bild sperrt sein Feld und gilt dann vor
+  dem Bild neben der Datei. Bilder der Titel tragen `no-cache`, damit ein neues sofort
+  erscheint.
+- **Besetzung:** `GET /people?name=` nennt die Titel und Alben zu einem Namen.
+- **Cover aus dem Stück:** Alben ohne Bild im Ordner bekommen beim Einlesen das Bild aus ihrem
+  ersten Stück (`albums.cover_dl`).
 
 ## Einlesen: was der Server schützt
 

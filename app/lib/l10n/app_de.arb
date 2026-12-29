@@ -311,7 +311,7 @@
     }
   },
   "markSeasonSeen": "Staffel als gesehen markieren",
-  "episodeShort": "F{number}",
+  "episodeShort": "Folge {number}",
   "@episodeShort": {
     "placeholders": {
       "number": {
@@ -575,7 +575,7 @@
   "fieldEpisodes": "Folgen",
   "editLockHint": "Ein geschlossenes Schloss schützt das Feld: Ein Abgleich ändert es dann nicht mehr. Was du hier änderst, schließt sein Schloss von selbst.",
   "editCommaHint": "Mehrere mit Komma trennen",
-  "editDateHint": "JJJJ-MM-TT",
+  "editDateHint": "TT.MM.JJJJ",
   "editTrailerHint": "Adresse mit https://",
   "lockOpen": "Sperre aufheben",
   "lockClose": "Feld sperren",
@@ -782,5 +782,34 @@
   "err_password_change_disabled": "Für dieses Konto ist das Ändern des Passworts abgeschaltet.",
   "err_cannot_demote_self": "Du kannst dir die Verwalter-Rolle nicht selbst nehmen.",
   "err_cannot_delete_self": "Das eigene Konto lässt sich nicht entfernen.",
-  "err_user_not_found": "Dieses Konto gibt es nicht mehr."
+  "err_user_not_found": "Dieses Konto gibt es nicht mehr.",
+  "playerConverted": "Umgewandelt",
+  "playerRepacked": "Umgepackt",
+  "playerAudioConverted": "Ton umgewandelt",
+  "playerQuality": "Qualität",
+  "playerQualityOriginal": "Original",
+  "playerNoAudio": "Diese Tonspur kann der Browser nicht abspielen, und der Server kann sie nicht umwandeln.",
+  "playerTextSubsWeb": "Textuntertitel laufen im Browser noch nicht. In der App für Handy und Tablet sind sie da.",
+  "fullscreen": "Vollbild",
+  "personPlaysHere": "spielt hier {role}",
+  "@personPlaysHere": {"placeholders": {"role": {"type": "String"}}},
+  "personAs": "als {role}",
+  "@personAs": {"placeholders": {"role": {"type": "String"}}},
+  "personNothingElse": "Kommt in deiner Bibliothek sonst nicht vor.",
+  "languageGerman": "Deutsch",
+  "languageEnglish": "Englisch",
+  "picturesTitle": "Bilder auswählen",
+  "picturesAll": "Alle",
+  "picturesTextless": "Ohne Schrift",
+  "picturesOwn": "Eigenes Bild hochladen",
+  "picturesOwnFormats": "JPG, PNG oder WebP",
+  "picturesCurrent": "Aktuell",
+  "picturesYourChoice": "Deine Auswahl",
+  "picturesPickOne": "Wähle links ein Bild.",
+  "picturesLockNote": "Das Bild wird gesperrt. Der nächste Abgleich lässt es stehen.",
+  "picturesApply": "Cover übernehmen",
+  "picturesApplyBackdrop": "Hintergrundbild übernehmen",
+  "picturesNone": "Die Quellen haben dazu keine Bilder. Ein Abgleich mit TMDB oder TheTVDB trägt die Nummer des Titels ein.",
+  "err_image_not_loaded": "Das Bild ließ sich nicht laden.",
+  "err_not_an_image": "Das ist kein Bild in JPG, PNG oder WebP."
 }

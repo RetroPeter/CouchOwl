@@ -279,7 +279,7 @@ class _HomePageState extends State<HomePage> {
                                 padding: EdgeInsets.symmetric(horizontal: edge),
                                 child: Row(
                                   children: [
-                                    const BrandLogo(height: 36),
+                                    const BrandLogo(height: 48),
                                     SizedBox(
                                       width: layout == Layout.wide ? 52 : 24,
                                     ),

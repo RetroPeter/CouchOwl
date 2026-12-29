@@ -245,6 +245,11 @@ class MusicPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Hält an, falls gerade etwas läuft (ein Film beginnt).
+  void silence() {
+    if (playing) _engine?.pause();
+  }
+
   /// Beim Abmelden: nichts vom vorigen Konto läuft weiter.
   Future<void> stop() async {
     for (final subscription in _subscriptions) {

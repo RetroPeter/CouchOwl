@@ -3,9 +3,33 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/app_localizations.dart';
 import 'api.dart';
+import 'scope.dart';
 
 extension Texts on BuildContext {
   L get l => L.of(this);
+}
+
+/// Spricht die App deutsch? Dann stehen Daten als TT.MM.JJJJ.
+bool germanApp(BuildContext context) =>
+    (context.app.settings.locale?.languageCode ??
+        PlatformDispatcher.instance.locale.languageCode) ==
+    'de';
+
+final _iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+final _german = RegExp(r'^(\d{1,2})\.(\d{1,2})\.(\d{4})$');
+
+/// Ein Datum des Servers (JJJJ-MM-TT) für die Anzeige; alles andere bleibt, wie es ist.
+String shownDate(String? date, {required bool german}) {
+  final m = german ? _iso.firstMatch(date ?? '') : null;
+  return m == null ? date ?? '' : '${m[3]}.${m[2]}.${m[1]}';
+}
+
+/// Eine Eingabe zurück in die Schreibweise des Servers; „6.8.2026“ wird „2026-08-06“.
+String serverDate(String text) {
+  final m = _german.firstMatch(text.trim());
+  return m == null
+      ? text.trim()
+      : '${m[3]}-${m[2]!.padLeft(2, '0')}-${m[1]!.padLeft(2, '0')}';
 }
 
 /// Übersetzt einen Fehler des Servers in einen Satz für die Oberfläche.
@@ -17,6 +41,8 @@ String errorText(BuildContext context, Object error) {
     return kIsWeb ? l.errorAppWeb : l.errorApp;
   }
   return switch (error.code) {
+    'image_not_loaded' => l.err_image_not_loaded,
+    'not_an_image' => l.err_not_an_image,
     'network' => l.errorNetwork,
     'wrong_server' => l.err_wrong_server(Api.serverName),
     'invalid_credentials' => l.err_invalid_credentials,

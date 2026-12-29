@@ -37,7 +37,9 @@ class _EditTitleDialogState extends State<EditTitleDialog> {
     'genres': TextEditingController(text: _t.genres.join(', ')),
     'studios': TextEditingController(text: _t.studios.join(', ')),
     'runtime_min': TextEditingController(text: _t.runtimeMin?.toString() ?? ''),
-    'premiered': TextEditingController(text: _t.premiered ?? ''),
+    'premiered': TextEditingController(
+      text: shownDate(_t.premiered, german: germanApp(context)),
+    ),
     'trailer': TextEditingController(text: _t.trailer ?? ''),
     'tmdb_id': TextEditingController(text: _t.tmdbId ?? ''),
     'imdb_id': TextEditingController(text: _t.imdbId ?? ''),
@@ -77,8 +79,10 @@ class _EditTitleDialogState extends State<EditTitleDialog> {
     final body = <String, Object?>{};
     final locked = {..._locked};
     for (final e in _fields.entries) {
-      final text = e.value.text.trim();
-      if (text == _initial[e.key]!.trim()) continue;
+      if (e.value.text.trim() == _initial[e.key]!.trim()) continue;
+      final text = e.key == 'premiered'
+          ? serverDate(e.value.text)
+          : e.value.text.trim();
       body[e.key] = _lists.contains(e.key)
           ? [
               for (final part in text.split(','))

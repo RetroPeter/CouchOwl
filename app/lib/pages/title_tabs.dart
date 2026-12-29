@@ -7,6 +7,7 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import 'play_actions.dart';
+import 'person_panel.dart';
 import 'title_page.dart';
 
 /// „12:40“ oder „1:02:40“
@@ -66,6 +67,60 @@ class TitleTabs extends StatefulWidget {
 class _TitleTabsState extends State<TitleTabs> {
   int _tab = 0;
 
+  /// Der aufgeklappte Mensch aus der Besetzung
+  Person? _person;
+  final _castScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _castScroll.dispose();
+    super.dispose();
+  }
+
+  void _toggle(Person person) =>
+      setState(() => _person = _person == person ? null : person);
+
+  /// Die Fläche unter der Besetzung, mit einer Spitze unter dem gewählten Kopf
+  Widget _panel(Person person, {double? pointer}) {
+    final skin = context.skin;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PersonPanel(
+            person,
+            titleId: widget.title.id,
+            library: widget.library,
+            onClose: () => setState(() => _person = null),
+          ),
+          if (pointer != null)
+            Positioned(
+              left: pointer - 8,
+              top: -8,
+              child: Transform.rotate(
+                angle: .785398,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      skin.text.withValues(alpha: .06),
+                      skin.background,
+                    ),
+                    border: Border(
+                      left: BorderSide(color: skin.text.withValues(alpha: .08)),
+                      top: BorderSide(color: skin.text.withValues(alpha: .08)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l;
@@ -93,7 +148,10 @@ class _TitleTabsState extends State<TitleTabs> {
         ),
         const SizedBox(height: 28),
         ...switch (_tab) {
-          1 => [_People(title)],
+          1 => [
+            _People(title, selected: _person, onTap: _toggle),
+            if (_person case final person?) _panel(person),
+          ],
           2 => [
             for (final (i, chapter) in chapters.indexed)
               _Entry(
@@ -157,8 +215,28 @@ class _TitleTabsState extends State<TitleTabs> {
                   scrollDirection: Axis.horizontal,
                   itemCount: cast.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 18),
-                  itemBuilder: (_, i) =>
-                      SizedBox(width: 96, child: _PersonTile(cast[i])),
+                  controller: _castScroll,
+                  itemBuilder: (_, i) => SizedBox(
+                    width: 96,
+                    child: _PersonTile(
+                      cast[i],
+                      selected: cast[i] == _person,
+                      onTap: () => _toggle(cast[i]),
+                    ),
+                  ),
+                ),
+              ),
+            if (_person case final person? when cast.contains(person))
+              ListenableBuilder(
+                listenable: _castScroll,
+                builder: (context, _) => _panel(
+                  person,
+                  // Mitte des gewählten Kopfs: je Kopf 96 breit, 18 Abstand
+                  pointer:
+                      (cast.indexOf(person) * 114.0 +
+                              48 -
+                              (_castScroll.hasClients ? _castScroll.offset : 0))
+                          .clamp(24.0, double.infinity),
                 ),
               ),
             SimilarRow(title, library: widget.library),
@@ -178,15 +256,38 @@ PlayRequest extraRequest(TitleDetail title, Extra extra) => PlayRequest(
 );
 
 class _PersonTile extends StatelessWidget {
-  const _PersonTile(this.person);
+  const _PersonTile(this.person, {required this.selected, required this.onTap});
 
   final Person person;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: _content(context),
+    ),
+  );
+
+  Widget _content(BuildContext context) => Column(
     children: [
-      PersonAvatar(person),
-      const SizedBox(height: 10),
+      // Der gewählte Kopf trägt einen Ring in der Akzentfarbe
+      Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            width: 3,
+            color: selected ? context.skin.accent : Colors.transparent,
+          ),
+        ),
+        child: PersonAvatar(person, size: 78),
+      ),
+      const SizedBox(height: 4),
       Text(
         person.name,
         maxLines: 1,
@@ -207,9 +308,11 @@ class _PersonTile extends StatelessWidget {
 }
 
 class _People extends StatelessWidget {
-  const _People(this.title);
+  const _People(this.title, {required this.selected, required this.onTap});
 
   final TitleDetail title;
+  final Person? selected;
+  final void Function(Person) onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +358,14 @@ class _People extends StatelessWidget {
           runSpacing: 18,
           children: [
             for (final person in title.cast)
-              SizedBox(width: 96, child: _PersonTile(person)),
+              SizedBox(
+                width: 96,
+                child: _PersonTile(
+                  person,
+                  selected: person == selected,
+                  onTap: () => onTap(person),
+                ),
+              ),
           ],
         ),
       ],

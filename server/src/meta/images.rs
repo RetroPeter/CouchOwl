@@ -5,7 +5,7 @@ use crate::state::AppState;
 use image::ImageFormat;
 use std::path::PathBuf;
 
-const MAX_BYTES: usize = 15 * 1024 * 1024;
+pub const MAX_BYTES: usize = 15 * 1024 * 1024;
 /// Bildrechner von TheTVDB und OMDb; der von TMDB steht in den Einstellungen des Servers
 const HOSTS: [&str; 3] = [
     "artworks.thetvdb.com",
@@ -86,6 +86,31 @@ pub fn content_type(format: ImageFormat) -> &'static str {
 /// Lädt ein Bild und legt es als `<stem>.<Endung>` ab; liefert den Dateinamen.
 pub async fn store(state: &AppState, url: &str, stem: &str) -> Option<String> {
     let (bytes, format) = fetch(state, url).await?;
+    save(state, bytes, format, stem).await
+}
+
+/// Prüft hochgeladene Daten: ein Bild in einem der drei Formate, nicht riesig.
+pub fn checked(bytes: &[u8]) -> Option<ImageFormat> {
+    let format = image::guess_format(bytes).ok()?;
+    if !matches!(
+        format,
+        ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP
+    ) {
+        return None;
+    }
+    let (width, height) = image::ImageReader::with_format(std::io::Cursor::new(bytes), format)
+        .into_dimensions()
+        .ok()?;
+    (width <= 12_000 && height <= 12_000).then_some(format)
+}
+
+/// Legt ein geprüftes Bild als `<stem>.<Endung>` ab; liefert den Dateinamen.
+pub async fn save(
+    state: &AppState,
+    bytes: Vec<u8>,
+    format: ImageFormat,
+    stem: &str,
+) -> Option<String> {
     let name = format!(
         "{stem}.{}",
         match format {

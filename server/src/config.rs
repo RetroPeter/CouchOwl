@@ -22,6 +22,12 @@ pub struct Config {
     pub tmdb_image_url: String,
     pub tvdb_url: String,
     pub omdb_url: String,
+    /// Grafikeinheit für das Neukodieren: „vaapi“ (Intel, AMD), „nvenc“ (Nvidia) oder leer
+    pub hwaccel: String,
+    /// Gerät für VAAPI im Container
+    pub vaapi_device: String,
+    /// So viele Bilder kodiert der Server höchstens zugleich neu
+    pub transcodes: usize,
 }
 
 impl Default for Config {
@@ -37,6 +43,9 @@ impl Default for Config {
             tmdb_image_url: "https://image.tmdb.org/t/p".into(),
             tvdb_url: "https://api4.thetvdb.com/v4".into(),
             omdb_url: "https://www.omdbapi.com".into(),
+            hwaccel: String::new(),
+            vaapi_device: "/dev/dri/renderD128".into(),
+            transcodes: 2,
         }
     }
 }
@@ -67,6 +76,18 @@ pub fn load() -> Config {
     }
     if let Some(media) = std::env::var_os("COUCHOWL_MEDIA") {
         cfg.media_dir = PathBuf::from(media);
+    }
+    if let Ok(v) = std::env::var("COUCHOWL_HWACCEL") {
+        cfg.hwaccel = v;
+    }
+    if let Ok(v) = std::env::var("COUCHOWL_VAAPI_DEVICE") {
+        cfg.vaapi_device = v;
+    }
+    if let Some(n) = std::env::var("COUCHOWL_TRANSCODES")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+    {
+        cfg.transcodes = n;
     }
     cfg
 }

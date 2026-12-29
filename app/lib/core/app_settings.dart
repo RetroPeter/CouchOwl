@@ -25,6 +25,10 @@ class AppSettings extends ChangeNotifier {
   static const _homeContinueKey = 'home_continue';
   static const _homeMusicKey = 'home_music';
   static const _syncKey = 'sync';
+  static const _maxHeightKey = 'max_height';
+
+  /// Wählbare Bildhöhen für „Qualität“; 0 = Original
+  static const qualities = [0, 1080, 720, 480];
 
   /// Was mit dem Konto wandert
   static const _shared = [
@@ -80,6 +84,18 @@ class AppSettings extends ChangeNotifier {
 
   /// Untertitel in dieser Sprache einschalten; leer: aus
   String get subtitleLanguage => _prefs.getString(_subtitleKey) ?? '';
+
+  /// Höchste Bildhöhe beim Abspielen auf diesem Gerät; `null`: Original. Gilt je Gerät,
+  /// weil das Handy unterwegs anderes braucht als der Rechner zu Hause.
+  int? get maxHeight => switch (_prefs.getInt(_maxHeightKey)) {
+    null || 0 => null,
+    final height => height,
+  };
+
+  Future<void> setMaxHeight(int? height) async {
+    await _prefs.setInt(_maxHeightKey, height ?? 0);
+    notifyListeners();
+  }
 
   bool get homeContinue => _prefs.getBool(_homeContinueKey) ?? true;
   bool get homeMusic => _prefs.getBool(_homeMusicKey) ?? true;

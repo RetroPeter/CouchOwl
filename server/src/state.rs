@@ -21,6 +21,8 @@ pub struct AppState {
     pub tvdb_token: Arc<tokio::sync::Mutex<Option<(String, String)>>>,
     /// Stand der Aufgaben des Verwalters
     pub tasks: Arc<Mutex<HashMap<&'static str, crate::routes::tasks::TaskStatus>>>,
+    /// Umwandeln beim Abspielen
+    pub transcoder: Arc<crate::transcode::Transcoder>,
 }
 
 impl AppState {
@@ -75,8 +77,10 @@ impl AppState {
             .redirect(reqwest::redirect::Policy::none())
             .user_agent(concat!("CouchOwl/", env!("CARGO_PKG_VERSION")))
             .build()?;
+        let transcoder = Arc::new(crate::transcode::Transcoder::detect(&cfg).await);
         Ok(Self {
             db,
+            transcoder,
             http,
             tvdb_token: Arc::default(),
             tasks: Arc::default(),

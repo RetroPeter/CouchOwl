@@ -9,6 +9,7 @@ import 'core/session.dart';
 import 'l10n/app_localizations.dart';
 import 'pages/home_page.dart';
 import 'pages/login_page.dart';
+import 'pages/music_page.dart';
 import 'theme/skin.dart';
 
 Future<void> main() async {
@@ -40,6 +41,9 @@ class MediaApp extends StatelessWidget {
         settings: settings,
         child: MaterialApp(
           title: appName,
+          navigatorKey: appNavigator,
+          // Die Musikleiste schwebt über jeder Seite, nicht nur über der Musik
+          builder: (context, child) => MusicBarHost(child: child!),
           debugShowCheckedModeBanner: false,
           theme: themed(Skin.light).toTheme(),
           darkTheme: themed(

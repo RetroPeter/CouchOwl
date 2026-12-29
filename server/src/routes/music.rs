@@ -22,7 +22,7 @@ pub struct Album {
     added_at: i64,
 }
 
-const ALBUM: &str = "SELECT a.id, a.name, a.artist, a.year, a.cover IS NOT NULL AS has_cover,
+const ALBUM: &str = "SELECT a.id, a.name, a.artist, a.year, (a.cover IS NOT NULL OR a.cover_dl IS NOT NULL) AS has_cover,
     (SELECT COUNT(*) FROM tracks t WHERE t.album_id = a.id) AS tracks, a.added_at
     FROM albums a";
 
@@ -80,14 +80,23 @@ pub async fn cover(
     Path(id): Path<i64>,
     req: Request,
 ) -> ApiResult<Response> {
-    let found = sqlx::query_as(
-        "SELECT l.path, a.cover FROM albums a JOIN libraries l ON l.id = a.library_id
+    let found: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT l.path, a.cover, a.cover_dl FROM albums a JOIN libraries l ON l.id = a.library_id
          WHERE a.id = ?",
     )
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
-    serve(&state, found, req, "private, max-age=86400").await
+    match found {
+        // Kein Bild im Ordner: das aus dem Musikstück gelesene
+        Some((_, None, Some(stored))) => {
+            super::metadata::serve_stored(&state, &stored, req, "private, no-cache").await
+        }
+        Some((library, local, _)) => {
+            serve(&state, Some((library, local)), req, "private, no-cache").await
+        }
+        None => Err(crate::error::ApiError::not_found("not_found")),
+    }
 }
 
 /// Das Stück selbst, unverändert. Zugang mit Anmeldung oder Karte, wie bei Filmen.

@@ -27,6 +27,9 @@ class _Server {
   Map<String, Object?> preferences = {};
   Set<String> locked = {'title'};
 
+  /// Der Film hat ein Hintergrundbild: Dann sitzt sein Text auf Milchglas
+  bool backdrop = false;
+
   String get url => 'http://127.0.0.1:${_http.port}';
 
   static Future<_Server> start() async {
@@ -85,6 +88,51 @@ class _Server {
             'scan': {'running': false, 'finished': 1},
           },
         ]);
+      case ('GET', '/people'):
+        json({
+          'titles': [
+            {
+              'id': 7,
+              'kind': 'movie',
+              'title': 'Rostrot',
+              'year': 2022,
+              'job': 'actor',
+              'role': 'Inés',
+              'has_poster': false,
+            },
+            {
+              'id': 8,
+              'kind': 'movie',
+              'title': 'Kupfermond',
+              'year': 2021,
+              'job': 'actor',
+              'role': 'Lena',
+              'has_poster': false,
+            },
+          ],
+          'albums': [
+            {'id': 4, 'name': 'Blaue Stunde', 'year': 2021, 'has_cover': false},
+          ],
+        });
+      case ('GET', '/titles/7/images'):
+        json({
+          'pictures': [
+            for (final (name, language) in [('a', 'de'), ('b', null)])
+              {
+                'source': 'tmdb',
+                'url': 'https://img/$name.jpg',
+                'preview': 'https://img/small-$name.jpg',
+                'language': language,
+                'width': 2000,
+                'height': 3000,
+              },
+          ],
+          'errors': [
+            {'source': 'tvdb', 'code': 'invalid_key'},
+          ],
+        });
+      case ('POST', '/titles/7/images'):
+        r.response.statusCode = 204;
       case ('GET', '/titles'):
         json([_film]);
       case ('GET', '/continue'):
@@ -92,6 +140,7 @@ class _Server {
       case ('GET', '/titles/7'):
         json({
           ..._film,
+          'has_backdrop': backdrop,
           'plot': 'Ein Kopfgeld und eine Wüste.',
           'rating': 7.4,
           'ratings': {'tmdb': 7.4, 'imdb': 7.1, 'rt': 83.0},
@@ -488,6 +537,53 @@ void main() {
     await tester.tap(find.text('Extras'));
     await settle(tester);
     expect(find.text('Am Set'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Besetzung klappt auf, Bilder lassen sich wählen', (tester) async {
+    await open(tester, const Size(1440, 900));
+    server.backdrop = true;
+    await openFilm(tester);
+
+    // Ein Klick auf einen Kopf zeigt, wo er sonst noch vorkommt; der Film selbst fehlt dort
+    await tester.tap(find.text('Alba Ruiz'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('spielt hier Inés'), findsOneWidget);
+    expect(find.text('Kupfermond'), findsOneWidget);
+    expect(find.text('als Lena · 2021'), findsOneWidget);
+    expect(find.text('Blaue Stunde'), findsOneWidget);
+    expect(find.text('als Inés · 2022'), findsNothing);
+    await tester.tap(find.text('Alba Ruiz').first);
+    await settle(tester);
+    expect(find.text('spielt hier Inés'), findsNothing);
+
+    await tester.tap(find.byTooltip('Mehr Aktionen'));
+    await settle(tester);
+    await tester.tap(find.text('Bilder auswählen'));
+    await settle(tester);
+    await settle(tester);
+    // Eine Quelle ohne gültigen Schlüssel meldet sich, die andere liefert
+    expect(
+      find.text('TheTVDB: Die Quelle lehnt den Schlüssel ab.'),
+      findsOneWidget,
+    );
+    expect(find.text('Deutsch  1'), findsOneWidget);
+    expect(find.text('Ohne Schrift  1'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton).last).onPressed,
+      isNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('https://img/a.jpg')));
+    await settle(tester);
+    await tester.tap(find.text('Cover übernehmen'));
+    await settle(tester);
+    await settle(tester);
+    expect(server.body('POST', '/titles/7/images'), {
+      'kind': 'poster',
+      'url': 'https://img/a.jpg',
+    });
+    expect(find.text('Deine Auswahl'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

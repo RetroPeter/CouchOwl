@@ -30,26 +30,32 @@ RUN --mount=type=secret,id=tvdb_key,required=false \
     COUCHOWL_TVDB_KEY="$(cat /run/secrets/tvdb_key 2>/dev/null || true)" \
     cargo build --release --locked && cp target/release/couchowl /couchowl
 
-# ffprobe liest die technischen Daten der Dateien. Es kommt aus Debian, samt allen
-# Bibliotheken, die es lädt; so bleibt das Abbild unten ohne Shell und Paketmanager.
+# ffprobe liest die technischen Daten der Dateien, ffmpeg wandelt beim Abspielen um, was ein
+# Gerät nicht kann. Beide kommen aus Debian, samt allen Bibliotheken, die sie laden; so
+# bleibt das Abbild unten ohne Shell und Paketmanager. Die Treiber für Intel-Grafik
+# (VAAPI, darüber auch Quick Sync) lädt ffmpeg erst bei Bedarf, deshalb stehen sie eigens da.
 # Die Grundbibliotheken (glibc, libgcc, libstdc++) bringt das Abbild unten selbst mit.
-FROM debian:bookworm-slim AS ffprobe
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+FROM debian:bookworm-slim AS ffmpeg
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ffmpeg intel-media-va-driver i965-va-driver \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /out/lib \
-    && ldd /usr/bin/ffprobe | awk '$3 ~ /^\// {print $3}' \
+    && mkdir -p /out/lib /out/dri \
+    && cp /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so /usr/lib/x86_64-linux-gnu/dri/i965_drv_video.so /out/dri/ \
+    && ldd /usr/bin/ffmpeg /usr/bin/ffprobe /out/dri/*.so | awk '$3 ~ /^\// {print $3}' | sort -u \
        | grep -Ev '/(libc|libm|libdl|libpthread|librt|libresolv|libgcc_s|libstdc\+\+)\.so' \
        | xargs -I{} cp -L {} /out/lib/ \
-    && cp /usr/bin/ffprobe /out/ffprobe
+    && cp /usr/bin/ffmpeg /usr/bin/ffprobe /out/
 
 # distroless: nur glibc und Zertifikate, kein Paketmanager, keine Shell.
 FROM gcr.io/distroless/cc-debian12:nonroot
-COPY --from=ffprobe /out/ffprobe /usr/bin/ffprobe
-COPY --from=ffprobe /out/lib /opt/ffprobe/lib
+COPY --from=ffmpeg /out/ffprobe /out/ffmpeg /usr/bin/
+COPY --from=ffmpeg /out/lib /opt/ffmpeg/lib
+COPY --from=ffmpeg /out/dri /opt/ffmpeg/dri
 COPY --from=build /couchowl /couchowl
 COPY --from=web /app/build/web /web
-# Nur die Bibliotheken von ffprobe liegen dort; der Server selbst braucht keine davon
-ENV LD_LIBRARY_PATH=/opt/ffprobe/lib \
+# Nur die Bibliotheken von ffmpeg liegen dort; der Server selbst braucht keine davon
+ENV LD_LIBRARY_PATH=/opt/ffmpeg/lib \
+    LIBVA_DRIVERS_PATH=/opt/ffmpeg/dri \
     COUCHOWL_DATA=/config \
     COUCHOWL_MEDIA=/media \
     COUCHOWL_WEB=/web \

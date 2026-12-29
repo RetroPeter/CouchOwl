@@ -21,9 +21,9 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.0.2). The player has not been tried on a real device
-> yet, and matching against TMDB, TheTVDB and OMDb has only been tested against rebuilt
-> responses of those services. It is not meant for everyday use yet.
+> CouchOwl is at the beginning (version 0.0.3). Conversion with a graphics unit and the apps
+> for Android and iOS have not been tried on a real device yet. It is not meant for everyday
+> use yet.
 
 <p align="center"><img src="docs/screenshots/web-de.png" width="760" alt="Web interface: home"></p>
 
@@ -67,11 +67,10 @@
 
 **What is still missing**
 
-- Conversion for devices that cannot play a format (transcoding). In the browser only formats
-  the browser itself knows will play.
+- Text subtitles in the browser (the apps have them)
 - TV app
-- Music in the background with lock-screen controls; cover art that only exists inside the
-  music file (a `cover.jpg` in the album folder is shown)
+- Music in the background with lock-screen controls
+- Online metadata for music (covers come from the folder or from the music file)
 - Playlists, favourites and mixes for music
 - Restoring a backup from the app (by hand: stop the server, put the backup into the `config`
   folder as `server.db`)
@@ -123,6 +122,27 @@ folders, then run `docker compose up -d`.
   of titles only to devices on the home network. Both can be switched off in the settings.
 - The folder `config` contains the database and belongs in your backup.
 
+### Conversion during playback
+
+The server only converts when a device cannot play a file or a smaller version is wanted. If a
+device can play the file, it arrives unchanged (direct play). Audio and repacking cost hardly
+any computing power. Re-encoding the picture is expensive: a NAS without a graphics unit will
+not manage 4K smoothly. In the browser you can pick the audio track, the quality and burned-in
+image subtitles; a title's cover and backdrop can be chosen from everything TMDB and TheTVDB
+offer, or uploaded.
+
+Settings in `docker-compose.yml`:
+
+- `COUCHOWL_TRANSCODES=2`: how many pictures the server re-encodes at the same time at most.
+- `COUCHOWL_HWACCEL=vaapi`: Intel graphics (Quick Sync included) does the encoding. Pass the
+  device into the container (`devices: - /dev/dri:/dev/dri`) and give the container the group
+  that owns the device (`group_add`).
+- `COUCHOWL_HWACCEL=nvenc`: an Nvidia card, with the NVIDIA Container Toolkit.
+
+If the graphics unit does not encode at start-up, the processor does the work and the log says
+so. HDR is mapped to a normal picture when re-encoding. Dolby Vision without an HDR10 part
+(profile 5) looks wrong then.
+
 ## Privacy
 
 **The app** only talks to your own server. No ads, no usage analytics, no crash reports.
@@ -145,14 +165,15 @@ with `latest` and the version number.
 
 `android-release.yml` builds the signed APK and attaches it with a checksum to the release.
 
-`ios.yml` builds an unsigned IPA for testing.
+`ios.yml` builds an unsigned IPA for testing. `ios-store.yml` builds the signed IPA and uploads
+it to TestFlight.
 
 Keys and certificates are stored as repository secrets on GitHub, never in the repo.
 
 ## Building yourself
 
 You need [Rust](https://rustup.rs) (stable), [Flutter](https://flutter.dev) (stable) and
-`ffprobe` (part of FFmpeg) for the technical data of the files.
+FFmpeg: `ffprobe` for the technical data of the files, `ffmpeg` for conversion.
 
 ```
 cd app

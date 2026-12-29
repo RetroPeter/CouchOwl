@@ -21,9 +21,9 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.0.2). Der Player ist bisher auf keinem echten Gerät
-> erprobt, und der Abgleich mit TMDB, TheTVDB und OMDb ist nur gegen nachgebaute Antworten
-> der Dienste getestet. Für den Alltag ist es noch nicht gedacht.
+> CouchOwl steht am Anfang (Version 0.0.3). Die Umwandlung mit einer Grafikeinheit und die Apps
+> für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
+> nicht gedacht.
 
 <p align="center"><img src="docs/screenshots/web-de.png" width="760" alt="Weboberfläche: Startseite"></p>
 
@@ -52,8 +52,14 @@
 - **Suche über alles:** Filme, Serien, Folgen, Personen, Alben und Stücke.
 - **Trailer, Kapitel und Extras:** Trailer neben dem Film oder aus dem Netz, Sprung zu einem
   Kapitel, Zusatzmaterial aus den üblichen Ordnern (`Trailers`, `Featurettes` …).
-- **Abspielen ohne Umrechnen (Direct Play):** Die Datei kommt unverändert beim Gerät an. Die App
-  spielt sie mit einem eingebauten Abspielkern, mit Wahl von Tonspur und Untertiteln.
+- **Abspielen:** Kann das Gerät die Datei, kommt sie unverändert an (Direct Play). Die Apps
+  spielen mit einem eingebauten Abspielkern jedes Format. Im Browser wandelt der Server nur
+  um, was der Browser nicht kennt: den Ton (DTS, TrueHD, Dolby), die Verpackung oder das Bild,
+  mit Wahl von Tonspur, Qualität und eingebrannten Bild-Untertiteln.
+- **Bilder wählen:** Cover und Hintergrundbild aus allem, was TMDB und TheTVDB haben, oder eine
+  eigene Datei.
+- **Besetzung:** Ein Klick auf einen Kopf zeigt, in welchen deiner Filme, Serien und Alben er
+  noch vorkommt.
 - **Weiterschauen:** Stand je Konto, Fortsetzen an der letzten Stelle, „Als Nächstes“ bei Serien,
   gesehen und ungesehen, Merkliste.
 - **Bibliothek durchsuchen:** Filter nach 4K, Genre, Jahrzehnt, ungesehen und „ohne Metadaten“,
@@ -70,11 +76,10 @@
 
 **Was noch fehlt**
 
-- Umrechnen für Geräte, die ein Format nicht abspielen können (Transkodierung). Im Browser läuft
-  deshalb nur, was der Browser selbst kennt.
+- Textuntertitel im Browser (in den Apps sind sie da)
 - App für den Fernseher
-- Musik im Hintergrund mit Bedienung auf dem Sperrbildschirm; Bilder, die nur in der
-  Musikdatei stecken (ein `cover.jpg` im Ordner des Albums wird gezeigt)
+- Musik im Hintergrund mit Bedienung auf dem Sperrbildschirm
+- Metadaten für Musik aus dem Netz (Cover kommen aus dem Ordner oder aus der Musikdatei)
 - Playlists, Favoriten und Mischungen bei der Musik
 - Sicherung aus der App zurückspielen (von Hand: Server anhalten, Sicherung als `server.db` in
   den Ordner `config` legen)
@@ -145,6 +150,24 @@ Damit der Server `couchowl.json` schreiben und alte NFO entfernen kann, braucht 
 auf den Medienordnern: in `docker-compose.yml` das `:ro` hinter dem Ordner weglassen. Ohne
 Schreibrecht bleiben die Angaben in der Datenbank.
 
+### Umwandlung beim Abspielen
+
+Der Server wandelt nur um, wenn ein Gerät eine Datei nicht abspielen kann oder eine kleinere
+Fassung gewünscht ist. Ton und Verpackung kosten kaum Rechenleistung. Das Bild neu zu kodieren
+ist teuer: Eine NAS ohne Grafikeinheit schafft 4K dabei nicht flüssig.
+
+In `docker-compose.yml` lässt sich das einstellen:
+
+- `COUCHOWL_TRANSCODES=2`: So viele Bilder kodiert der Server höchstens zugleich neu.
+- `COUCHOWL_HWACCEL=vaapi`: Intel-Grafik (auch Quick Sync) übernimmt das Kodieren. Dazu das
+  Gerät in den Container reichen (`devices: - /dev/dri:/dev/dri`) und dem Container die Gruppe
+  geben, der das Gerät gehört (`group_add`).
+- `COUCHOWL_HWACCEL=nvenc`: eine Nvidia-Karte, mit dem NVIDIA Container Toolkit.
+
+Kodiert die Grafikeinheit beim Start nicht, rechnet der Prozessor, und das Protokoll sagt es.
+HDR wird beim Neukodieren auf normales Bild abgebildet. Dolby Vision ohne HDR10-Anteil
+(Profil 5) sieht dabei falsch aus.
+
 ## Datenschutz
 
 **Die App** spricht nur mit deinem eigenen Server. Keine Werbung, keine Nutzungsanalyse, keine
@@ -169,14 +192,15 @@ steckt dieser Schlüssel im Programm des Images; ohne das Secret baut alles gena
 
 `android-release.yml` baut die signierte APK und hängt sie mit Prüfsumme an das Release.
 
-`ios.yml` baut eine unsignierte IPA zum Testen.
+`ios.yml` baut eine unsignierte IPA zum Testen. `ios-store.yml` baut die signierte IPA und
+lädt sie zu TestFlight.
 
 Schlüssel und Zertifikate liegen als Repository-Secrets bei GitHub, nie im Repo.
 
 ## Selbst bauen
 
 Voraussetzung sind [Rust](https://rustup.rs) (stable), [Flutter](https://flutter.dev) (stable)
-und `ffprobe` (Teil von FFmpeg) für die technischen Daten der Dateien.
+und FFmpeg: `ffprobe` für die technischen Daten der Dateien, `ffmpeg` für die Umwandlung.
 
 ```
 cd app

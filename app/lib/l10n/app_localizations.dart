@@ -1111,7 +1111,7 @@ abstract class L {
   /// No description provided for @episodeShort.
   ///
   /// In de, this message translates to:
-  /// **'F{number}'**
+  /// **'Folge {number}'**
   String episodeShort(int number);
 
   /// No description provided for @filterAll.
@@ -1705,7 +1705,7 @@ abstract class L {
   /// No description provided for @editDateHint.
   ///
   /// In de, this message translates to:
-  /// **'JJJJ-MM-TT'**
+  /// **'TT.MM.JJJJ'**
   String get editDateHint;
 
   /// No description provided for @editTrailerHint.
@@ -2391,6 +2391,168 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Dieses Konto gibt es nicht mehr.'**
   String get err_user_not_found;
+
+  /// No description provided for @playerConverted.
+  ///
+  /// In de, this message translates to:
+  /// **'Umgewandelt'**
+  String get playerConverted;
+
+  /// No description provided for @playerRepacked.
+  ///
+  /// In de, this message translates to:
+  /// **'Umgepackt'**
+  String get playerRepacked;
+
+  /// No description provided for @playerAudioConverted.
+  ///
+  /// In de, this message translates to:
+  /// **'Ton umgewandelt'**
+  String get playerAudioConverted;
+
+  /// No description provided for @playerQuality.
+  ///
+  /// In de, this message translates to:
+  /// **'Qualität'**
+  String get playerQuality;
+
+  /// No description provided for @playerQualityOriginal.
+  ///
+  /// In de, this message translates to:
+  /// **'Original'**
+  String get playerQualityOriginal;
+
+  /// No description provided for @playerNoAudio.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Tonspur kann der Browser nicht abspielen, und der Server kann sie nicht umwandeln.'**
+  String get playerNoAudio;
+
+  /// No description provided for @playerTextSubsWeb.
+  ///
+  /// In de, this message translates to:
+  /// **'Textuntertitel laufen im Browser noch nicht. In der App für Handy und Tablet sind sie da.'**
+  String get playerTextSubsWeb;
+
+  /// No description provided for @fullscreen.
+  ///
+  /// In de, this message translates to:
+  /// **'Vollbild'**
+  String get fullscreen;
+
+  /// No description provided for @personPlaysHere.
+  ///
+  /// In de, this message translates to:
+  /// **'spielt hier {role}'**
+  String personPlaysHere(String role);
+
+  /// No description provided for @personAs.
+  ///
+  /// In de, this message translates to:
+  /// **'als {role}'**
+  String personAs(String role);
+
+  /// No description provided for @personNothingElse.
+  ///
+  /// In de, this message translates to:
+  /// **'Kommt in deiner Bibliothek sonst nicht vor.'**
+  String get personNothingElse;
+
+  /// No description provided for @languageGerman.
+  ///
+  /// In de, this message translates to:
+  /// **'Deutsch'**
+  String get languageGerman;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In de, this message translates to:
+  /// **'Englisch'**
+  String get languageEnglish;
+
+  /// No description provided for @picturesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder auswählen'**
+  String get picturesTitle;
+
+  /// No description provided for @picturesAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle'**
+  String get picturesAll;
+
+  /// No description provided for @picturesTextless.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Schrift'**
+  String get picturesTextless;
+
+  /// No description provided for @picturesOwn.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigenes Bild hochladen'**
+  String get picturesOwn;
+
+  /// No description provided for @picturesOwnFormats.
+  ///
+  /// In de, this message translates to:
+  /// **'JPG, PNG oder WebP'**
+  String get picturesOwnFormats;
+
+  /// No description provided for @picturesCurrent.
+  ///
+  /// In de, this message translates to:
+  /// **'Aktuell'**
+  String get picturesCurrent;
+
+  /// No description provided for @picturesYourChoice.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Auswahl'**
+  String get picturesYourChoice;
+
+  /// No description provided for @picturesPickOne.
+  ///
+  /// In de, this message translates to:
+  /// **'Wähle links ein Bild.'**
+  String get picturesPickOne;
+
+  /// No description provided for @picturesLockNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bild wird gesperrt. Der nächste Abgleich lässt es stehen.'**
+  String get picturesLockNote;
+
+  /// No description provided for @picturesApply.
+  ///
+  /// In de, this message translates to:
+  /// **'Cover übernehmen'**
+  String get picturesApply;
+
+  /// No description provided for @picturesApplyBackdrop.
+  ///
+  /// In de, this message translates to:
+  /// **'Hintergrundbild übernehmen'**
+  String get picturesApplyBackdrop;
+
+  /// No description provided for @picturesNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Quellen haben dazu keine Bilder. Ein Abgleich mit TMDB oder TheTVDB trägt die Nummer des Titels ein.'**
+  String get picturesNone;
+
+  /// No description provided for @err_image_not_loaded.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Bild ließ sich nicht laden.'**
+  String get err_image_not_loaded;
+
+  /// No description provided for @err_not_an_image.
+  ///
+  /// In de, this message translates to:
+  /// **'Das ist kein Bild in JPG, PNG oder WebP.'**
+  String get err_not_an_image;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

@@ -189,14 +189,7 @@ class _MusicViewState extends State<MusicView> {
                     Expanded(child: discover),
                   ],
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const MiniPlayer(),
-                    const SizedBox(height: 16),
-                    discover,
-                  ],
-                );
+              : discover;
         }
         return Material(
           type: MaterialType.transparency,
@@ -302,9 +295,111 @@ class _AlbumTile extends StatelessWidget {
   );
 }
 
+/// Über diesen Schlüssel öffnet die schwebende Musikleiste ihr Blatt; sie selbst sitzt
+/// über dem Navigator.
+final appNavigator = GlobalKey<NavigatorState>();
+
+/// Legt die Musikleiste über jede Seite, fest am unteren Rand. Die Seite darunter erfährt
+/// über den unteren Rand, wie viel Platz die Leiste braucht.
+class MusicBarHost extends StatelessWidget {
+  const MusicBarHost({super.key, required this.child});
+
+  final Widget child;
+
+  /// Seiten, die die Leiste ausblenden (der Videoplayer); zählt mit, falls mehrere offen sind
+  static final hidden = ValueNotifier<int>(0);
+  static const _height = 66.0;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([MusicPlayer.instance, hidden]),
+    builder: (context, _) {
+      if (MusicPlayer.instance.current == null || hidden.value > 0)
+        return child;
+      final media = MediaQuery.of(context);
+      final bottom = media.padding.bottom + _height + 16;
+      return Stack(
+        children: [
+          MediaQuery(
+            data: media.copyWith(
+              padding: media.padding.copyWith(bottom: bottom),
+              viewPadding: media.viewPadding.copyWith(bottom: bottom),
+            ),
+            child: child,
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: media.padding.bottom + 8,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: const MiniPlayer(),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// Öffnet „Jetzt läuft“ als Blatt: quer das Bild links und die Bedienung rechts, hochkant
+/// das Bild oben und die Bedienung darunter.
+void showNowPlaying(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: context.skin.panel,
+  constraints: const BoxConstraints(maxWidth: 900),
+  builder: (context) {
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width > size.height && size.width >= 640;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox.square(
+                  dimension: (size.height - 160).clamp(140.0, 320.0),
+                  child: const _NowCover(),
+                ),
+                const SizedBox(width: 28),
+                const Expanded(
+                  child: SingleChildScrollView(child: NowPlaying(cover: false)),
+                ),
+              ],
+            )
+          : SingleChildScrollView(
+              child: NowPlaying(coverMax: size.height * .42),
+            ),
+    );
+  },
+);
+
+class _NowCover extends StatelessWidget {
+  const _NowCover();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: MusicPlayer.instance,
+    builder: (context, _) => switch (MusicPlayer.instance.current) {
+      final item? => AlbumCover(item.album, radius: 24),
+      null => const Blank(width: 400, height: 400, radius: 24),
+    },
+  );
+}
+
 /// „Jetzt läuft“: großes Bild, Titel, Leiste und die Knöpfe.
 class NowPlaying extends StatelessWidget {
-  const NowPlaying({super.key});
+  const NowPlaying({super.key, this.cover = true, this.coverMax});
+
+  /// Ohne Bild, wenn es daneben steht (Querformat)
+  final bool cover;
+
+  /// Größte Kante des Bilds, damit die Bedienung darunter sichtbar bleibt
+  final double? coverMax;
 
   @override
   Widget build(BuildContext context) {
@@ -318,14 +413,17 @@ class NowPlaying extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (item != null)
-              AlbumCover(item.album, radius: 24)
-            else
-              const AspectRatio(
-                aspectRatio: 1,
-                child: Blank(width: 400, height: 400, radius: 24),
+            if (cover) ...[
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: coverMax ?? double.infinity,
+                  ),
+                  child: const AspectRatio(aspectRatio: 1, child: _NowCover()),
+                ),
               ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -486,21 +584,13 @@ class MiniPlayer extends StatelessWidget {
         final item = player.current;
         if (item == null) return const SizedBox.shrink();
         return Material(
-          color: skin.text.withValues(alpha: .07),
+          // Deckend, weil die Leiste über dem Inhalt schwebt
+          color: Color.alphaBlend(skin.text.withValues(alpha: .08), skin.panel),
+          elevation: 8,
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: skin.panel,
-              builder: (_) => const SafeArea(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.all(24),
-                  child: NowPlaying(),
-                ),
-              ),
-            ),
+            onTap: () => showNowPlaying(appNavigator.currentContext ?? context),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -535,17 +625,18 @@ class MiniPlayer extends StatelessWidget {
                           ],
                         ),
                       ),
+                      // Über dem Navigator gibt es keine Fläche für Tooltips; die
+                      // Beschriftung für Vorleseprogramme bleibt
                       IconButton(
-                        tooltip: player.playing ? l.pause : l.play,
                         onPressed: player.toggle,
                         icon: Icon(
                           player.playing ? Icons.pause : Icons.play_arrow,
+                          semanticLabel: player.playing ? l.pause : l.play,
                         ),
                       ),
                       IconButton(
-                        tooltip: l.musicNext,
                         onPressed: player.upNext.isEmpty ? null : player.next,
-                        icon: const Icon(Icons.skip_next),
+                        icon: Icon(Icons.skip_next, semanticLabel: l.musicNext),
                       ),
                     ],
                   ),
@@ -783,8 +874,8 @@ class _AlbumPageState extends State<AlbumPage> {
                         ),
                         onTap: () => _play(album, tracks, i),
                       ),
-                    const SizedBox(height: 16),
-                    const MiniPlayer(),
+                    // Platz für die schwebende Musikleiste
+                    SizedBox(height: 16 + MediaQuery.paddingOf(context).bottom),
                   ],
                 ),
               );

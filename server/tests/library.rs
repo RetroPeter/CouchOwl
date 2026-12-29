@@ -330,7 +330,7 @@ async fn movies_shows_images_and_files() {
     let (s, headers, body) = fetch(&ctx, None, &poster, Some(mara), None).await;
     assert_eq!((s, body.as_slice()), (StatusCode::OK, &b"bild"[..]));
     assert_eq!(headers[header::CONTENT_TYPE], "image/jpeg");
-    assert_eq!(headers[header::CACHE_CONTROL], "private, max-age=86400");
+    assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
     let (s, _, _) = fetch(
         &ctx,
         None,
@@ -409,6 +409,121 @@ async fn movies_shows_images_and_files() {
     )
     .await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
+
+    // Umgewandelt: dieselbe Karte, andere Verpackung. Ohne Anmeldung und Karte geht nichts.
+    let transcode = format!("/api/v1/files/{file}/transcode");
+    let (s, _, _) = fetch(&ctx, None, &transcode, None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _, _) = fetch(
+        &ctx,
+        None,
+        &format!("{transcode}?ticket={card}&audio=9"),
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    for (plan, mime, magic) in [
+        // Ton neu, Bild unverändert, als MP4 in Stücken
+        ("acodec=aac", "video/mp4", &b"ftyp"[..]),
+        // Bild neu und kleiner, für die Apps als Matroska
+        (
+            "video=h264&height=144&container=mkv&start=0.5",
+            "video/x-matroska",
+            &[0x1A, 0x45, 0xDF, 0xA3][..],
+        ),
+    ] {
+        let (s, headers, body) = fetch(
+            &ctx,
+            None,
+            &format!("{transcode}?ticket={card}&{plan}"),
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{plan}");
+        assert_eq!(headers[header::CONTENT_TYPE], mime);
+        let at = if mime == "video/mp4" { 4 } else { 0 };
+        assert_eq!(&body[at..at + 4], magic, "{plan}");
+        assert!(body.len() > 1000, "{plan}: {} Bytes", body.len());
+    }
+
+    // Eigenes Cover: nur der Verwalter, nur echte Bilder. Danach gilt es vor dem Bild im
+    // Ordner, und der Titel ist für den Abgleich gesperrt.
+    let slave = id("12 Years a Slave");
+    let upload = |token: &str, bytes: Vec<u8>| {
+        let req =
+            axum::http::Request::post(format!("/api/v1/titles/{slave}/images/upload?kind=poster"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(axum::body::Body::from(bytes))
+                .unwrap();
+        let app = couchowl::app(ctx.state.clone());
+        async move { tower::ServiceExt::oneshot(app, req).await.unwrap().status() }
+    };
+    let mut png = Vec::new();
+    image::RgbImage::from_pixel(40, 60, image::Rgb([20, 120, 200]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    assert_eq!(upload(mara, png.clone()).await, StatusCode::FORBIDDEN);
+    assert_eq!(
+        upload(&admin, b"kein Bild".to_vec()).await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(upload(&admin, png.clone()).await, StatusCode::NO_CONTENT);
+    let (s, _, body) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/titles/{slave}/poster"),
+        Some(mara),
+        None,
+    )
+    .await;
+    assert_eq!((s, body == png), (StatusCode::OK, true));
+    let (_, film) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{slave}"),
+        Some(mara),
+        None,
+    )
+    .await;
+    assert!(film["locked"].as_array().unwrap().contains(&json!("cover")));
+    // Eine fremde Adresse lädt der Server nicht
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        &format!("/api/v1/titles/{slave}/images"),
+        Some(&admin),
+        Some(json!({"kind": "backdrop", "url": "https://example.org/bild.jpg"})),
+    )
+    .await;
+    assert_eq!(
+        (s, v["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("image_not_loaded"))
+    );
+
+    // Wo jemand aus der Besetzung sonst noch vorkommt (die Besetzung kommt vom Abgleich)
+    sqlx::query(
+        "INSERT INTO people (title_id, kind, ord, name, role) VALUES (?, 'actor', 0, ?, ?)",
+    )
+    .bind(slave)
+    .bind("Anthony Katagas")
+    .bind("Solomon")
+    .execute(&ctx.state.db)
+    .await
+    .unwrap();
+    let (s, person) = call(
+        &ctx,
+        "GET",
+        "/api/v1/people?name=anthony%20katagas",
+        Some(mara),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(person["titles"][0]["id"], slave);
+    assert_eq!(person["titles"][0]["role"], "Solomon");
+    assert_eq!(person["albums"], json!([]));
 
     // Stand merken: erscheint unter „Weiterschauen“, nur beim eigenen Konto
     let show_id = id("Akte X - Die unheimlichen Fälle des FBI");
