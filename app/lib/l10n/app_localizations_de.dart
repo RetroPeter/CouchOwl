@@ -1526,4 +1526,45 @@ class LDe extends L {
 
   @override
   String get listAnd => 'und';
+
+  @override
+  String get seasonsHeading => 'Staffeln';
+
+  @override
+  String seasonEpisodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Folgen',
+      one: '1 Folge',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seasonAllSeen => 'gesehen';
+
+  @override
+  String seasonSomeSeen(int seen) {
+    return '$seen gesehen';
+  }
+
+  @override
+  String extrasVideos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Videos',
+      one: '1 Video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get picturesFor => 'Für';
+
+  @override
+  String picturesBeside(String file) {
+    return 'neben der Datei · $file';
+  }
 }

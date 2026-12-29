@@ -139,6 +139,8 @@ class TitleDetail extends TitleSummary {
       studios = (j['studios'] as List? ?? const []).cast<String>(),
       trailer = j['trailer'] as String?,
       locked = (j['locked'] as List? ?? const []).cast<String>().toSet(),
+      posterFile = j['poster_file'] as String?,
+      backdropFile = j['backdrop_file'] as String?,
       hasNfo = j['has_nfo'] as bool? ?? false,
       matched = j['matched'] as bool? ?? false,
       people = [
@@ -175,6 +177,10 @@ class TitleDetail extends TitleSummary {
 
   /// Felder, die ein Abgleich nicht ändert
   final Set<String> locked;
+
+  /// Name der Bilddatei neben dem Titel, wenn sie gerade als Cover oder Hintergrundbild gilt
+  final String? posterFile;
+  final String? backdropFile;
   final bool hasNfo;
 
   /// Schon einmal mit einer Quelle abgeglichen
@@ -211,12 +217,16 @@ class Person {
     : kind = j['kind'] as String,
       name = j['name'] as String,
       role = j['role'] as String?,
-      image = j['image'] as String?;
+      image = j['image'] as String?,
+      episodes = j['episodes'] as int?;
 
   /// `actor`, `director`, `writer` oder `creator`
   final String kind;
   final String name;
   final String? role;
+
+  /// Bei Serien: in so vielen Folgen dabei
+  final int? episodes;
 
   /// Name des Bilds auf dem Server
   final String? image;
@@ -258,13 +268,19 @@ class Chapter {
 class Season {
   Season.fromJson(Json j)
     : number = j['season'] as int,
+      hasCover = j['has_cover'] as bool? ?? false,
       episodes = [
         for (final e in j['episodes'] as List) Episode.fromJson(e as Json),
       ];
 
   /// 0 = Specials
   final int number;
+
+  /// Für die Staffel ist ein eigenes Cover gewählt
+  final bool hasCover;
   final List<Episode> episodes;
+
+  String coverPath(int titleId) => '/titles/$titleId/seasons/$number/cover';
 }
 
 class Episode {

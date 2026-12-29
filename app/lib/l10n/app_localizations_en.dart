@@ -1523,4 +1523,45 @@ class LEn extends L {
 
   @override
   String get listAnd => 'and';
+
+  @override
+  String get seasonsHeading => 'Seasons';
+
+  @override
+  String seasonEpisodes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episodes',
+      one: '1 episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seasonAllSeen => 'watched';
+
+  @override
+  String seasonSomeSeen(int seen) {
+    return '$seen watched';
+  }
+
+  @override
+  String extrasVideos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get picturesFor => 'For';
+
+  @override
+  String picturesBeside(String file) {
+    return 'next to the file · $file';
+  }
 }

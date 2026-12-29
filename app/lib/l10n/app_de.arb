@@ -824,5 +824,16 @@
   "@personAlbums": {"placeholders": {"n": {"type": "int"}}},
   "personWithYou": "bei dir in {text}",
   "@personWithYou": {"placeholders": {"text": {"type": "String"}}},
-  "listAnd": "und"
+  "listAnd": "und",
+  "seasonsHeading": "Staffeln",
+  "seasonEpisodes": "{count, plural, =1{1 Folge} other{{count} Folgen}}",
+  "@seasonEpisodes": {"placeholders": {"count": {"type": "int"}}},
+  "seasonAllSeen": "gesehen",
+  "seasonSomeSeen": "{seen} gesehen",
+  "@seasonSomeSeen": {"placeholders": {"seen": {"type": "int"}}},
+  "extrasVideos": "{count, plural, =1{1 Video} other{{count} Videos}}",
+  "@extrasVideos": {"placeholders": {"count": {"type": "int"}}},
+  "picturesFor": "Für",
+  "picturesBeside": "neben der Datei · {file}",
+  "@picturesBeside": {"placeholders": {"file": {"type": "String"}}}
 }

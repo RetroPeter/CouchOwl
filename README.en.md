@@ -128,8 +128,8 @@ The server only converts when a device cannot play a file or a smaller version i
 device can play the file, it arrives unchanged (direct play). Audio and repacking cost hardly
 any computing power. Re-encoding the picture is expensive: a NAS without a graphics unit will
 not manage 4K smoothly. In the browser you can pick the audio track, the quality and burned-in
-image subtitles; a title's cover and backdrop can be chosen from everything TMDB and TheTVDB
-offer, or uploaded.
+image subtitles; a title's cover and backdrop, and a cover per season, can be chosen from
+everything TMDB and TheTVDB offer, or uploaded.
 
 Settings in `docker-compose.yml`:
 

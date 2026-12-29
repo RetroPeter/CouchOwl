@@ -493,13 +493,15 @@ async fn apply_sidecar(
         for person in own.people {
             let ord = order.entry(person.kind.clone()).or_default();
             sqlx::query(
-                "INSERT INTO people (title_id, kind, ord, name, role) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO people (title_id, kind, ord, name, role, episodes)
+                 VALUES (?, ?, ?, ?, ?, ?)",
             )
             .bind(id)
             .bind(&person.kind)
             .bind(*ord)
             .bind(&person.name)
             .bind(&person.role)
+            .bind(person.episodes)
             .execute(&mut **tx)
             .await?;
             *ord += 1;

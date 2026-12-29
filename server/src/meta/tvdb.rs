@@ -172,6 +172,7 @@ pub async fn details(
                     name: text(c, "personName")?,
                     role: text(c, "name").filter(|_| kind == "actor"),
                     image: text(c, "personImgURL").or_else(|| text(c, "image")),
+                    episodes: None,
                 },
             ))
         })
@@ -291,9 +292,35 @@ pub async fn pictures(
     };
     let answer = get(state, keys, &format!("/{part}/{tvdb_id}/extended"), &[]).await?;
     let v = answer.get("data").ok_or(MetaError::NotFound)?;
-    Ok(list(v, "artworks")
+    let wanted = |a: &&Value| a.get("type").and_then(Value::as_i64) == Some(wanted);
+    Ok(shots(list(v, "artworks").iter().filter(wanted)))
+}
+
+/// Die Cover einer Staffel in der Reihenfolge der Ausstrahlung. TheTVDB führt jede Staffel
+/// als eigenen Eintrag; ihre Nummer dort steht in der Liste der Serie.
+pub async fn season_pictures(
+    state: &AppState,
+    keys: &Keys,
+    tvdb_id: &str,
+    season: i64,
+) -> MetaResult<Vec<super::Picture>> {
+    let series = get(state, keys, &format!("/series/{tvdb_id}/extended"), &[]).await?;
+    let aired = |s: &&Value| {
+        s.get("number").and_then(Value::as_i64) == Some(season)
+            && s.pointer("/type/type").and_then(Value::as_str) == Some("official")
+    };
+    let id = list(series.get("data").ok_or(MetaError::NotFound)?, "seasons")
         .iter()
-        .filter(|a| a.get("type").and_then(Value::as_i64) == Some(wanted))
+        .find(aired)
+        .and_then(|s| s.get("id").and_then(Value::as_i64))
+        .ok_or(MetaError::NotFound)?;
+    let answer = get(state, keys, &format!("/seasons/{id}/extended"), &[]).await?;
+    let v = answer.get("data").ok_or(MetaError::NotFound)?;
+    Ok(shots(list(v, "artwork").iter()))
+}
+
+fn shots<'a>(artworks: impl Iterator<Item = &'a Value>) -> Vec<super::Picture> {
+    artworks
         .filter_map(|a| {
             let url = text(a, "image")?;
             Some(super::Picture {
@@ -311,5 +338,5 @@ pub async fn pictures(
             })
         })
         .take(60)
-        .collect())
+        .collect()
 }

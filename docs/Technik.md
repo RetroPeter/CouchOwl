@@ -91,7 +91,12 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - **Bilder wählen:** `routes/pictures.rs`. Ein gewähltes Bild sperrt sein Feld und gilt dann vor
   dem Bild neben der Datei. Bilder der Titel tragen `no-cache`, damit ein neues sofort
   erscheint.
-- **Besetzung:** `GET /people?name=` nennt die Titel und Alben zu einem Namen.
+- **Cover der Staffeln:** Tabelle `season_covers`, gewählt über dieselben Wege mit
+  `kind=season&season=<n>`, ausgeliefert unter `/titles/<id>/seasons/<n>/cover`. Der Abgleich
+  holt sie nicht von selbst. Der Abruf bei TheTVDB (`/seasons/<id>/extended`) ist nach dessen
+  Beschreibung gebaut und noch nicht gegen den Dienst gelaufen.
+- **Besetzung:** `GET /people?name=` nennt die Titel und Alben zu einem Namen. Bei Serien
+  speichert der Abgleich mit TMDB (`aggregate_credits`), in wie vielen Folgen jemand mitspielt.
 - **Cover aus dem Stück:** Alben ohne Bild im Ordner bekommen beim Einlesen das Bild aus ihrem
   ersten Stück (`albums.cover_dl`).
 

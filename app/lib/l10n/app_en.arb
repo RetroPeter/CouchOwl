@@ -631,5 +631,16 @@
   "@personAlbums": {"placeholders": {"n": {"type": "int"}}},
   "personWithYou": "in {text} of yours",
   "@personWithYou": {"placeholders": {"text": {"type": "String"}}},
-  "listAnd": "and"
+  "listAnd": "and",
+  "seasonsHeading": "Seasons",
+  "seasonEpisodes": "{count, plural, =1{1 episode} other{{count} episodes}}",
+  "@seasonEpisodes": {"placeholders": {"count": {"type": "int"}}},
+  "seasonAllSeen": "watched",
+  "seasonSomeSeen": "{seen} watched",
+  "@seasonSomeSeen": {"placeholders": {"seen": {"type": "int"}}},
+  "extrasVideos": "{count, plural, =1{1 video} other{{count} videos}}",
+  "@extrasVideos": {"placeholders": {"count": {"type": "int"}}},
+  "picturesFor": "For",
+  "picturesBeside": "next to the file · {file}",
+  "@picturesBeside": {"placeholders": {"file": {"type": "String"}}}
 }

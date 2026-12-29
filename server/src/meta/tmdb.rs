@@ -132,6 +132,7 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
             name,
             role: None,
             image: None,
+            episodes: None,
         }));
     }
     let Some(credits) = v.get("credits") else {
@@ -148,6 +149,7 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
                 name,
                 role: None,
                 image: None,
+                episodes: None,
             })
             .collect()
     };
@@ -161,12 +163,27 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
         &|c| c.get("department").and_then(Value::as_str) == Some("Writing"),
         3,
     ));
+    // Serien nennen ihre Besetzung über alle Staffeln, samt der Zahl der Folgen
+    let whole_run = list(v.get("aggregate_credits").unwrap_or(&Value::Null), "cast");
+    if !whole_run.is_empty() {
+        out.extend(whole_run.iter().take(MAX_CAST).filter_map(|c| {
+            Some(Person {
+                kind: "actor".into(),
+                name: text(c, "name")?,
+                role: list(c, "roles").first().and_then(|r| text(r, "character")),
+                image: image(state, "w185", c, "profile_path"),
+                episodes: c.get("total_episode_count").and_then(Value::as_i64),
+            })
+        }));
+        return out;
+    }
     out.extend(list(credits, "cast").iter().take(MAX_CAST).filter_map(|c| {
         Some(Person {
             kind: "actor".into(),
             name: text(c, "name")?,
             role: text(c, "character"),
             image: image(state, "w185", c, "profile_path"),
+            episodes: None,
         })
     }));
     out
@@ -214,7 +231,7 @@ pub async fn details(
 ) -> MetaResult<Details> {
     let extras = match kind {
         Kind::Movie => "credits,images,videos,external_ids,release_dates",
-        Kind::Show => "credits,images,videos,external_ids,content_ratings",
+        Kind::Show => "credits,aggregate_credits,images,videos,external_ids,content_ratings",
     };
     let v = json(
         request(state, keys, &format!("/{}/{tmdb_id}", part(kind)))?.query(&[
@@ -310,11 +327,29 @@ pub async fn pictures(
     tmdb_id: &str,
     backdrop: bool,
 ) -> MetaResult<Vec<super::Picture>> {
-    let v = json(
-        request(state, keys, &format!("/{}/{tmdb_id}/images", part(kind)))?
-            .query(&[("include_image_language", "de,en,null")]),
-    )
-    .await?;
+    let path = format!("/{}/{tmdb_id}/images", part(kind));
+    listed(state, keys, &path, backdrop).await
+}
+
+/// Die Cover einer Staffel.
+pub async fn season_pictures(
+    state: &AppState,
+    keys: &Keys,
+    tmdb_id: &str,
+    season: i64,
+) -> MetaResult<Vec<super::Picture>> {
+    let path = format!("/tv/{tmdb_id}/season/{season}/images");
+    listed(state, keys, &path, false).await
+}
+
+async fn listed(
+    state: &AppState,
+    keys: &Keys,
+    path: &str,
+    backdrop: bool,
+) -> MetaResult<Vec<super::Picture>> {
+    let v = json(request(state, keys, path)?.query(&[("include_image_language", "de,en,null")]))
+        .await?;
     let (key, small) = if backdrop {
         ("backdrops", "w780")
     } else {

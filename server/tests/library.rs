@@ -502,9 +502,53 @@ async fn movies_shows_images_and_files() {
         (StatusCode::BAD_REQUEST, Some("image_not_loaded"))
     );
 
+    // Cover einer Staffel: eigenes Bild, danach meldet die Serie es bei ihrer Staffel
+    let akte = id("Akte X - Die unheimlichen Fälle des FBI");
+    let season_upload = |season: &'static str| {
+        let req = axum::http::Request::post(format!(
+            "/api/v1/titles/{akte}/images/upload?kind=season{season}"
+        ))
+        .header(header::AUTHORIZATION, format!("Bearer {admin}"))
+        .body(axum::body::Body::from(png.clone()))
+        .unwrap();
+        let app = couchowl::app(ctx.state.clone());
+        async move { tower::ServiceExt::oneshot(app, req).await.unwrap().status() }
+    };
+    assert_eq!(season_upload("").await, StatusCode::BAD_REQUEST);
+    assert_eq!(season_upload("&season=11").await, StatusCode::NO_CONTENT);
+    let (s, _, body) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/titles/{akte}/seasons/11/cover"),
+        Some(mara),
+        None,
+    )
+    .await;
+    assert_eq!((s, body == png), (StatusCode::OK, true));
+    let (_, show) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{akte}"),
+        Some(mara),
+        None,
+    )
+    .await;
+    let covers: Vec<_> = show["seasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["season"].as_i64().unwrap(), s["has_cover"] == true))
+        .collect();
+    assert_eq!(covers, [(1, false), (11, true)]);
+    // Das Bild im Ordner nennt die Antwort beim Namen, ein gewähltes nicht
+    assert_eq!(film["poster_file"], json!(null));
+    assert_eq!(film["backdrop_file"], "backdrop.jpg");
+    assert_eq!(show["poster_file"], "folder.jpg");
+
     // Wo jemand aus der Besetzung sonst noch vorkommt (die Besetzung kommt vom Abgleich)
     sqlx::query(
-        "INSERT INTO people (title_id, kind, ord, name, role) VALUES (?, 'actor', 0, ?, ?)",
+        "INSERT INTO people (title_id, kind, ord, name, role, episodes)
+         VALUES (?, 'actor', 0, ?, ?, 12)",
     )
     .bind(slave)
     .bind("Anthony Katagas")
@@ -523,6 +567,7 @@ async fn movies_shows_images_and_files() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(person["titles"][0]["id"], slave);
     assert_eq!(person["titles"][0]["role"], "Solomon");
+    assert_eq!(person["titles"][0]["episodes"], 12);
     assert_eq!(person["albums"], json!([]));
 
     // Stand merken: erscheint unter „Weiterschauen“, nur beim eigenen Konto

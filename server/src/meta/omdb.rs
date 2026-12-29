@@ -91,6 +91,7 @@ fn names(v: &Value, key: &str, kind: &str, max: usize) -> Vec<Person> {
             name: name.to_owned(),
             role: None,
             image: None,
+            episodes: None,
         })
         .collect()
 }

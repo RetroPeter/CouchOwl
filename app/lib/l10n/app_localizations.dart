@@ -2607,6 +2607,48 @@ abstract class L {
   /// In de, this message translates to:
   /// **'und'**
   String get listAnd;
+
+  /// No description provided for @seasonsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Staffeln'**
+  String get seasonsHeading;
+
+  /// No description provided for @seasonEpisodes.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Folge} other{{count} Folgen}}'**
+  String seasonEpisodes(int count);
+
+  /// No description provided for @seasonAllSeen.
+  ///
+  /// In de, this message translates to:
+  /// **'gesehen'**
+  String get seasonAllSeen;
+
+  /// No description provided for @seasonSomeSeen.
+  ///
+  /// In de, this message translates to:
+  /// **'{seen} gesehen'**
+  String seasonSomeSeen(int seen);
+
+  /// No description provided for @extrasVideos.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Video} other{{count} Videos}}'**
+  String extrasVideos(int count);
+
+  /// No description provided for @picturesFor.
+  ///
+  /// In de, this message translates to:
+  /// **'Für'**
+  String get picturesFor;
+
+  /// No description provided for @picturesBeside.
+  ///
+  /// In de, this message translates to:
+  /// **'neben der Datei · {file}'**
+  String picturesBeside(String file);
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

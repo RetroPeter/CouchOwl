@@ -202,15 +202,7 @@ class _TitleTabsState extends State<TitleTabs> {
                 ),
               ),
           ],
-          3 => [
-            for (final extra in title.extras)
-              _Entry(
-                icon: extra.isTrailer ? Icons.movie_outlined : Icons.video_file,
-                title: extra.name,
-                trailing: extra.isTrailer ? l.trailer : '',
-                onTap: () => widget.actions.open(extraRequest(title, extra)),
-              ),
-          ],
+          3 => [ExtrasList(title, actions: widget.actions)],
           _ => [
             RowHeading(l.tabCast),
             const SizedBox(height: 14),
@@ -279,6 +271,28 @@ class _TitleTabsState extends State<TitleTabs> {
 }
 
 /// Der Auftrag, ein Extra abzuspielen.
+/// Trailer und Zusatzmaterial eines Titels als Zeilen.
+class ExtrasList extends StatelessWidget {
+  const ExtrasList(this.title, {super.key, required this.actions});
+
+  final TitleDetail title;
+  final TitleActions actions;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final extra in title.extras)
+        _Entry(
+          icon: extra.isTrailer ? Icons.movie_outlined : Icons.video_file,
+          title: extra.name,
+          trailing: extra.isTrailer ? context.l.trailer : '',
+          onTap: () => actions.open(extraRequest(title, extra)),
+        ),
+    ],
+  );
+}
+
 PlayRequest extraRequest(TitleDetail title, Extra extra) => PlayRequest(
   title: title.title,
   plot: null,

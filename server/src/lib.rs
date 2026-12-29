@@ -86,6 +86,10 @@ pub fn app(state: state::AppState) -> Router {
                 meta::images::MAX_BYTES,
             )),
         )
+        .route(
+            "/titles/{id}/seasons/{season}/cover",
+            get(routes::pictures::season_cover),
+        )
         .route("/people", get(routes::pictures::person))
         .route("/search", get(search::search))
         .route("/music/albums", get(routes::music::albums))

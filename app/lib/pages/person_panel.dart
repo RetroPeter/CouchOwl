@@ -234,7 +234,10 @@ class _PersonPanelState extends State<PersonPanel> {
                 title: t['title'] as String,
                 line: [
                   if (t['role'] case final String role) l.personAs(role),
-                  ?(t['year'] as int?)?.toString(),
+                  if (t['episodes'] case final int count)
+                    l.seasonEpisodes(count)
+                  else
+                    ?(t['year'] as int?)?.toString(),
                 ].join(' · '),
                 height: 180,
                 onTap: () =>

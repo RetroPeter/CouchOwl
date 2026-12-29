@@ -109,11 +109,81 @@ class _Server {
               'role': 'Lena',
               'has_poster': false,
             },
+            {
+              'id': 9,
+              'kind': 'show',
+              'title': 'Nordlicht',
+              'year': 2023,
+              'job': 'actor',
+              'role': 'Ida',
+              'episodes': 12,
+              'has_poster': false,
+            },
           ],
           'albums': [
             {'id': 4, 'name': 'Blaue Stunde', 'year': 2021, 'has_cover': false},
           ],
         });
+      case ('GET', '/titles/9'):
+        Map<String, Object?> episode(int id, {required bool seen}) => {
+          'id': id,
+          'episode': id % 10,
+          'name': 'Folge $id',
+          'plot': null,
+          'aired': null,
+          'has_thumb': false,
+          'files': [
+            {
+              'id': id,
+              'name': '$id.mkv',
+              'size': 1,
+              'position_s': 0,
+              'seen': seen,
+              'media': null,
+            },
+          ],
+        };
+        json({
+          ..._film,
+          'id': 9,
+          'kind': 'show',
+          'title': 'Nordlicht',
+          'poster_file': 'folder.jpg',
+          'has_poster': true,
+          'people': <Object>[],
+          'extras': [
+            {'id': 5, 'kind': 'extra', 'name': 'Am Set', 'size': 2000},
+          ],
+          'files': <Object>[],
+          'seasons': [
+            {
+              'season': 1,
+              'has_cover': false,
+              'episodes': [episode(11, seen: true), episode(12, seen: true)],
+            },
+            {
+              'season': 2,
+              'has_cover': false,
+              'episodes': [episode(21, seen: true), episode(22, seen: false)],
+            },
+          ],
+        });
+      case ('GET', '/titles/9/images'):
+        json({
+          'pictures': [
+            {
+              'source': 'tvdb',
+              'url': 'https://img/s${r.uri.queryParameters['season']}.jpg',
+              'preview': 'https://img/small.jpg',
+              'language': 'de',
+              'width': 1000,
+              'height': 1500,
+            },
+          ],
+          'errors': <Object>[],
+        });
+      case ('POST', '/titles/9/images'):
+        r.response.statusCode = 204;
       case ('GET', '/titles/7/images'):
         json({
           'pictures': [
@@ -550,7 +620,7 @@ void main() {
     await settle(tester);
     await settle(tester);
     expect(
-      find.text('spielt hier Inés · bei dir in 1 Film und 1 Album'),
+      find.text('spielt hier Inés · bei dir in 1 Film, 1 Serie und 1 Album'),
       findsOneWidget,
     );
     expect(find.text('Kupfermond'), findsOneWidget);
@@ -587,6 +657,62 @@ void main() {
       'url': 'https://img/a.jpg',
     });
     expect(find.text('Deine Auswahl'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Serie: Reihe mit Staffel-Covern, Cover je Staffel wählen', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await openFilm(tester);
+    // Beim Darsteller steht für eine Serie die Zahl der Folgen statt des Jahrs
+    await tester.tap(find.text('Alba Ruiz'));
+    await settle(tester);
+    await settle(tester);
+    await tester.ensureVisible(find.text('als Ida · 12 Folgen'));
+    await tester.tap(find.text('als Ida · 12 Folgen'));
+    await settle(tester);
+    await settle(tester);
+
+    expect(find.text('Staffeln'), findsOneWidget);
+    expect(find.text('2 Folgen · gesehen'), findsOneWidget);
+    expect(find.text('2 Folgen · 1 gesehen'), findsOneWidget);
+    expect(find.text('1 Video'), findsOneWidget);
+    // Die erste Staffel ist gewählt; ein Klick auf die zweite zeigt deren Folgen
+    expect(find.text('Folge 11'), findsOneWidget);
+    await tester.ensureVisible(find.text('Staffel 2'));
+    await tester.tap(find.text('Staffel 2'));
+    await settle(tester);
+    expect(find.text('Folge 11'), findsNothing);
+    expect(find.text('Folge 22'), findsOneWidget);
+    // Die Extras stehen als letzte Kachel dahinter
+    await tester.tap(find.text('1 Video'));
+    await settle(tester);
+    expect(find.text('Am Set'), findsOneWidget);
+    expect(find.text('Folge 22'), findsNothing);
+
+    await tester.tap(find.byTooltip('Mehr Aktionen'));
+    await settle(tester);
+    await tester.tap(find.text('Bilder auswählen'));
+    await settle(tester);
+    await settle(tester);
+    // Das Bild neben der Datei nennt seinen Namen
+    expect(find.text('neben der Datei · folder.jpg'), findsOneWidget);
+    await tester.tap(find.text('Staffeln  2'));
+    await settle(tester);
+    expect(find.text('Für'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Staffel 2'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('https://img/s2.jpg')));
+    await settle(tester);
+    await tester.tap(find.text('Cover übernehmen'));
+    await settle(tester);
+    await settle(tester);
+    expect(server.body('POST', '/titles/9/images'), {
+      'kind': 'season',
+      'season': 2,
+      'url': 'https://img/s2.jpg',
+    });
     expect(tester.takeException(), isNull);
   });
 

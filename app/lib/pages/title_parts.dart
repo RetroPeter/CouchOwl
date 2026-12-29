@@ -7,6 +7,8 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import 'play_actions.dart';
+import 'season_row.dart';
+import 'title_tabs.dart';
 
 /// Runder Zurück-Knopf über dem Hintergrundbild.
 class BackCircle extends StatelessWidget {
@@ -261,7 +263,8 @@ class DetailsCard extends StatelessWidget {
   }
 }
 
-/// Staffeln einer Serie nach dem Entwurf: Reiter je Staffel, die Folgen als Bildkacheln.
+/// Staffeln einer Serie nach dem Entwurf: eine Reihe mit den Covern der Staffeln, darunter
+/// die Folgen als Bildkacheln. Auf dem Handy Reiter je Staffel.
 class Seasons extends StatefulWidget {
   const Seasons(this.title, {super.key, required this.actions});
 
@@ -279,6 +282,9 @@ class _SeasonsState extends State<Seasons> {
   late int _selected = widget.seasons
       .indexWhere((s) => s.number > 0)
       .clamp(0, widget.seasons.length - 1);
+
+  /// Statt der Folgen stehen die Extras da (Kachel hinter den Staffeln)
+  bool _extras = false;
 
   @override
   Widget build(BuildContext context) {
@@ -363,75 +369,85 @@ class _SeasonsState extends State<Seasons> {
           spacing: 14,
           runSpacing: 12,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: PillTabs(
-                labels: labels,
-                selected: _selected,
-                onSelect: (i) => setState(() => _selected = i),
-              ),
+            Text(
+              l.seasonsHeading,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 14,
-              runSpacing: 8,
-              children: [
-                Text(
-                  l.episodesSeen(seen, season.episodes.length),
-                  style: TextStyle(fontSize: 14, color: skin.body),
-                ),
-                Material(
-                  color: Colors.transparent,
-                  shape: StadiumBorder(
-                    side: BorderSide(color: skin.text.withValues(alpha: .2)),
+            if (!_extras)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 14,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    l.episodesSeen(seen, season.episodes.length),
+                    style: TextStyle(fontSize: 14, color: skin.body),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: toggleSeason,
-                    child: Container(
-                      height: 42,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(
-                          allSeen ? l.markSeasonUnseen : l.markSeasonSeen,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                  Material(
+                    color: Colors.transparent,
+                    shape: StadiumBorder(
+                      side: BorderSide(color: skin.text.withValues(alpha: .2)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: toggleSeason,
+                      child: Container(
+                        height: 42,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            allSeen ? l.markSeasonUnseen : l.markSeasonSeen,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
         const SizedBox(height: 20),
-        LayoutBuilder(
-          builder: (context, box) {
-            const gap = 18.0;
-            // Vier Spalten wie im Entwurf, auch auf dem iPad hochkant
-            final columns = box.maxWidth >= 700 ? 4 : 3;
-            final width = (box.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final episode in season.episodes)
-                  SizedBox(
-                    width: width,
-                    child: _EpisodeCard(
-                      episode,
-                      next: episode.file?.id == nextFile && nextFile != null,
-                      onPlay: actions.play,
-                    ),
-                  ),
-              ],
-            );
-          },
+        SeasonCovers(
+          widget.title,
+          selected: _extras ? null : _selected,
+          onSelect: (i) => setState(() {
+            _selected = i;
+            _extras = false;
+          }),
+          onExtras: () => setState(() => _extras = true),
         ),
+        const SizedBox(height: 20),
+        if (_extras)
+          ExtrasList(widget.title, actions: actions)
+        else
+          LayoutBuilder(
+            builder: (context, box) {
+              const gap = 18.0;
+              // Vier Spalten wie im Entwurf, auch auf dem iPad hochkant
+              final columns = box.maxWidth >= 700 ? 4 : 3;
+              final width = (box.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final episode in season.episodes)
+                    SizedBox(
+                      width: width,
+                      child: _EpisodeCard(
+                        episode,
+                        next: episode.file?.id == nextFile && nextFile != null,
+                        onPlay: actions.play,
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
       ],
     );
   }

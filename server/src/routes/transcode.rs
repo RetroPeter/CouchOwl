@@ -78,10 +78,17 @@ pub async fn stream(
     };
     // Was ffmpeg meldet, gehört ins Protokoll; mehr als ein paar Zeilen braucht niemand
     tokio::spawn(async move {
-        let mut text = String::new();
-        if stderr.take(4096).read_to_string(&mut text).await.is_ok() && !text.trim().is_empty() {
+        let mut stderr = stderr;
+        let mut head = Vec::new();
+        (&mut stderr).take(4096).read_to_end(&mut head).await.ok();
+        let text = String::from_utf8_lossy(&head);
+        if !text.trim().is_empty() {
             tracing::warn!("ffmpeg (Datei {id}): {}", text.trim());
         }
+        // Den Rest weiter abnehmen: Eine geschlossene oder volle Leitung hielte ffmpeg an
+        tokio::io::copy(&mut stderr, &mut tokio::io::sink())
+            .await
+            .ok();
     });
 
     let mut chunks = ReaderStream::with_capacity(stdout, 64 * 1024);

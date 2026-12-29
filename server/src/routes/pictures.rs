@@ -16,21 +16,23 @@ use serde::{Deserialize, Serialize};
 pub enum Slot {
     Poster,
     Backdrop,
-}
-
-impl Slot {
-    /// Spalte in `titles` und Name der Sperre; beides feste Wörter
-    const fn names(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Poster => ("poster_dl", "cover"),
-            Self::Backdrop => ("backdrop_dl", "backdrop"),
-        }
-    }
+    /// Cover einer Staffel; die Nummer steht daneben in der Anfrage
+    Season,
 }
 
 #[derive(Deserialize)]
 pub struct SlotQuery {
     kind: Slot,
+    season: Option<i64>,
+}
+
+/// Staffeln zählen ab 0 (Specials); mehr als ein paar hundert hat keine Serie
+fn season_of(slot: Slot, season: Option<i64>) -> ApiResult<Option<i64>> {
+    match (slot, season) {
+        (Slot::Season, Some(n)) if (0..=999).contains(&n) => Ok(Some(n)),
+        (Slot::Season, _) => Err(ApiError::bad_request("invalid_season")),
+        _ => Ok(None),
+    }
 }
 
 #[derive(Serialize)]
@@ -56,6 +58,7 @@ pub async fn list(
     let kind = Kind::of(&kind);
     let keys = Keys::load(&state.db).await?;
     let backdrop = q.kind == Slot::Backdrop;
+    let season = season_of(q.kind, q.season)?;
     let mut out = Pictures {
         pictures: Vec::new(),
         errors: Vec::new(),
@@ -70,13 +73,19 @@ pub async fn list(
     if let Some(id) = tmdb.filter(|_| keys.tmdb().is_some()) {
         take(
             "tmdb",
-            meta::tmdb::pictures(&state, &keys, kind, &id, backdrop).await,
+            match season {
+                Some(n) => meta::tmdb::season_pictures(&state, &keys, &id, n).await,
+                None => meta::tmdb::pictures(&state, &keys, kind, &id, backdrop).await,
+            },
         );
     }
     if let Some(id) = tvdb.filter(|_| keys.tvdb().is_some()) {
         take(
             "tvdb",
-            meta::tvdb::pictures(&state, &keys, kind, &id, backdrop).await,
+            match season {
+                Some(n) => meta::tvdb::season_pictures(&state, &keys, &id, n).await,
+                None => meta::tvdb::pictures(&state, &keys, kind, &id, backdrop).await,
+            },
         );
     }
     Ok(Json(out))
@@ -84,8 +93,44 @@ pub async fn list(
 
 /// Trägt ein abgelegtes Bild ein und sperrt das Feld: Der nächste Abgleich lässt es stehen,
 /// und es gilt vor einem Bild neben der Datei.
-async fn apply(state: &AppState, title: i64, slot: Slot, name: String) -> ApiResult<StatusCode> {
-    let (column, lock) = slot.names();
+async fn apply(
+    state: &AppState,
+    title: i64,
+    slot: Slot,
+    season: Option<i64>,
+    name: String,
+) -> ApiResult<StatusCode> {
+    if let Some(season) = season {
+        // Eine Staffel hat nur dieses eine Cover; nichts überschreibt es, also keine Sperre
+        let old: Option<String> = sqlx::query_scalar(
+            "SELECT cover_dl FROM season_covers WHERE title_id = ? AND season = ?",
+        )
+        .bind(title)
+        .bind(season)
+        .fetch_optional(&state.db)
+        .await?;
+        sqlx::query(
+            "INSERT INTO season_covers (title_id, season, cover_dl) VALUES (?, ?, ?)
+             ON CONFLICT (title_id, season) DO UPDATE SET cover_dl = excluded.cover_dl",
+        )
+        .bind(title)
+        .bind(season)
+        .bind(&name)
+        .execute(&state.db)
+        .await?;
+        if let Some(old) = old.filter(|old| *old != name) {
+            tokio::fs::remove_file(images::dir(state).join(old))
+                .await
+                .ok();
+        }
+        return Ok(StatusCode::NO_CONTENT);
+    }
+    // Spalte in `titles` und Name der Sperre; beides feste Wörter
+    let (column, lock) = if slot == Slot::Poster {
+        ("poster_dl", "cover")
+    } else {
+        ("backdrop_dl", "backdrop")
+    };
     let old: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT {column} FROM titles WHERE id = ?"
     )))
@@ -133,11 +178,11 @@ async fn exists(state: &AppState, title: i64) -> ApiResult<()> {
 }
 
 /// Jedes gewählte Bild bekommt einen neuen Namen; so zeigt kein Zwischenspeicher das alte
-fn stem(title: i64, slot: Slot) -> String {
-    let kind = if slot == Slot::Poster {
-        "poster"
-    } else {
-        "backdrop"
+fn stem(title: i64, slot: Slot, season: Option<i64>) -> String {
+    let kind = match (slot, season) {
+        (_, Some(n)) => format!("season{n}"),
+        (Slot::Backdrop, _) => "backdrop".to_owned(),
+        _ => "poster".to_owned(),
     };
     let salt: String = random_token()
         .chars()
@@ -150,6 +195,7 @@ fn stem(title: i64, slot: Slot) -> String {
 #[derive(Deserialize)]
 pub struct Pick {
     kind: Slot,
+    season: Option<i64>,
     url: String,
 }
 
@@ -161,10 +207,11 @@ pub async fn pick(
     Json(req): Json<Pick>,
 ) -> ApiResult<StatusCode> {
     exists(&state, id).await?;
-    let name = images::store(&state, &req.url, &stem(id, req.kind))
+    let season = season_of(req.kind, req.season)?;
+    let name = images::store(&state, &req.url, &stem(id, req.kind, season))
         .await
         .ok_or(ApiError::bad_request("image_not_loaded"))?;
-    apply(&state, id, req.kind, name).await
+    apply(&state, id, req.kind, season, name).await
 }
 
 /// Übernimmt eine eigene Bilddatei (JPG, PNG oder WebP).
@@ -176,11 +223,12 @@ pub async fn upload(
     bytes: Bytes,
 ) -> ApiResult<StatusCode> {
     exists(&state, id).await?;
+    let season = season_of(q.kind, q.season)?;
     let format = images::checked(&bytes).ok_or(ApiError::bad_request("not_an_image"))?;
-    let name = images::save(&state, bytes.to_vec(), format, &stem(id, q.kind))
+    let name = images::save(&state, bytes.to_vec(), format, &stem(id, q.kind, season))
         .await
         .ok_or(ApiError::INTERNAL)?;
-    apply(&state, id, q.kind, name).await
+    apply(&state, id, q.kind, season, name).await
 }
 
 #[derive(Deserialize)]
@@ -198,6 +246,8 @@ pub struct Appearance {
     /// „actor“, „director“ oder „writer“
     job: String,
     role: Option<String>,
+    /// Bei Serien: in so vielen Folgen dabei
+    episodes: Option<i64>,
     has_poster: bool,
 }
 
@@ -227,7 +277,7 @@ pub async fn person(
         return Err(ApiError::bad_request("invalid_name"));
     }
     let titles = sqlx::query_as(
-        "SELECT t.id, t.kind, t.title, t.year, p.kind AS job, p.role,
+        "SELECT t.id, t.kind, t.title, t.year, p.kind AS job, p.role, p.episodes,
                 (t.poster IS NOT NULL OR t.poster_dl IS NOT NULL) AS has_poster
          FROM people p JOIN titles t ON t.id = p.title_id
          WHERE p.name = ? COLLATE NOCASE AND t.missing_since IS NULL
@@ -244,4 +294,21 @@ pub async fn person(
     .fetch_all(&state.db)
     .await?;
     Ok(Json(Person { titles, albums }))
+}
+
+/// Das für eine Staffel gewählte Cover.
+pub async fn season_cover(
+    State(state): State<AppState>,
+    _: CurrentUser,
+    Path((id, season)): Path<(i64, i64)>,
+    req: axum::extract::Request,
+) -> ApiResult<axum::response::Response> {
+    let name: String =
+        sqlx::query_scalar("SELECT cover_dl FROM season_covers WHERE title_id = ? AND season = ?")
+            .bind(id)
+            .bind(season)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or(ApiError::not_found("not_found"))?;
+    super::metadata::serve_stored(&state, &name, req, "private, no-cache").await
 }

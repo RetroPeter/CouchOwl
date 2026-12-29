@@ -166,6 +166,9 @@ pub struct Person {
     pub role: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub image: Option<String>,
+    /// Bei Serien: in so vielen Folgen dabei (nur TMDB nennt das)
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub episodes: Option<i64>,
 }
 
 /// Alles, was eine Quelle über einen Titel weiß. Bilder sind Adressen bei der Quelle.

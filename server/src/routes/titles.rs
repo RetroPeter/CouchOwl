@@ -113,6 +113,9 @@ pub struct TitleDetail {
     /// Filme: die Fassungen. Serien: leer, die Dateien hängen an den Folgen.
     files: Vec<File>,
     seasons: Vec<Season>,
+    /// Name der Bilddatei neben dem Titel, wenn sie gerade als Cover gilt
+    poster_file: Option<String>,
+    backdrop_file: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -122,6 +125,8 @@ pub struct Person {
     role: Option<String>,
     /// Name des Bilds unter `/images/<Name>`
     image: Option<String>,
+    /// Bei Serien: in so vielen Folgen dabei
+    episodes: Option<i64>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -150,6 +155,8 @@ pub struct File {
 pub struct Season {
     /// 0 = Specials
     season: i64,
+    /// Für die Staffel ist ein eigenes Cover gewählt (`/titles/<id>/seasons/<n>/cover`)
+    has_cover: bool,
     episodes: Vec<Episode>,
 }
 
@@ -206,7 +213,7 @@ pub async fn get_one(
     .fetch_one(db)
     .await?;
     let people = sqlx::query_as(
-        "SELECT kind, name, role, image_dl AS image FROM people WHERE title_id = ?
+        "SELECT kind, name, role, image_dl AS image, episodes FROM people WHERE title_id = ?
          ORDER BY kind, ord",
     )
     .bind(id)
@@ -264,11 +271,36 @@ pub async fn get_one(
     .bind(id)
     .fetch_all(db)
     .await?;
+    let covered: Vec<i64> =
+        sqlx::query_scalar("SELECT season FROM season_covers WHERE title_id = ?")
+            .bind(id)
+            .fetch_all(db)
+            .await?;
+    // Welche Datei neben dem Titel gerade als Cover oder Hintergrundbild gilt; ohne Angabe
+    // stammt das Bild aus dem Netz oder ist von Hand gewählt
+    type Shown = (
+        Option<String>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    );
+    let (poster, poster_dl, backdrop, backdrop_dl): Shown =
+        sqlx::query_as("SELECT poster, poster_dl, backdrop, backdrop_dl FROM titles WHERE id = ?")
+            .bind(id)
+            .fetch_one(db)
+            .await?;
+    let beside = |local: Option<String>, stored: Option<String>, field: &str| {
+        beside_file(local, stored.as_deref(), &d.locked, field)
+            .and_then(|path| path.rsplit('/').next().map(str::to_owned))
+    };
+    let poster_file = beside(poster, poster_dl, "cover");
+    let backdrop_file = beside(backdrop, backdrop_dl, "backdrop");
     let mut seasons: Vec<Season> = Vec::new();
     for (episode_id, season, episode, name, plot, aired, has_thumb) in episodes {
         if seasons.last().is_none_or(|s| s.season != season) {
             seasons.push(Season {
                 season,
+                has_cover: covered.contains(&season),
                 episodes: Vec::new(),
             });
         }
@@ -287,6 +319,8 @@ pub async fn get_one(
 
     Ok(Json(TitleDetail {
         summary,
+        poster_file,
+        backdrop_file,
         original_title: d.original_title,
         plot: d.plot,
         tagline: d.tagline,
@@ -361,17 +395,30 @@ async fn title_image(
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
-    // Ein von Hand gewähltes Bild ist gesperrt und gilt dann vor dem neben der Datei
     let field = if column == "poster" {
         "cover"
     } else {
         "backdrop"
     };
     let found = found.map(|(library, local, stored, locked)| {
-        let picked = stored.is_some() && locked.iter().any(|l| l == field);
-        (library, if picked { None } else { local }, stored)
+        (
+            library,
+            beside_file(local, stored.as_deref(), &locked, field),
+            stored,
+        )
     });
     local_or_stored(state, found, req).await
+}
+
+/// Das Bild neben der Datei, solange kein von Hand gewähltes (abgelegt und gesperrt) gilt.
+fn beside_file(
+    local: Option<String>,
+    stored: Option<&str>,
+    locked: &[String],
+    field: &str,
+) -> Option<String> {
+    let picked = stored.is_some() && locked.iter().any(|l| l == field);
+    local.filter(|_| !picked)
 }
 
 async fn local_or_stored(

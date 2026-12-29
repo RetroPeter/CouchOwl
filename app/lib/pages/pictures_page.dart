@@ -32,8 +32,8 @@ Future<bool> openPictures(
     ) ??
     false;
 
-/// Cover und Hintergrundbild von Hand wählen: was die Quellen haben, oder eine eigene
-/// Datei. Das gewählte Bild sperrt sich gegen den nächsten Abgleich.
+/// Cover, Hintergrundbild und die Cover der Staffeln von Hand wählen: was die Quellen
+/// haben, oder eine eigene Datei. Das gewählte Bild sperrt sich gegen den nächsten Abgleich.
 class PicturesDialog extends StatefulWidget {
   const PicturesDialog(this.title, {super.key, this.backdrop = false});
 
@@ -49,9 +49,16 @@ class PicturesDialog extends StatefulWidget {
 class _PicturesDialogState extends State<PicturesDialog> {
   late final Api _api = context.app.session.api;
 
-  /// Je Art („poster“, „backdrop“) die Antwort des Servers
+  /// Je Art („poster“, „backdrop“) und je Staffel die Antwort des Servers
   final _found = <String, Future<Json>>{};
+
+  /// „poster“, „backdrop“ oder „season“
   late String _kind = widget.backdrop ? 'backdrop' : 'poster';
+
+  /// Für welche Staffel der Reiter „Staffeln“ gerade wählt; zuerst die erste richtige
+  late Season? _season =
+      widget.title.seasons.where((s) => s.number > 0).firstOrNull ??
+      widget.title.seasons.firstOrNull;
 
   /// Anzahl der Bilder je Art, sobald der Server geantwortet hat
   final _counts = <String, int>{};
@@ -78,10 +85,14 @@ class _PicturesDialogState extends State<PicturesDialog> {
 
   bool get _backdrop => _kind == 'backdrop';
 
-  Future<Json> _load(String kind) => _found[kind] ??= _api.get<Json>(
-    '/titles/${widget.title.id}/images',
-    {'kind': kind},
-  );
+  /// Art und, beim Cover einer Staffel, deren Nummer: so fragt und schreibt die App
+  Map<String, String> _slot(String kind) => {
+    'kind': kind,
+    if (kind == 'season') 'season': '${_season!.number}',
+  };
+
+  Future<Json> _load(String kind) => _found[_slot(kind).values.join(' ')] ??=
+      _api.get<Json>('/titles/${widget.title.id}/images', _slot(kind));
 
   Future<void> _run(Future<void> Function() work) async {
     setState(() {
@@ -107,6 +118,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
   Future<void> _apply() => _run(
     () => _api.post<void>('/titles/${widget.title.id}/images', {
       'kind': _kind,
+      if (_kind == 'season') 'season': _season!.number,
       'url': _picked!['url'],
     }),
   );
@@ -128,7 +140,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
       () => _api.request<void>(
         'POST',
         '/titles/${widget.title.id}/images/upload',
-        query: {'kind': _kind},
+        query: _slot(_kind),
         // Als Datenstrom, damit die Bytes unverändert ankommen
         body: Stream.value(bytes),
       ),
@@ -156,6 +168,18 @@ class _PicturesDialogState extends State<PicturesDialog> {
     final title = widget.title;
     final ratio = _backdrop ? 16 / 9 : 2 / 3;
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final season = _kind == 'season' ? _season : null;
+    String seasonName(Season s) =>
+        s.number == 0 ? l.specials : l.seasonNumber(s.number);
+    // Das Bild, das gerade gilt, und bei einer Datei neben dem Titel deren Name
+    final (String? current, String? currentFile) = switch (_kind) {
+      'season' => (season!.hasCover ? season.coverPath(title.id) : null, null),
+      'backdrop' => (
+        title.hasBackdrop ? title.backdropPath : null,
+        title.backdropFile,
+      ),
+      _ => (title.hasPoster ? title.posterPath : null, title.posterFile),
+    };
 
     Widget tab(String kind, String label) => InkWell(
       onTap: _busy
@@ -178,7 +202,12 @@ class _PicturesDialogState extends State<PicturesDialog> {
           ),
         ),
         child: Text(
-          [label, ?_counts[kind]?.toString()].join('  '),
+          [
+            label,
+            // Der Reiter „Staffeln“ nennt, wie viele Staffeln es gibt
+            ?(kind == 'season' ? title.seasons.length : _counts[kind])
+                ?.toString(),
+          ].join('  '),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w800,
@@ -303,6 +332,39 @@ class _PicturesDialogState extends State<PicturesDialog> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (season != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 18),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Text(
+                          l.picturesFor,
+                          style: TextStyle(fontSize: 13, color: skin.muted),
+                        ),
+                      ),
+                      for (final s in title.seasons)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(seasonName(s)),
+                            selected: s == season,
+                            onSelected: _busy
+                                ? null
+                                : (_) => setState(() {
+                                    _season = s;
+                                    _picked = null;
+                                    _language = null;
+                                  }),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             Row(
               children: [
                 Expanded(
@@ -371,13 +433,13 @@ class _PicturesDialogState extends State<PicturesDialog> {
                       ],
                     ),
                   ),
-                  if (_backdrop ? title.hasBackdrop : title.hasPoster)
+                  if (current != null)
                     tile(
-                      line: '',
+                      line: currentFile == null
+                          ? ''
+                          : l.picturesBeside(currentFile),
                       badge: l.picturesCurrent,
-                      child: ApiImage(
-                        _backdrop ? title.backdropPath : title.posterPath,
-                      ),
+                      child: ApiImage(current),
                     ),
                   for (final p in shown)
                     tile(
@@ -508,8 +570,21 @@ class _PicturesDialogState extends State<PicturesDialog> {
                         color: skin.muted,
                       ),
                     ),
-                    Text(
-                      title.title,
+                    Text.rich(
+                      TextSpan(
+                        text: title.title,
+                        children: [
+                          if (season != null)
+                            TextSpan(
+                              text: '  ${seasonName(season)}',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w500,
+                                color: skin.muted,
+                              ),
+                            ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -536,6 +611,10 @@ class _PicturesDialogState extends State<PicturesDialog> {
               tab('poster', l.fieldCover),
               const SizedBox(width: 26),
               tab('backdrop', l.fieldBackdrop),
+              if (_season != null) ...[
+                const SizedBox(width: 26),
+                tab('season', l.seasonsHeading),
+              ],
             ],
           ),
         ),

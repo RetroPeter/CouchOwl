@@ -41,6 +41,9 @@ pub struct SidecarPerson {
     pub kind: String,
     pub name: String,
     pub role: Option<String>,
+    /// Bei Serien: in so vielen Folgen dabei
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub episodes: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, sqlx::FromRow)]
@@ -106,11 +109,12 @@ pub async fn write(state: &AppState, title_id: i64) -> ApiResult<bool> {
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::not_found("not_found"))?;
-    let people =
-        sqlx::query_as("SELECT kind, name, role FROM people WHERE title_id = ? ORDER BY kind, ord")
-            .bind(title_id)
-            .fetch_all(db)
-            .await?;
+    let people = sqlx::query_as(
+        "SELECT kind, name, role, episodes FROM people WHERE title_id = ? ORDER BY kind, ord",
+    )
+    .bind(title_id)
+    .fetch_all(db)
+    .await?;
     let episodes = sqlx::query_as(
         "SELECT season, episode, name, plot, aired FROM episodes
          WHERE title_id = ? AND (name IS NOT NULL OR plot IS NOT NULL OR aired IS NOT NULL)
