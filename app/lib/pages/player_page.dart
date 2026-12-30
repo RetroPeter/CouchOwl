@@ -16,6 +16,7 @@ import '../core/texts.dart';
 import '../core/transcode.dart';
 import '../theme/skin.dart';
 import '../core/music.dart' show MusicPlayer;
+import '../core/player_tuning.dart';
 import '../widgets/ambient.dart';
 import 'now_playing.dart';
 import 'player_parts.dart';
@@ -176,11 +177,8 @@ class _PlayerPageState extends State<PlayerPage> {
     on(stream.completed, (done) {
       if (done) _finished();
     });
-    // Der Abspielkern hielte fürs Zurückspulen noch einmal so viel vor wie voraus; 64 MB
-    // reichen dafür und schonen den Arbeitsspeicher
-    if (_player.platform case final NativePlayer native) {
-      native.setProperty('demuxer-max-back-bytes', '${64 * 1024 * 1024}');
-    }
+    // 64 MB fürs Zurückspulen reichen und schonen den Arbeitsspeicher
+    unawaited(limitBackBuffer(_player, 64 * 1024 * 1024));
     _saver = Timer.periodic(const Duration(seconds: 10), (_) {
       if (_playing) _save();
     });
