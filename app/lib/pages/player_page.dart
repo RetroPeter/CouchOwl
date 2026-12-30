@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../core/api.dart';
+import '../core/app_settings.dart' show AppSettings;
 import '../core/device_caps.dart' as device;
 import '../core/media.dart';
 import '../core/models.dart';
@@ -67,10 +68,16 @@ class _PlayerPageState extends State<PlayerPage> {
   static const _resumeFrom = 5.0;
 
   // Puffer voraus wie eingestellt; mit 256 MB übersteht ein 4K-Film mit 60 Mbit/s eine
-  // halbe Minute ohne Netz
+  // halbe Minute ohne Netz. Liegt er auf dem Gerät, gilt im Arbeitsspeicher das Größte,
+  // falls dort der Platz nicht reicht (tunePlayer).
   late final _player = Player(
     configuration: PlayerConfiguration(
-      bufferSize: context.app.settings.bufferMb * 1024 * 1024,
+      bufferSize:
+          (context.app.settings.bufferOnDisk
+              ? AppSettings.buffers.last
+              : context.app.settings.bufferMb) *
+          1024 *
+          1024,
     ),
   );
   late final _video = VideoController(_player);
@@ -155,9 +162,30 @@ class _PlayerPageState extends State<PlayerPage> {
       ? widget.request.items[_index + 1]
       : null;
 
+  late final AppLifecycleListener _lifecycle;
+
+  /// Entpackte der Grafikchip, als die App in den Hintergrund ging?
+  bool _hadHardware = false;
+
+  /// Nach der Rückkehr aus dem Hintergrund: Hat iOS dem Player den Grafikchip genommen,
+  /// erst den Decoder neu aufbauen; reicht das nicht, die Datei an derselben Stelle neu öffnen.
+  /// Entpackte schon vorher der Prozessor, bleibt alles, wie es ist.
+  Future<void> _afterBackground() async {
+    if (!_hadHardware) return;
+    _hadHardware = false;
+    // Den Verlust bemerkt mpv erst beim nächsten Bild
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (!mounted || await reviveHardwareDecoder(_player) || !mounted) return;
+    await _reopen();
+  }
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () async => _hadHardware = await decodesInHardware(_player),
+      onShow: _afterBackground,
+    );
     // Auf dem Handy quer und ohne Systemleisten; auf Geräten ohne Drehung ohne Wirkung
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
@@ -215,6 +243,9 @@ class _PlayerPageState extends State<PlayerPage> {
         backBytes: 64 * 1024 * 1024,
         wait: Duration(minutes: context.app.settings.serverWaitMin),
         resumeAfter: const Duration(seconds: 30),
+        diskBytes: context.app.settings.bufferOnDisk
+            ? context.app.settings.bufferMb * 1024 * 1024
+            : null,
       ).catchError((Object _) {}).whenComplete(() {
         if (mounted) _open();
       }),
@@ -226,6 +257,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _hide?.cancel();
     _saver?.cancel();
     _texts.dispose();

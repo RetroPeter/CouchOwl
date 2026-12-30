@@ -228,8 +228,10 @@ class _PersonPanelState extends State<PersonPanel> {
                 style: TextStyle(fontSize: 14, height: 1.6, color: skin.body),
               ),
             ),
-            Row(
+            // Umbricht statt überzulaufen, wenn es auf dem Handy eng wird
+            Wrap(
               spacing: 14,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton(
                   onPressed: () => setState(() => _bioOpen = !_bioOpen),

@@ -164,6 +164,13 @@
   "backupRestoreText": "Everything since this backup is lost: accounts, watched, edits. The current state is backed up first. Then the server restarts; anyone who signed in since the backup signs in again.",
   "backupRestoring": "The server is restoring the backup and restarting. This takes a moment.",
   "transcodeSoftwareHint": "The server converts without a graphics unit. Up to 1080p usually runs smoothly, 4K hardly. Files that play directly are not affected. A graphics unit (Intel, AMD, NVIDIA) in the server makes it faster.",
+  "bufferOnDevice": "{gb} GB on the device",
+  "@bufferOnDevice": {"placeholders": {"gb": {"type": "int"}}},
+  "plotHeading": "Plot",
+  "castShowAll": "Show all {count}",
+  "@castShowAll": {"placeholders": {"count": {"type": "int"}}},
+  "aboutShow": "About the show",
+  "tabEpisodes": "Episodes",
   "libraryAdd": "Add library",
   "libraryName": "Name",
   "libraryKind": "Type",
@@ -430,7 +437,7 @@
   "playerError": "This file cannot be played here.",
   "playerErrorWeb": "A browser only plays the formats it knows. The app for phone and tablet plays this file.",
   "resume": "Resume",
-  "continueEpisode": "Continue S{season} E{episode}",
+  "continueEpisode": "Continue season {season} · episode {episode}",
   "@continueEpisode": {
     "placeholders": {
       "season": {
@@ -597,7 +604,7 @@
   "@minutes": {"placeholders": {"count": {"type": "int"}}},
   "playerPreparing": "The server is preparing the film …",
   "playbackBuffer": "Buffer",
-  "playbackBufferHint": "How much the player loads ahead on this device. More helps with short network dropouts, not with Wi-Fi that is too slow, and uses more memory. Applies from the next film on.",
+  "playbackBufferHint": "How much the player loads ahead on this device. More helps with short network dropouts and uses more memory. “On the device” puts the buffer into the device storage: the player then keeps loading ahead as fast as the Wi-Fi allows. If the Wi-Fi is slower than the film, let it load paused for a while after starting. At least 2 GB stay free; the space is released after the film. Applies from the next film on.",
   "languageOfFile": "As in the file",
   "homeIntro": "Which rows “For you” shows.",
   "homeContinueHint": "Movies and episodes you started.",

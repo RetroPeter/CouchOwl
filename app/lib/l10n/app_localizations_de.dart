@@ -476,6 +476,25 @@ class LDe extends L {
       'Der Server wandelt ohne Grafikeinheit um. Bis 1080p klappt das meist flüssig, 4K kaum. Spielt eine Datei direkt, betrifft dich das nicht. Mit einer Grafikeinheit (Intel, AMD, NVIDIA) im Server geht es schneller.';
 
   @override
+  String bufferOnDevice(int gb) {
+    return '$gb GB auf dem Gerät';
+  }
+
+  @override
+  String get plotHeading => 'Handlung';
+
+  @override
+  String castShowAll(int count) {
+    return 'Alle $count anzeigen';
+  }
+
+  @override
+  String get aboutShow => 'Über die Serie';
+
+  @override
+  String get tabEpisodes => 'Folgen';
+
+  @override
   String get libraryAdd => 'Bibliothek anlegen';
 
   @override
@@ -933,7 +952,7 @@ class LDe extends L {
 
   @override
   String continueEpisode(int season, int episode) {
-    return 'S$season F$episode weiterschauen';
+    return 'Staffel $season · Folge $episode weiterschauen';
   }
 
   @override
@@ -1351,7 +1370,7 @@ class LDe extends L {
 
   @override
   String get playbackBufferHint =>
-      'So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz, nicht bei einem zu langsamen WLAN, und belegt mehr Arbeitsspeicher. Gilt ab dem nächsten Film.';
+      'So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz und belegt mehr Arbeitsspeicher. „Auf dem Gerät“ legt den Puffer in den Gerätespeicher: Dann lädt der Player weiter voraus, so schnell das WLAN es schafft. Ist das WLAN langsamer als der Film, hilft es, ihn nach dem Start eine Weile pausiert laden zu lassen. Mindestens 2 GB bleiben frei; nach dem Film wird der Platz wieder frei. Gilt ab dem nächsten Film.';
 
   @override
   String get languageOfFile => 'Wie die Datei';

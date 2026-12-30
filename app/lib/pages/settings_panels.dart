@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
@@ -256,6 +257,13 @@ class PlaybackPanel extends StatelessWidget {
                   items: [
                     for (final mb in AppSettings.buffers)
                       DropdownMenuItem(value: mb, child: Text('$mb MB')),
+                    // Im Browser puffert der Browser selbst
+                    if (!kIsWeb)
+                      for (final mb in AppSettings.diskBuffers)
+                        DropdownMenuItem(
+                          value: mb,
+                          child: Text(l.bufferOnDevice(mb ~/ 1024)),
+                        ),
                   ],
                   onChanged: (mb) {
                     if (mb != null) settings.setBufferMb(mb);

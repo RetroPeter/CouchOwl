@@ -435,10 +435,10 @@ class Seasons extends StatefulWidget {
   List<Season> get seasons => title.seasons;
 
   @override
-  State<Seasons> createState() => _SeasonsState();
+  State<Seasons> createState() => SeasonsState();
 }
 
-class _SeasonsState extends State<Seasons> {
+class SeasonsState extends State<Seasons> {
   // Specials stehen vorn in der Liste; angezeigt wird zuerst die erste richtige Staffel
   late int _selected = widget.seasons
       .indexWhere((s) => s.number > 0)
@@ -446,6 +446,9 @@ class _SeasonsState extends State<Seasons> {
 
   /// Statt der Folgen stehen die Extras da (Kachel hinter den Staffeln)
   bool _extras = false;
+
+  /// Statt der Folgen die Extras zeigen, wie ein Tipp auf die Kachel
+  void showExtras() => setState(() => _extras = true);
 
   @override
   Widget build(BuildContext context) {
@@ -541,8 +544,25 @@ class _SeasonsState extends State<Seasons> {
                 spacing: 14,
                 runSpacing: 8,
                 children: [
-                  Text(
-                    l.episodesSeen(seen, season.episodes.length),
+                  // Mit Namen der Staffel: Die gewählte Kachel kann aus dem Bild gescrollt sein
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: season.number == 0
+                              ? l.specials
+                              : l.seasonNumber(season.number),
+                          style: TextStyle(
+                            color: skin.text,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        TextSpan(
+                          text:
+                              ' · ${l.episodesSeen(seen, season.episodes.length)}',
+                        ),
+                      ],
+                    ),
                     style: TextStyle(fontSize: 14, color: skin.body),
                   ),
                   Material(

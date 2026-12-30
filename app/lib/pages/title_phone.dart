@@ -10,6 +10,7 @@ import '../widgets/api_image.dart';
 import 'person_panel.dart';
 import 'play_actions.dart';
 import 'title_page.dart';
+import 'show_sections.dart';
 import 'title_parts.dart';
 
 /// Film oder Serie auf dem Handy nach der Canvas-Seite „Handy & iPad“: Hintergrundbild
@@ -254,8 +255,13 @@ class PhoneTitle extends StatelessWidget {
                       ),
                       if (show && title.seasons.isNotEmpty)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                          child: Seasons(title, actions: actions),
+                          padding: const EdgeInsets.only(top: 20),
+                          child: ShowSections(
+                            title,
+                            library: library,
+                            actions: actions,
+                            phone: true,
+                          ),
                         )
                       else ...[
                         Padding(

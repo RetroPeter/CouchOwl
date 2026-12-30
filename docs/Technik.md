@@ -186,6 +186,27 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   (`restart: unless-stopped`); beim Start tritt die Sicherung an die Stelle von `server.db`, das alte
   WAL-Protokoll fällt weg. Anmeldungen seit der Sicherung gelten danach nicht mehr.
 
+## Seit 0.0.8
+
+- **Grafikchip nach dem Hintergrund:** iOS nimmt einer App im Hintergrund den Hardware-Decoder.
+  Entpackte vorher der Grafikchip, baut der Player beim Zurückkommen den Decoder neu auf
+  (`hwdec` auf „no“ und zurück); meldet mpv danach noch immer keinen, öffnet er die Datei an
+  derselben Stelle neu.
+- **Puffer auf dem Gerät:** Neben 256 bis 2048 MB im Arbeitsspeicher gibt es 4, 8 und 16 GB auf
+  dem Gerät (`cache-on-disk`, Ordner `puffer` im Zwischenspeicher der App,
+  `demuxer-cache-unlink-files=immediate`). Vorher fragt die App den freien Platz ab (Kanal
+  `couchowl/storage`, Android `StatFs`, iOS `volumeAvailableCapacityForImportantUsage`);
+  2 GB bleiben frei. Unter 1 GB nutzbar oder ohne Antwort puffert der Player mit 2048 MB im
+  Arbeitsspeicher. Vorgabe: aus.
+- **Filmseite:** Die Übersicht zeigt die volle Handlung und die Besetzung als Raster in höchstens
+  zwei Zeilen; „Alle … anzeigen“ führt in den Reiter „Besetzung“. „Kapitel“ und „Extras“
+  erscheinen nur, wenn es welche gibt.
+- **Serienseite:** Eine Pille (Folgen, Übersicht, Besetzung, Extras) springt zu den Abschnitten;
+  „Extras“ zeigt bei den Staffeln die Extras. Unter den Folgen steht „Über die Serie“ mit
+  voller Handlung und Besetzung (iPad und Browser als Raster, das „Alle … anzeigen“ aufklappt;
+  Handy als Reihe). Der Knopf heißt „Staffel 1 · Folge 1 weiterschauen“, neben „Staffeln“
+  steht der Name der gewählten Staffel.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

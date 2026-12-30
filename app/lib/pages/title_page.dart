@@ -16,6 +16,7 @@ import 'match_page.dart';
 import 'pictures_page.dart';
 import 'play_actions.dart';
 import 'player_page.dart';
+import 'show_sections.dart';
 import 'title_parts.dart';
 import 'title_phone.dart';
 import 'title_tabs.dart';
@@ -427,7 +428,7 @@ class _Body extends StatelessWidget {
                   ),
                   const SizedBox(height: 60),
                   if (show && title.seasons.isNotEmpty)
-                    Seasons(title, actions: actions)
+                    ShowSections(title, library: library, actions: actions)
                   else if (tablet) ...[
                     // Hochkant ist neben den Reihen kein Platz für die Karten
                     rows,

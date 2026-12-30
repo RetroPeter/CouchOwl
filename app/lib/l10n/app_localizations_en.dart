@@ -475,6 +475,25 @@ class LEn extends L {
       'The server converts without a graphics unit. Up to 1080p usually runs smoothly, 4K hardly. Files that play directly are not affected. A graphics unit (Intel, AMD, NVIDIA) in the server makes it faster.';
 
   @override
+  String bufferOnDevice(int gb) {
+    return '$gb GB on the device';
+  }
+
+  @override
+  String get plotHeading => 'Plot';
+
+  @override
+  String castShowAll(int count) {
+    return 'Show all $count';
+  }
+
+  @override
+  String get aboutShow => 'About the show';
+
+  @override
+  String get tabEpisodes => 'Episodes';
+
+  @override
   String get libraryAdd => 'Add library';
 
   @override
@@ -932,7 +951,7 @@ class LEn extends L {
 
   @override
   String continueEpisode(int season, int episode) {
-    return 'Continue S$season E$episode';
+    return 'Continue season $season · episode $episode';
   }
 
   @override
@@ -1349,7 +1368,7 @@ class LEn extends L {
 
   @override
   String get playbackBufferHint =>
-      'How much the player loads ahead on this device. More helps with short network dropouts, not with Wi-Fi that is too slow, and uses more memory. Applies from the next film on.';
+      'How much the player loads ahead on this device. More helps with short network dropouts and uses more memory. “On the device” puts the buffer into the device storage: the player then keeps loading ahead as fast as the Wi-Fi allows. If the Wi-Fi is slower than the film, let it load paused for a while after starting. At least 2 GB stay free; the space is released after the film. Applies from the next film on.';
 
   @override
   String get languageOfFile => 'As in the file';

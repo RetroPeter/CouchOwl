@@ -886,6 +886,36 @@ abstract class L {
   /// **'Der Server wandelt ohne Grafikeinheit um. Bis 1080p klappt das meist flüssig, 4K kaum. Spielt eine Datei direkt, betrifft dich das nicht. Mit einer Grafikeinheit (Intel, AMD, NVIDIA) im Server geht es schneller.'**
   String get transcodeSoftwareHint;
 
+  /// No description provided for @bufferOnDevice.
+  ///
+  /// In de, this message translates to:
+  /// **'{gb} GB auf dem Gerät'**
+  String bufferOnDevice(int gb);
+
+  /// No description provided for @plotHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Handlung'**
+  String get plotHeading;
+
+  /// No description provided for @castShowAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle {count} anzeigen'**
+  String castShowAll(int count);
+
+  /// No description provided for @aboutShow.
+  ///
+  /// In de, this message translates to:
+  /// **'Über die Serie'**
+  String get aboutShow;
+
+  /// No description provided for @tabEpisodes.
+  ///
+  /// In de, this message translates to:
+  /// **'Folgen'**
+  String get tabEpisodes;
+
   /// No description provided for @libraryAdd.
   ///
   /// In de, this message translates to:
@@ -1675,7 +1705,7 @@ abstract class L {
   /// No description provided for @continueEpisode.
   ///
   /// In de, this message translates to:
-  /// **'S{season} F{episode} weiterschauen'**
+  /// **'Staffel {season} · Folge {episode} weiterschauen'**
   String continueEpisode(int season, int episode);
 
   /// No description provided for @episodeLabel.
@@ -2359,7 +2389,7 @@ abstract class L {
   /// No description provided for @playbackBufferHint.
   ///
   /// In de, this message translates to:
-  /// **'So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz, nicht bei einem zu langsamen WLAN, und belegt mehr Arbeitsspeicher. Gilt ab dem nächsten Film.'**
+  /// **'So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz und belegt mehr Arbeitsspeicher. „Auf dem Gerät“ legt den Puffer in den Gerätespeicher: Dann lädt der Player weiter voraus, so schnell das WLAN es schafft. Ist das WLAN langsamer als der Film, hilft es, ihn nach dem Start eine Weile pausiert laden zu lassen. Mindestens 2 GB bleiben frei; nach dem Film wird der Platz wieder frei. Gilt ab dem nächsten Film.'**
   String get playbackBufferHint;
 
   /// No description provided for @languageOfFile.

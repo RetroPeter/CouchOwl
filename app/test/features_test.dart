@@ -8,6 +8,7 @@ import 'package:couchowl/core/music.dart';
 import 'package:couchowl/core/music_controls.dart';
 import 'package:couchowl/core/playback.dart';
 import 'package:couchowl/core/scope.dart';
+import 'package:couchowl/widgets/ambient.dart' show PillTabs;
 import 'package:couchowl/core/session.dart';
 import 'package:couchowl/main.dart';
 import 'package:couchowl/pages/now_playing.dart';
@@ -31,6 +32,9 @@ class _Server {
   final sent = <(String, String, Object?)>[];
   List<Object> resume = [];
   bool favoriteFilm = false;
+
+  /// Viele Darsteller für den Film: mehr, als die Übersicht zeigt
+  int extraActors = 0;
   Map<String, Object?>? personInfo = {
     'birthday': '1986-03-14',
     'deathday': '2021-10-09',
@@ -290,6 +294,13 @@ class _Server {
               'role': 'Inés',
               'image': null,
             },
+            for (var i = 1; i <= extraActors; i++)
+              {
+                'kind': 'actor',
+                'name': 'Statist $i',
+                'role': null,
+                'image': null,
+              },
           ],
           'extras': [
             {'id': 5, 'kind': 'trailer', 'name': 'Trailer', 'size': 1000},
@@ -795,7 +806,25 @@ void main() {
     await settle(tester);
     expect(find.text('Am Set'), findsOneWidget);
     expect(find.text('Folge 22'), findsNothing);
+    // Neben „Staffeln“ steht der Name der gewählten Staffel
+    await tester.tap(find.text('Staffel 1').first);
+    await settle(tester);
+    expect(
+      find.text('Staffel 1 · 2 von 2 Folgen gesehen', findRichText: true),
+      findsOneWidget,
+    );
+    // Die Pille springt: „Extras“ zeigt bei den Staffeln die Extras
+    expect(find.text('Über die Serie'), findsOneWidget);
+    final extrasPill = find.descendant(
+      of: find.byType(PillTabs),
+      matching: find.text('Extras'),
+    );
+    await tester.ensureVisible(extrasPill);
+    await tester.tap(extrasPill);
+    await settle(tester);
+    expect(find.text('Am Set'), findsOneWidget);
 
+    await tester.ensureVisible(find.byTooltip('Mehr Aktionen'));
     await tester.tap(find.byTooltip('Mehr Aktionen'));
     await settle(tester);
     await tester.tap(find.text('Bilder auswählen'));
@@ -923,7 +952,7 @@ void main() {
     await tester.tap(find.text('Jonas Kessler'));
     await settle(tester);
     await settle(tester);
-    expect(find.text('Ein Kopfgeld und eine Wüste.'), findsOneWidget);
+    expect(find.text('Ein Kopfgeld und eine Wüste.'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 
@@ -1179,6 +1208,15 @@ void main() {
       await tester.tap(find.text('1024 MB').last);
       await settle(tester);
       expect(settings.bufferMb, 1024);
+      // Neu: 2048 MB, und auf dem Gerät statt im Arbeitsspeicher (Vorgabe: aus)
+      expect(settings.bufferOnDisk, false);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('1024 MB'));
+      await settle(tester);
+      expect(find.text('2048 MB').last, findsOneWidget);
+      await tester.tap(find.text('8 GB auf dem Gerät').last);
+      await settle(tester);
+      expect((settings.bufferMb, settings.bufferOnDisk), (8192, true));
       // Warten auf den Server: Vorgabe 2 Minuten, wählbar bis 10
       expect(settings.serverWaitMin, 2);
       await tester.tap(find.text('2 min'));
@@ -1287,6 +1325,52 @@ void main() {
       true,
     );
     expect(find.byTooltip('Rostrot aus Weiterschauen nehmen'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest(
+    'Übersicht: volle Handlung, Besetzung in zwei Zeilen, dann „Alle anzeigen“',
+    (tester) async {
+      await open(tester, const Size(1440, 900));
+      server.extraActors = 20;
+      await openFilm(tester);
+      expect(find.text('Handlung'), findsOneWidget);
+      // Höchstens zwei Zeilen; der Rest steht im Reiter „Besetzung“
+      expect(find.text('Statist 1'), findsOneWidget);
+      expect(find.text('Statist 20'), findsNothing);
+      await tester.ensureVisible(find.text('Alle 22 anzeigen'));
+      await tester.tap(find.text('Alle 22 anzeigen'));
+      await settle(tester);
+      expect(find.text('Statist 20'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  appTest('Handy: Serie mit Pille, voller Handlung und Besetzung', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 844));
+    await openFilm(tester);
+    await tester.ensureVisible(find.text('Alba Ruiz'));
+    await tester.tap(find.text('Alba Ruiz'));
+    await settle(tester);
+    await settle(tester);
+    await tester.ensureVisible(find.text('als Ida · 12 Folgen'));
+    await tester.tap(find.text('als Ida · 12 Folgen'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.byType(PillTabs), findsOneWidget);
+    expect(find.text('Über die Serie'), findsOneWidget);
+    // „Übersicht“ springt nach unten zur Handlung
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PillTabs),
+        matching: find.text('Übersicht'),
+      ),
+    );
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getTopLeft(find.text('Über die Serie')).dy, lessThan(844));
     expect(tester.takeException(), isNull);
   });
 

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.StatFs
 import android.os.PowerManager
 import android.provider.Settings
 import com.ryanheise.audioservice.AudioServiceActivity
@@ -30,6 +31,16 @@ class MainActivity : AudioServiceActivity() {
                     }
                 }
                 result.success(null)
+            }
+        // Freier Platz für den Puffer des Players auf dem Gerät
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "couchowl/storage")
+            .setMethodCallHandler { call, result ->
+                val path = call.arguments as? String
+                if (call.method == "freeBytes" && path != null) {
+                    result.success(StatFs(path).availableBytes)
+                } else {
+                    result.notImplemented()
+                }
             }
     }
 

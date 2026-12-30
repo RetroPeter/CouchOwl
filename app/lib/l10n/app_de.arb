@@ -199,6 +199,13 @@
   "backupRestoreText": "Alles seit dieser Sicherung geht verloren: Konten, Gesehen, Bearbeitungen. Der jetzige Stand wird vorher selbst gesichert. Danach startet der Server neu; wer sich seit der Sicherung angemeldet hat, meldet sich neu an.",
   "backupRestoring": "Der Server spielt die Sicherung zurück und startet neu. Das dauert einen Moment.",
   "transcodeSoftwareHint": "Der Server wandelt ohne Grafikeinheit um. Bis 1080p klappt das meist flüssig, 4K kaum. Spielt eine Datei direkt, betrifft dich das nicht. Mit einer Grafikeinheit (Intel, AMD, NVIDIA) im Server geht es schneller.",
+  "bufferOnDevice": "{gb} GB auf dem Gerät",
+  "@bufferOnDevice": {"placeholders": {"gb": {"type": "int"}}},
+  "plotHeading": "Handlung",
+  "castShowAll": "Alle {count} anzeigen",
+  "@castShowAll": {"placeholders": {"count": {"type": "int"}}},
+  "aboutShow": "Über die Serie",
+  "tabEpisodes": "Folgen",
   "libraryAdd": "Bibliothek anlegen",
   "libraryName": "Name",
   "libraryKind": "Art",
@@ -465,7 +472,7 @@
   "playerError": "Diese Datei lässt sich hier nicht abspielen.",
   "playerErrorWeb": "Im Browser laufen nur Formate, die der Browser kennt. In der App für Handy und Tablet spielt die Datei.",
   "resume": "Fortsetzen",
-  "continueEpisode": "S{season} F{episode} weiterschauen",
+  "continueEpisode": "Staffel {season} · Folge {episode} weiterschauen",
   "@continueEpisode": {
     "placeholders": {
       "season": {
@@ -732,7 +739,7 @@
   "@minutes": {"placeholders": {"count": {"type": "int"}}},
   "playerPreparing": "Der Server bereitet den Film vor …",
   "playbackBuffer": "Puffer",
-  "playbackBufferHint": "So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz, nicht bei einem zu langsamen WLAN, und belegt mehr Arbeitsspeicher. Gilt ab dem nächsten Film.",
+  "playbackBufferHint": "So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz und belegt mehr Arbeitsspeicher. „Auf dem Gerät“ legt den Puffer in den Gerätespeicher: Dann lädt der Player weiter voraus, so schnell das WLAN es schafft. Ist das WLAN langsamer als der Film, hilft es, ihn nach dem Start eine Weile pausiert laden zu lassen. Mindestens 2 GB bleiben frei; nach dem Film wird der Platz wieder frei. Gilt ab dem nächsten Film.",
   "languageOfFile": "Wie die Datei",
   "homeIntro": "Welche Reihen „Für dich“ zeigt.",
   "homeContinueHint": "Angefangene Filme und Folgen.",

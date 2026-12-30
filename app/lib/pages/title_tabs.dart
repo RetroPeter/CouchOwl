@@ -69,19 +69,12 @@ class _TitleTabsState extends State<TitleTabs> {
 
   /// Der aufgeklappte Mensch aus der Besetzung
   Person? _person;
-  final _castScroll = ScrollController();
-
-  @override
-  void dispose() {
-    _castScroll.dispose();
-    super.dispose();
-  }
 
   void _toggle(Person person) =>
       setState(() => _person = _person == person ? null : person);
 
-  /// Im Reiter „Besetzung“ stehen die Köpfe in mehreren Zeilen; wo die Spitze hingehört,
-  /// zeigt erst die fertige Anordnung
+  /// Die Köpfe stehen in mehreren Zeilen; wo die Spitze hingehört, zeigt erst die fertige
+  /// Anordnung
   final _tileKey = GlobalKey();
   final _panelKey = GlobalKey();
   double? _tabPointer;
@@ -99,46 +92,13 @@ class _TitleTabsState extends State<TitleTabs> {
     });
   }
 
-  /// Die Fläche unter der Besetzung, mit einer Spitze unter dem gewählten Kopf
-  Widget _panel(Person person, {double? pointer}) {
-    final skin = context.skin;
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          PersonPanel(
-            person,
-            titleId: widget.title.id,
-            library: widget.library,
-            onClose: () => setState(() => _person = null),
-          ),
-          if (pointer != null)
-            Positioned(
-              left: pointer - 8,
-              top: -8,
-              child: Transform.rotate(
-                angle: .785398,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: Color.alphaBlend(
-                      skin.text.withValues(alpha: .06),
-                      skin.background,
-                    ),
-                    border: Border(
-                      left: BorderSide(color: skin.text.withValues(alpha: .08)),
-                      top: BorderSide(color: skin.text.withValues(alpha: .08)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget _panel(Person person, {double? pointer}) => PointedPersonPanel(
+    person,
+    pointer: pointer,
+    titleId: widget.title.id,
+    library: widget.library,
+    onClose: () => setState(() => _person = null),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -146,23 +106,28 @@ class _TitleTabsState extends State<TitleTabs> {
     final title = widget.title;
     final file = mainFile(title);
     final chapters = file?.media?.chapters ?? const <Chapter>[];
-    final cast = title.cast;
+    final labels = [l.tabOverview, l.tabCast, l.tabChapters, l.tabExtras];
+    // Kapitel und Extras erscheinen nur, wenn es welche gibt
+    final tabs = [
+      0,
+      1,
+      if (chapters.isNotEmpty) 2,
+      if (title.extras.isNotEmpty) 3,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: PillTabs(
-            labels: [l.tabOverview, l.tabCast, l.tabChapters, l.tabExtras],
-            selected: _tab,
-            // Ein Reiter ohne Inhalt bleibt blass
+            labels: [for (final i in tabs) labels[i]],
+            selected: tabs.indexOf(_tab),
+            // Ohne Besetzung bleibt der Reiter blass
             enabled: {
-              0,
-              if (title.people.isNotEmpty) 1,
-              if (chapters.isNotEmpty) 2,
-              if (title.extras.isNotEmpty) 3,
+              for (final (n, i) in tabs.indexed)
+                if (i != 1 || title.people.isNotEmpty) n,
             },
-            onSelect: (i) => setState(() => _tab = i),
+            onSelect: (n) => setState(() => _tab = tabs[n]),
           ),
         ),
         const SizedBox(height: 28),
@@ -204,64 +169,28 @@ class _TitleTabsState extends State<TitleTabs> {
           ],
           3 => [ExtrasList(title, actions: widget.actions)],
           _ => [
+            // Oben im Kopf steht der Text gekürzt; hier ganz
+            if (title.plot case final plot?) ...[
+              RowHeading(l.plotHeading),
+              const SizedBox(height: 10),
+              Text(
+                plot,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.6,
+                  color: context.skin.body,
+                ),
+              ),
+              const SizedBox(height: 28),
+            ],
             RowHeading(l.tabCast),
             const SizedBox(height: 14),
-            if (cast.isEmpty)
-              // Die Besetzung kommt mit dem Abgleich
-              NotYet(
-                child: SizedBox(
-                  height: 130,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: 6,
-                    separatorBuilder: (_, _) => const SizedBox(width: 18),
-                    itemBuilder: (_, _) => const SizedBox(
-                      width: 96,
-                      child: Column(
-                        children: [
-                          Blank(width: 84, height: 84, circle: true),
-                          SizedBox(height: 10),
-                          Blank(width: 70, height: 10, radius: 5),
-                          SizedBox(height: 6),
-                          Blank(width: 48, height: 8, radius: 4),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              )
-            else
-              SizedBox(
-                height: 150,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: cast.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 18),
-                  controller: _castScroll,
-                  itemBuilder: (_, i) => SizedBox(
-                    width: 96,
-                    child: _PersonTile(
-                      cast[i],
-                      selected: cast[i] == _person,
-                      onTap: () => _toggle(cast[i]),
-                    ),
-                  ),
-                ),
-              ),
-            if (_person case final person? when cast.contains(person))
-              ListenableBuilder(
-                listenable: _castScroll,
-                builder: (context, _) => _panel(
-                  person,
-                  // Mitte des gewählten Kopfs: je Kopf 96 breit, 18 Abstand
-                  pointer:
-                      (cast.indexOf(person) * 114.0 +
-                              48 -
-                              (_castScroll.hasClients ? _castScroll.offset : 0))
-                          .clamp(24.0, double.infinity),
-                ),
-              ),
+            CastSection(
+              title,
+              library: widget.library,
+              onAll: () => setState(() => _tab = 1),
+            ),
+            const SizedBox(height: 28),
             SimilarRow(title, library: widget.library),
           ],
         },
@@ -425,6 +354,237 @@ class _People extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Die Darsteller-Infos unter der Besetzung, mit einer Spitze unter dem gewählten Kopf.
+class PointedPersonPanel extends StatelessWidget {
+  const PointedPersonPanel(
+    this.person, {
+    super.key,
+    required this.pointer,
+    required this.titleId,
+    required this.library,
+    required this.onClose,
+  });
+
+  final Person person;
+  final double? pointer;
+  final int titleId;
+  final List<TitleSummary> library;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PersonPanel(
+            person,
+            titleId: titleId,
+            library: library,
+            onClose: onClose,
+          ),
+          if (pointer case final pointer?)
+            Positioned(
+              left: pointer - 8,
+              top: -8,
+              child: Transform.rotate(
+                angle: .785398,
+                child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      skin.text.withValues(alpha: .06),
+                      skin.background,
+                    ),
+                    border: Border(
+                      left: BorderSide(color: skin.text.withValues(alpha: .08)),
+                      top: BorderSide(color: skin.text.withValues(alpha: .08)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Besetzung als Raster (höchstens zwei Zeilen) samt Darsteller-Infos unter dem gewählten
+/// Kopf. Steht in der Übersicht eines Films und unter „Über die Serie“. Ohne Abgleich gibt
+/// es noch keine Besetzung; dann stehen blasse Platzhalter da.
+class CastSection extends StatefulWidget {
+  const CastSection(this.title, {super.key, required this.library, this.onAll});
+
+  final TitleDetail title;
+  final List<TitleSummary> library;
+
+  /// „Alle anzeigen“: zur ganzen Besetzung. Ohne klappt das Raster hier ganz auf.
+  final VoidCallback? onAll;
+
+  @override
+  State<CastSection> createState() => _CastSectionState();
+}
+
+class _CastSectionState extends State<CastSection> {
+  Person? _person;
+  bool _all = false;
+  final _tileKey = GlobalKey();
+  final _panelKey = GlobalKey();
+  double? _pointer;
+
+  /// Wo die Spitze hingehört, zeigt erst die fertige Anordnung
+  void _toggle(Person person) {
+    setState(() {
+      _person = _person == person ? null : person;
+      _pointer = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tile = _tileKey.currentContext?.findRenderObject() as RenderBox?;
+      final panel = _panelKey.currentContext?.findRenderObject() as RenderBox?;
+      if (!mounted || tile == null || panel == null) return;
+      final center = tile.localToGlobal(Offset(tile.size.width / 2, 0)).dx;
+      setState(() => _pointer = center - panel.localToGlobal(Offset.zero).dx);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cast = widget.title.cast;
+    if (cast.isEmpty) {
+      return NotYet(
+        child: SizedBox(
+          height: 130,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 6,
+            separatorBuilder: (_, _) => const SizedBox(width: 18),
+            itemBuilder: (_, _) => const SizedBox(
+              width: 96,
+              child: Column(
+                children: [
+                  Blank(width: 84, height: 84, circle: true),
+                  SizedBox(height: 10),
+                  Blank(width: 70, height: 10, radius: 5),
+                  SizedBox(height: 6),
+                  Blank(width: 48, height: 8, radius: 4),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _CastGrid(
+          cast,
+          selected: _person,
+          selectedKey: _tileKey,
+          onTap: _toggle,
+          rows: _all ? null : 2,
+          onAll: widget.onAll ?? () => setState(() => _all = true),
+        ),
+        if (_person case final person? when cast.contains(person))
+          KeyedSubtree(
+            key: _panelKey,
+            child: PointedPersonPanel(
+              person,
+              pointer: _pointer,
+              titleId: widget.title.id,
+              library: widget.library,
+              onClose: () => setState(() => _person = null),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Die Besetzung in der Übersicht: so viele Köpfe je Zeile, wie hineinpassen, höchstens
+/// zwei Zeilen. Gibt es mehr, führt „Alle anzeigen“ in den Reiter „Besetzung“.
+class _CastGrid extends StatelessWidget {
+  const _CastGrid(
+    this.cast, {
+    required this.selected,
+    required this.selectedKey,
+    required this.onTap,
+    required this.onAll,
+    required this.rows,
+  });
+
+  final List<Person> cast;
+
+  /// Höchstens so viele Zeilen; `null`: alle
+  final int? rows;
+  final Person? selected;
+  final Key selectedKey;
+  final void Function(Person) onTap;
+  final VoidCallback onAll;
+
+  static const _tile = 96.0;
+  static const _gap = 18.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final perRow = ((box.maxWidth + _gap) / (_tile + _gap)).floor().clamp(
+        1,
+        100,
+      );
+      final shown = rows == null ? cast : cast.take(perRow * rows!).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var start = 0; start < shown.length; start += perRow)
+            Padding(
+              padding: EdgeInsets.only(
+                bottom: start + perRow < shown.length ? _gap : 0,
+              ),
+              // Gleichmäßig verteilt; eine kurze letzte Zeile behält die Spalten
+              child: Row(
+                children: [
+                  for (var i = start; i < start + perRow; i++)
+                    Expanded(
+                      child: Center(
+                        child: i < shown.length
+                            ? SizedBox(
+                                key: shown[i] == selected ? selectedKey : null,
+                                width: _tile,
+                                child: _PersonTile(
+                                  shown[i],
+                                  selected: shown[i] == selected,
+                                  onTap: () => onTap(shown[i]),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          if (cast.length > shown.length)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TextButton(
+                onPressed: onAll,
+                style: TextButton.styleFrom(
+                  foregroundColor: context.skin.accent,
+                ),
+                child: Text(context.l.castShowAll(cast.length)),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// Zeile in „Kapitel“ und „Extras“.

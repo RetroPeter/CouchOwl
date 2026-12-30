@@ -286,10 +286,16 @@ void main() {
       expect(find.text(tag), findsOneWidget);
     }
     expect(find.text('7,4 NFO', findRichText: true), findsOneWidget);
+    // Oben gekürzt, in der Übersicht unter „Handlung“ ganz
     expect(
       find.text('Ein Kopfgeld, eine Wüste und ein Pferd.'),
-      findsOneWidget,
+      findsNWidgets(2),
     );
+    expect(find.text('Handlung'), findsOneWidget);
+    // Ohne Kapitel und Extras gibt es diese Reiter nicht
+    expect(find.text('Übersicht'), findsOneWidget);
+    expect(find.text('Kapitel'), findsNothing);
+    expect(find.text('Extras'), findsNothing);
     // Breitbild in 4K (3840 × 1600) zählt als 4K
     expect(find.text('4K HDR10 · 38,2 GB'), findsOneWidget);
     expect(find.text('Deutsch · EAC3 5.1'), findsOneWidget);

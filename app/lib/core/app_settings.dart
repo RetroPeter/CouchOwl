@@ -33,7 +33,10 @@ class AppSettings extends ChangeNotifier {
   static const qualities = [0, 1080, 720, 480];
 
   /// Wählbare Größen des Puffers voraus in MB; die erste ist die Vorgabe
-  static const buffers = [256, 512, 1024];
+  static const buffers = [256, 512, 1024, 2048];
+
+  /// Puffer auf dem Gerätespeicher statt im Arbeitsspeicher (nur Apps), in MB
+  static const diskBuffers = [4096, 8192, 16384];
 
   /// Wählbare Wartezeiten auf den Server in Minuten; Vorgabe 2. Der Server wartet höchstens
   /// so lange wie die längste (`FIRST_CHUNK` in `routes/transcode.rs`).
@@ -110,9 +113,12 @@ class AppSettings extends ChangeNotifier {
   /// Puffer voraus beim Abspielen in MB. Gilt je Gerät, weil der Arbeitsspeicher je Gerät
   /// verschieden ist.
   int get bufferMb => switch (_prefs.getInt(_bufferKey)) {
-    final mb? when buffers.contains(mb) => mb,
+    final mb? when buffers.contains(mb) || diskBuffers.contains(mb) => mb,
     _ => buffers.first,
   };
+
+  /// Liegt der Puffer auf dem Gerätespeicher? Vorgabe: nein
+  bool get bufferOnDisk => diskBuffers.contains(bufferMb);
 
   Future<void> setBufferMb(int mb) async {
     await _prefs.setInt(_bufferKey, mb);
