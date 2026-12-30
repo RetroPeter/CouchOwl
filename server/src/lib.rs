@@ -113,6 +113,7 @@ pub fn app(state: state::AppState) -> Router {
         .route("/titles/{id}/seen", put(playback::put_seen))
         .route("/titles/{id}/watchlist", put(playback::put_watchlist))
         .route("/continue", get(playback::continue_watching))
+        .route("/continue/{id}", delete(playback::remove_continue))
         .route("/auth/login", post(auth::login))
         .route("/auth/refresh", post(auth::refresh))
         .route("/auth/logout", post(auth::logout))

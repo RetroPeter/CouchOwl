@@ -7,16 +7,17 @@ import '../core/models.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
+import '../widgets/setting_parts.dart';
 
-/// Verwalter: Bibliotheken anlegen, neu einlesen, entfernen.
-class LibrariesPage extends StatefulWidget {
-  const LibrariesPage({super.key});
+/// Verwalter: Bibliotheken anlegen, neu einlesen, entfernen. Ein Bereich der Einstellungen.
+class LibrariesPanel extends StatefulWidget {
+  const LibrariesPanel({super.key});
 
   @override
-  State<LibrariesPage> createState() => _LibrariesPageState();
+  State<LibrariesPanel> createState() => _LibrariesPanelState();
 }
 
-class _LibrariesPageState extends State<LibrariesPage> {
+class _LibrariesPanelState extends State<LibrariesPanel> {
   List<Library>? _libraries;
   String? _error;
   Timer? _poll;
@@ -98,151 +99,155 @@ class _LibrariesPageState extends State<LibrariesPage> {
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final skin = context.skin;
     final api = context.app.session.api;
     final libraries = _libraries;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.menuLibraries),
-        backgroundColor: skin.background,
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                8,
-                20,
-                32 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(color: Skin.danger),
-                    ),
-                  ),
-                if (libraries == null && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                for (final library in libraries ?? const <Library>[])
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _LibraryCard(
-                      library,
-                      onScan: () => _run(
-                        () => api.post<void>('/libraries/${library.id}/scan'),
-                      ),
-                      onRemove: () => _remove(library),
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                Align(
-                  child: FilledButton.icon(
-                    onPressed: _add,
-                    icon: const Icon(Icons.add),
-                    label: Text(l.libraryAdd),
-                  ),
-                ),
-              ],
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PanelTitle(l.menuLibraries, l.librariesIntro),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(_error!, style: const TextStyle(color: Skin.danger)),
           ),
+        if (libraries == null && _error == null)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (libraries != null && libraries.isNotEmpty)
+          SettingCard(
+            children: [
+              for (final (i, library) in libraries.indexed)
+                _LibraryLine(
+                  library,
+                  last: i == libraries.length - 1,
+                  onScan: () => _run(
+                    () => api.post<void>('/libraries/${library.id}/scan'),
+                  ),
+                  onRemove: () => _remove(library),
+                ),
+            ],
+          ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _add,
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(l.libraryAdd),
         ),
-      ),
+      ],
     );
   }
 }
 
-class _LibraryCard extends StatelessWidget {
-  const _LibraryCard(
+/// Eine Bibliothek als Zeile der Karte: Art, Name und Ordner, darunter der Stand des
+/// Einlesens, rechts Neu einlesen und Entfernen.
+class _LibraryLine extends StatelessWidget {
+  const _LibraryLine(
     this.library, {
     required this.onScan,
     required this.onRemove,
+    required this.last,
   });
 
   final Library library;
   final VoidCallback onScan;
   final VoidCallback onRemove;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
     final skin = context.skin;
     final scan = library.scan;
-    final muted = TextStyle(color: skin.muted, height: 1.45);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 10, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              library.name,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            Text(
-              '${switch (library.kind) {
-                'shows' => l.kindShows,
-                'music' => l.navMusic,
-                _ => l.kindMovies,
-              }} · ${library.path}',
-              style: muted,
-            ),
-            const SizedBox(height: 8),
-            if (scan.running)
-              Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: skin.accent,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(l.scanRunning),
-                ],
-              )
-            else if (scan.error case final error?)
-              Text(switch (error) {
-                'library_not_found' => l.scanErrorNotFound,
-                'library_empty' => l.scanErrorEmpty,
-                _ => l.scanErrorOther,
-              }, style: const TextStyle(color: Skin.danger))
-            else if (scan.finished == null)
-              Text(l.scanNever, style: muted)
-            else ...[
-              Text(l.scanSummary(scan.titles, scan.files)),
-              if (scan.unrecognized > 0)
-                Tooltip(
-                  message: scan.unrecognizedNames.join('\n'),
-                  child: Text(
-                    l.scanUnrecognized(scan.unrecognized),
-                    style: muted,
-                  ),
-                ),
-              if (!scan.ffprobe) Text(l.scanNoFfprobe, style: muted),
-            ],
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+    final muted = TextStyle(fontSize: 13, color: skin.muted);
+    final (icon, kind) = switch (library.kind) {
+      'shows' => (Icons.tv_outlined, l.kindShows),
+      'music' => (Icons.music_note_outlined, l.navMusic),
+      _ => (Icons.movie_outlined, l.kindMovies),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : Border(
+                bottom: BorderSide(color: skin.text.withValues(alpha: .06)),
+              ),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: skin.text.withValues(alpha: .12),
+            foregroundColor: skin.text,
+            child: Icon(icon, size: 20),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextButton(onPressed: onRemove, child: Text(l.remove)),
-                TextButton(
-                  onPressed: scan.running ? null : onScan,
-                  child: Text(l.libraryScan),
+                Text(
+                  library.name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
+                const SizedBox(height: 3),
+                Text('$kind · ${library.path}', style: muted),
+                const SizedBox(height: 3),
+                if (scan.running)
+                  Row(
+                    children: [
+                      SizedBox.square(
+                        dimension: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: skin.accent,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(l.scanRunning, style: muted),
+                    ],
+                  )
+                else if (scan.error case final error?)
+                  Text(switch (error) {
+                    'library_not_found' => l.scanErrorNotFound,
+                    'library_empty' => l.scanErrorEmpty,
+                    _ => l.scanErrorOther,
+                  }, style: muted.copyWith(color: Skin.danger))
+                else if (scan.finished == null)
+                  Text(l.scanNever, style: muted)
+                else ...[
+                  Text(
+                    l.scanSummary(scan.titles, scan.files),
+                    style: muted.copyWith(color: skin.body),
+                  ),
+                  if (scan.unrecognized > 0)
+                    Tooltip(
+                      message: scan.unrecognizedNames.join('\n'),
+                      child: Text(
+                        l.scanUnrecognized(scan.unrecognized),
+                        style: muted,
+                      ),
+                    ),
+                  if (!scan.ffprobe) Text(l.scanNoFfprobe, style: muted),
+                ],
               ],
             ),
-          ],
-        ),
+          ),
+          IconButton(
+            tooltip: l.libraryScan,
+            onPressed: scan.running ? null : onScan,
+            icon: const Icon(Icons.refresh, size: 20),
+          ),
+          IconButton(
+            tooltip: l.remove,
+            onPressed: onRemove,
+            icon: const Icon(Icons.delete_outline, size: 20),
+          ),
+        ],
       ),
     );
   }

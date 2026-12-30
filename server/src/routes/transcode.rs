@@ -18,8 +18,10 @@ use tokio::io::AsyncReadExt;
 use tokio::sync::OwnedSemaphorePermit;
 use tokio_util::io::ReaderStream;
 
-/// So lange darf `ffmpeg` bis zum ersten Stück brauchen (4K ohne Grafikeinheit ist zäh)
-const FIRST_CHUNK: Duration = Duration::from_secs(90);
+/// So lange darf `ffmpeg` bis zum ersten Stück brauchen (4K ohne Grafikeinheit ist zäh).
+/// So lang wie die längste Wartezeit der App; schließt der Player vorher, endet `ffmpeg` mit
+/// der Anfrage.
+const FIRST_CHUNK: Duration = Duration::from_secs(10 * 60);
 /// So lange wartet eine Anfrage auf einen freien Platz; beim Spulen endet der alte
 /// Aufruf erst einen Augenblick nach dem Beginn des neuen
 const WAIT_FOR_SLOT: Duration = Duration::from_secs(8);
@@ -128,7 +130,7 @@ pub async fn stream(
             return Err(FAILED);
         }
         Err(_) => {
-            run.note("lieferte nach 90 s noch nichts");
+            run.note("lieferte nach 10 min noch nichts");
             return Err(FAILED);
         }
     };

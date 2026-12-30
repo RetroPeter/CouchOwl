@@ -26,9 +26,19 @@ class AppSettings extends ChangeNotifier {
   static const _homeMusicKey = 'home_music';
   static const _syncKey = 'sync';
   static const _maxHeightKey = 'max_height';
+  static const _bufferKey = 'buffer_mb';
+  static const _waitKey = 'server_wait_min';
 
   /// Wählbare Bildhöhen für „Qualität“; 0 = Original
   static const qualities = [0, 1080, 720, 480];
+
+  /// Wählbare Größen des Puffers voraus in MB; die erste ist die Vorgabe
+  static const buffers = [256, 512, 1024];
+
+  /// Wählbare Wartezeiten auf den Server in Minuten; Vorgabe 2. Der Server wartet höchstens
+  /// so lange wie die längste (`FIRST_CHUNK` in `routes/transcode.rs`).
+  static const waits = [1, 2, 5, 10];
+  static const defaultWait = 2;
 
   /// Was mit dem Konto wandert
   static const _shared = [
@@ -94,6 +104,30 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setMaxHeight(int? height) async {
     await _prefs.setInt(_maxHeightKey, height ?? 0);
+    notifyListeners();
+  }
+
+  /// Puffer voraus beim Abspielen in MB. Gilt je Gerät, weil der Arbeitsspeicher je Gerät
+  /// verschieden ist.
+  int get bufferMb => switch (_prefs.getInt(_bufferKey)) {
+    final mb? when buffers.contains(mb) => mb,
+    _ => buffers.first,
+  };
+
+  Future<void> setBufferMb(int mb) async {
+    await _prefs.setInt(_bufferKey, mb);
+    notifyListeners();
+  }
+
+  /// So lange wartet der Player, bis der Server das erste Stück einer Umwandlung liefert.
+  /// Gilt je Gerät wie der Puffer.
+  int get serverWaitMin => switch (_prefs.getInt(_waitKey)) {
+    final min? when waits.contains(min) => min,
+    _ => defaultWait,
+  };
+
+  Future<void> setServerWaitMin(int min) async {
+    await _prefs.setInt(_waitKey, min);
     notifyListeners();
   }
 

@@ -10,7 +10,7 @@ import 'login_settings_page.dart';
 import 'settings_admin.dart';
 import 'settings_panels.dart';
 
-/// Die Bereiche der Einstellungen. Bibliotheken und Anmeldeseite haben eigene Seiten.
+/// Die Bereiche der Einstellungen.
 enum SettingsArea {
   account,
   appearance,
@@ -47,13 +47,13 @@ enum SettingsArea {
     tasks => const TasksPanel(),
     backup => const BackupPanel(),
     about => const AboutPanel(),
-    libraries => const LibrariesPage(),
-    loginPage => const LoginSettingsPage(),
+    libraries => const LibrariesPanel(),
+    loginPage => const LoginSettingsPanel(),
   };
-
-  /// Eigene Seite mit eigenem Kopf statt eines Bereichs rechts
-  bool get ownPage => this == libraries || this == loginPage;
 }
+
+/// Ab dieser Breite stehen die Bereiche links und der gewählte rechts daneben
+const _wideFrom = 900;
 
 /// Einstellungen nach dem Entwurf: links die Bereiche, rechts der gewählte. Auf dem
 /// Handy öffnet jeder Bereich seine eigene Seite.
@@ -70,21 +70,19 @@ class _SettingsPageState extends State<SettingsPage> {
   late SettingsArea _area = widget.area;
 
   void _select(SettingsArea area, {required bool wide}) {
-    if (wide && !area.ownPage) {
+    if (wide) {
       setState(() => _area = area);
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => area.ownPage ? area.panel : _AreaPage(area),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => _AreaPage(area)));
   }
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final wide = MediaQuery.sizeOf(context).width >= _wideFrom;
     final under = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       body: GlowBackground(
@@ -143,6 +141,20 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
+}
+
+/// Öffnet einen Bereich direkt, etwa aus dem Menü der Startseite: breit mit der Liste der
+/// Bereiche daneben, schmal als eigene Seite.
+class SettingsAreaPage extends StatelessWidget {
+  const SettingsAreaPage(this.area, {super.key});
+
+  final SettingsArea area;
+
+  @override
+  Widget build(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= _wideFrom
+      ? SettingsPage(area: area)
+      : _AreaPage(area);
 }
 
 /// Ein Bereich als eigene Seite, für schmale Bildschirme.

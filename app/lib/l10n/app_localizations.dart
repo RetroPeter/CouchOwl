@@ -520,6 +520,144 @@ abstract class L {
   /// **'Hier ist noch nichts eingelesen.'**
   String get homeLibraryEmpty;
 
+  /// No description provided for @librariesIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Ordner, die der Server einliest. Neu einlesen holt neue und geänderte Dateien.'**
+  String get librariesIntro;
+
+  /// No description provided for @removeFromContinue.
+  ///
+  /// In de, this message translates to:
+  /// **'{title} aus Weiterschauen nehmen'**
+  String removeFromContinue(String title);
+
+  /// No description provided for @playerEndsAt.
+  ///
+  /// In de, this message translates to:
+  /// **'Endet um {time}'**
+  String playerEndsAt(String time);
+
+  /// No description provided for @aspectAuto.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatisch'**
+  String get aspectAuto;
+
+  /// No description provided for @aspectFill.
+  ///
+  /// In de, this message translates to:
+  /// **'Füllen'**
+  String get aspectFill;
+
+  /// No description provided for @aspectStretch.
+  ///
+  /// In de, this message translates to:
+  /// **'Strecken'**
+  String get aspectStretch;
+
+  /// No description provided for @playerAspect.
+  ///
+  /// In de, this message translates to:
+  /// **'Seitenverhältnis'**
+  String get playerAspect;
+
+  /// No description provided for @playerSpeed.
+  ///
+  /// In de, this message translates to:
+  /// **'Geschwindigkeit'**
+  String get playerSpeed;
+
+  /// No description provided for @playerRepeat.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederholen'**
+  String get playerRepeat;
+
+  /// No description provided for @repeatOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus'**
+  String get repeatOff;
+
+  /// No description provided for @repeatOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel wiederholen'**
+  String get repeatOn;
+
+  /// No description provided for @playerInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiedergabeinformationen'**
+  String get playerInfo;
+
+  /// No description provided for @infoWay.
+  ///
+  /// In de, this message translates to:
+  /// **'Weg'**
+  String get infoWay;
+
+  /// No description provided for @infoPicture.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild'**
+  String get infoPicture;
+
+  /// No description provided for @infoSound.
+  ///
+  /// In de, this message translates to:
+  /// **'Ton'**
+  String get infoSound;
+
+  /// No description provided for @infoContainer.
+  ///
+  /// In de, this message translates to:
+  /// **'Verpackung'**
+  String get infoContainer;
+
+  /// No description provided for @infoBuffered.
+  ///
+  /// In de, this message translates to:
+  /// **'Geladen voraus'**
+  String get infoBuffered;
+
+  /// No description provided for @seconds.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} s'**
+  String seconds(int count);
+
+  /// No description provided for @chapterPrevious.
+  ///
+  /// In de, this message translates to:
+  /// **'Kapitel zurück'**
+  String get chapterPrevious;
+
+  /// No description provided for @chapterNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Kapitel vor'**
+  String get chapterNext;
+
+  /// No description provided for @syncPlay.
+  ///
+  /// In de, this message translates to:
+  /// **'SyncPlay'**
+  String get syncPlay;
+
+  /// No description provided for @favorite.
+  ///
+  /// In de, this message translates to:
+  /// **'Favorit'**
+  String get favorite;
+
+  /// No description provided for @airPlay.
+  ///
+  /// In de, this message translates to:
+  /// **'AirPlay'**
+  String get airPlay;
+
   /// No description provided for @libraryAdd.
   ///
   /// In de, this message translates to:
@@ -643,7 +781,7 @@ abstract class L {
   /// No description provided for @minutes.
   ///
   /// In de, this message translates to:
-  /// **'{count} Min.'**
+  /// **'{count} min'**
   String minutes(int count);
 
   /// No description provided for @seasonNumber.
@@ -1965,6 +2103,36 @@ abstract class L {
   /// In de, this message translates to:
   /// **'In dieser Sprache einschalten, wenn die Datei sie hat.'**
   String get preferredSubtitlesHint;
+
+  /// No description provided for @serverWait.
+  ///
+  /// In de, this message translates to:
+  /// **'Warten auf den Server'**
+  String get serverWait;
+
+  /// No description provided for @serverWaitHint.
+  ///
+  /// In de, this message translates to:
+  /// **'So lange wartet der Player, bis der Server mit einer Umwandlung beginnt. Ohne Grafikeinheit braucht 4K länger. Gilt ab dem nächsten Film.'**
+  String get serverWaitHint;
+
+  /// No description provided for @playerPreparing.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server bereitet den Film vor …'**
+  String get playerPreparing;
+
+  /// No description provided for @playbackBuffer.
+  ///
+  /// In de, this message translates to:
+  /// **'Puffer'**
+  String get playbackBuffer;
+
+  /// No description provided for @playbackBufferHint.
+  ///
+  /// In de, this message translates to:
+  /// **'So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz, nicht bei einem zu langsamen WLAN, und belegt mehr Arbeitsspeicher. Gilt ab dem nächsten Film.'**
+  String get playbackBufferHint;
 
   /// No description provided for @languageOfFile.
   ///

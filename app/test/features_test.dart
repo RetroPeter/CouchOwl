@@ -12,6 +12,7 @@ import 'package:couchowl/main.dart';
 import 'package:couchowl/pages/now_playing.dart';
 import 'package:couchowl/pages/now_playing_wide.dart';
 import 'package:couchowl/pages/player_page.dart';
+import 'package:couchowl/widgets/setting_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -27,6 +28,13 @@ class _Server {
 
   /// Methode, Pfad und Inhalt jeder ändernden Anfrage
   final sent = <(String, String, Object?)>[];
+  List<Object> resume = [];
+  Map<String, Object?> loginPage = {
+    'show_accounts': true,
+    'show_wall': true,
+    'wall_max_age': 12,
+    'wall_min_titles': 10,
+  };
   Map<String, Object?> preferences = {};
   Set<String> locked = {'title'};
 
@@ -84,6 +92,9 @@ class _Server {
           ...(data as Map).cast<String, Object?>(),
         };
         r.response.statusCode = 204;
+      case ('GET' || 'PUT', '/settings/login-page'):
+        loginPage = {...loginPage, ...?(data as Map?)?.cast<String, Object?>()};
+        json(loginPage);
       case ('GET', '/libraries'):
         json([
           {
@@ -214,7 +225,10 @@ class _Server {
       case ('GET', '/titles'):
         json([_film]);
       case ('GET', '/continue'):
-        json(<Object>[]);
+        json(resume);
+      case ('DELETE', '/continue/7'):
+        resume = [];
+        r.response.statusCode = 204;
       case ('GET', '/titles/7'):
         json({
           ..._film,
@@ -532,12 +546,15 @@ void main() {
     WidgetTester tester,
     Size size, {
     Map<String, Object?> preferences = const {},
+    List<Object> resume = const [],
   }) async {
     HttpOverrides.global = null;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    server = (await tester.runAsync(_Server.start))!..preferences = preferences;
+    server = (await tester.runAsync(_Server.start))!
+      ..preferences = preferences
+      ..resume = resume;
     addTearDown(() => tester.runAsync(server.close));
     addTearDown(() => tester.runAsync(MusicPlayer.instance.stop));
     SharedPreferences.setMockInitialValues({
@@ -1035,6 +1052,106 @@ void main() {
     expect(server.sent.where((s) => s.$2 == '/me/preferences'), isEmpty);
   });
 
+  appTest(
+    'Puffer und Warten: je Gerät wählbar, Unbekanntes fällt auf die Vorgabe',
+    (tester) async {
+      final settings = await open(tester, const Size(1440, 900));
+      expect(settings.bufferMb, 256);
+      await tester.tap(find.byTooltip('Konto und Einstellungen'));
+      await settle(tester);
+      await tester.tap(find.text('Einstellungen'));
+      await settle(tester);
+      await tester.tap(find.text('Wiedergabe').first);
+      await settle(tester);
+      await tester.ensureVisible(find.text('256 MB'));
+      await tester.tap(find.text('256 MB'));
+      await settle(tester);
+      await tester.tap(find.text('1024 MB').last);
+      await settle(tester);
+      expect(settings.bufferMb, 1024);
+      // Warten auf den Server: Vorgabe 2 Minuten, wählbar bis 10
+      expect(settings.serverWaitMin, 2);
+      await tester.tap(find.text('2 min'));
+      await settle(tester);
+      await tester.tap(find.text('10 min').last);
+      await settle(tester);
+      expect(settings.serverWaitMin, 10);
+      // Bleibt beim Gerät, auch wenn die Einstellungen mit dem Konto wandern
+      expect(server.sent.where((s) => s.$2 == '/me/preferences'), isEmpty);
+      final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+      await tester.runAsync(() => prefs.setInt('buffer_mb', 300));
+      await tester.runAsync(() => prefs.setInt('server_wait_min', 3));
+      expect((settings.bufferMb, settings.serverWaitMin), (256, 2));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  appTest('Bibliotheken: Bereich der Einstellungen, auch aus dem Menü', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    // Das Menü der Startseite öffnet die Einstellungen mit dem Bereich daneben
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Bibliotheken').last);
+    await settle(tester);
+    expect(find.text('Metadaten-Quellen'), findsOneWidget);
+    expect(find.text('Filme · Filme'), findsOneWidget);
+    await tester.tap(find.byTooltip('Neu einlesen'));
+    await settle(tester);
+    expect(
+      server.sent.any((s) => s == ('POST', '/libraries/1/scan', null)),
+      true,
+    );
+    expect(find.text('Bibliothek anlegen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest(
+    'Anmeldeseite: Bereich der Einstellungen, Schalter speichern sofort',
+    (tester) async {
+      await open(tester, const Size(1440, 900));
+      await tester.tap(find.byTooltip('Konto und Einstellungen'));
+      await settle(tester);
+      await tester.tap(find.text('Anmeldeseite').last);
+      await settle(tester);
+      expect(find.text('Metadaten-Quellen'), findsOneWidget);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is SettingSwitch && w.label == 'Plakatwand zeigen',
+        ),
+      );
+      await settle(tester);
+      expect(server.loginPage['show_wall'], false);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  appTest('Weiterschauen: Bearbeiten nimmt einen Titel per X heraus', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const Size(1440, 900),
+      resume: [
+        {'file_id': 3, 'title_id': 7, 'position_s': 600, 'duration_s': 6720},
+      ],
+    );
+    expect(find.text('Weiterschauen'), findsOneWidget);
+    expect(find.byTooltip('Rostrot aus Weiterschauen nehmen'), findsNothing);
+    await tester.ensureVisible(find.text('Bearbeiten'));
+    await tester.tap(find.text('Bearbeiten'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Rostrot aus Weiterschauen nehmen'));
+    await settle(tester);
+    expect(
+      server.sent.any((s) => s.$1 == 'DELETE' && s.$2 == '/continue/7'),
+      true,
+    );
+    expect(find.text('Weiterschauen'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   appTest('Handy: Bereiche der Einstellungen öffnen eigene Seiten', (
     tester,
   ) async {
@@ -1043,7 +1160,14 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Einstellungen'));
     await settle(tester);
-    for (final area in ['Konto', 'Wiedergabe', 'Startseite anpassen', 'Über']) {
+    for (final area in [
+      'Konto',
+      'Wiedergabe',
+      'Startseite anpassen',
+      'Bibliotheken',
+      'Anmeldeseite',
+      'Über',
+    ]) {
       await tester.ensureVisible(find.text(area).first);
       await tester.tap(find.text(area).first);
       await settle(tester);

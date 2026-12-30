@@ -616,6 +616,17 @@ async fn movies_shows_images_and_files() {
     );
     let (_, resume) = call(&ctx, "GET", "/api/v1/continue", Some(&admin), None).await;
     assert_eq!(resume, json!([]));
+    // Herausnehmen: nur beim eigenen Konto, die Stelle beginnt von vorn, nicht gesehen
+    let remove = format!("/api/v1/continue/{show_id}");
+    let (s, _) = call(&ctx, "DELETE", &remove, Some(&admin), None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, resume) = call(&ctx, "GET", "/api/v1/continue", Some(mara), None).await;
+    assert_eq!(resume.as_array().unwrap().len(), 1);
+    let (s, _) = call(&ctx, "DELETE", &remove, Some(mara), None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, resume) = call(&ctx, "GET", "/api/v1/continue", Some(mara), None).await;
+    assert_eq!(resume, json!([]));
+    put(json!({"position_s": 300.5, "duration_s": 2600.0})).await;
     let (_, show) = call(&ctx, "GET", &uri, Some(mara), None).await;
     let of_file = |show: &Value| {
         show["seasons"]

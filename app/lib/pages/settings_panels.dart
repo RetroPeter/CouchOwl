@@ -225,11 +225,41 @@ class PlaybackPanel extends StatelessWidget {
               SettingLine(
                 l.preferredSubtitles,
                 l.preferredSubtitlesHint,
-                last: true,
                 control: languages(
                   settings.subtitleLanguage,
                   settings.setSubtitleLanguage,
                   none: l.subtitlesOff,
+                ),
+              ),
+              SettingLine(
+                l.serverWait,
+                l.serverWaitHint,
+                control: DropdownButton<int>(
+                  value: settings.serverWaitMin,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final min in AppSettings.waits)
+                      DropdownMenuItem(value: min, child: Text(l.minutes(min))),
+                  ],
+                  onChanged: (min) {
+                    if (min != null) settings.setServerWaitMin(min);
+                  },
+                ),
+              ),
+              SettingLine(
+                l.playbackBuffer,
+                l.playbackBufferHint,
+                last: true,
+                control: DropdownButton<int>(
+                  value: settings.bufferMb,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final mb in AppSettings.buffers)
+                      DropdownMenuItem(value: mb, child: Text('$mb MB')),
+                  ],
+                  onChanged: (mb) {
+                    if (mb != null) settings.setBufferMb(mb);
+                  },
                 ),
               ),
             ],

@@ -126,6 +126,23 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - **Puffer nur in den Apps:** `core/player_tuning.dart` setzt die mpv-Einstellung fürs
   Zurückspulen nur in den Apps; im Browser gibt es sie nicht.
 
+## Seit 0.0.6
+
+- **Puffer:** je Gerät unter Wiedergabe 256 (Vorgabe), 512 oder 1024 MB
+  (`AppSettings.bufferMb`).
+- **Warten auf den Server:** je Gerät 1, 2 (Vorgabe), 5 oder 10 Minuten
+  (`AppSettings.serverWaitMin`, in mpv `network-timeout`). Der Server antwortet bei einer
+  Umwandlung erst mit dem ersten Stück und wartet darauf höchstens 10 Minuten.
+- **Nach einem Aussetzer:** Der Player spielt erst weiter, wenn 30 Sekunden geladen sind
+  oder der Puffer voll ist (mpv `cache-pause-wait`).
+- **Player-Bedienung nach dem Vorbild Jellyfin:** Kapitel zurück/vor, Kapitelmarken auf der
+  Leiste, Restzeit, „Endet um“. Ton, Untertitel und Einstellungen (Seitenverhältnis,
+  Geschwindigkeit, Qualität, Wiederholen, Wiedergabeinformationen) klappen als Flächen unten
+  rechts auf (`player_panels.dart`, `player_settings.dart`).
+- **Weiterschauen bearbeiten:** `DELETE /continue/{titel}` setzt die Stellen der Dateien des
+  Titels auf null; Gesehenes bleibt gesehen.
+- **Bibliotheken und Anmeldeseite** sind Bereiche der Einstellungen wie die übrigen.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

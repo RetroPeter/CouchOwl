@@ -257,6 +257,82 @@ class LDe extends L {
   String get homeLibraryEmpty => 'Hier ist noch nichts eingelesen.';
 
   @override
+  String get librariesIntro =>
+      'Die Ordner, die der Server einliest. Neu einlesen holt neue und geänderte Dateien.';
+
+  @override
+  String removeFromContinue(String title) {
+    return '$title aus Weiterschauen nehmen';
+  }
+
+  @override
+  String playerEndsAt(String time) {
+    return 'Endet um $time';
+  }
+
+  @override
+  String get aspectAuto => 'Automatisch';
+
+  @override
+  String get aspectFill => 'Füllen';
+
+  @override
+  String get aspectStretch => 'Strecken';
+
+  @override
+  String get playerAspect => 'Seitenverhältnis';
+
+  @override
+  String get playerSpeed => 'Geschwindigkeit';
+
+  @override
+  String get playerRepeat => 'Wiederholen';
+
+  @override
+  String get repeatOff => 'Aus';
+
+  @override
+  String get repeatOn => 'Titel wiederholen';
+
+  @override
+  String get playerInfo => 'Wiedergabeinformationen';
+
+  @override
+  String get infoWay => 'Weg';
+
+  @override
+  String get infoPicture => 'Bild';
+
+  @override
+  String get infoSound => 'Ton';
+
+  @override
+  String get infoContainer => 'Verpackung';
+
+  @override
+  String get infoBuffered => 'Geladen voraus';
+
+  @override
+  String seconds(int count) {
+    return '$count s';
+  }
+
+  @override
+  String get chapterPrevious => 'Kapitel zurück';
+
+  @override
+  String get chapterNext => 'Kapitel vor';
+
+  @override
+  String get syncPlay => 'SyncPlay';
+
+  @override
+  String get favorite => 'Favorit';
+
+  @override
+  String get airPlay => 'AirPlay';
+
+  @override
   String get libraryAdd => 'Bibliothek anlegen';
 
   @override
@@ -328,7 +404,7 @@ class LDe extends L {
 
   @override
   String minutes(int count) {
-    return '$count Min.';
+    return '$count min';
   }
 
   @override
@@ -1116,6 +1192,23 @@ class LDe extends L {
   @override
   String get preferredSubtitlesHint =>
       'In dieser Sprache einschalten, wenn die Datei sie hat.';
+
+  @override
+  String get serverWait => 'Warten auf den Server';
+
+  @override
+  String get serverWaitHint =>
+      'So lange wartet der Player, bis der Server mit einer Umwandlung beginnt. Ohne Grafikeinheit braucht 4K länger. Gilt ab dem nächsten Film.';
+
+  @override
+  String get playerPreparing => 'Der Server bereitet den Film vor …';
+
+  @override
+  String get playbackBuffer => 'Puffer';
+
+  @override
+  String get playbackBufferHint =>
+      'So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz, nicht bei einem zu langsamen WLAN, und belegt mehr Arbeitsspeicher. Gilt ab dem nächsten Film.';
 
   @override
   String get languageOfFile => 'Wie die Datei';

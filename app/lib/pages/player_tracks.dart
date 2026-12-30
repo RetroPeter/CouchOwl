@@ -7,6 +7,7 @@ import '../core/media.dart';
 import '../core/texts.dart';
 import '../core/transcode.dart';
 import '../theme/skin.dart';
+import 'player_panels.dart';
 
 String _trackName(
   BuildContext context,
@@ -26,11 +27,16 @@ String _trackName(
   };
 }
 
-/// Das Blatt „Ton und Untertitel“ des Players. In den Apps schaltet der
-/// Abspielkern die Spuren selbst um. Im Browser ([fromFile]) stehen sie in den Daten der
-/// Datei, und eine Wahl bestellt beim Server einen neuen Datenstrom: [onAudio] und [onBurn]
-/// melden sie.
-Future<void> showTrackSheet(
+/// Wählt eine Spur und schließt die Fläche.
+void _pick(BuildContext context, VoidCallback change) {
+  Navigator.of(context).pop();
+  change();
+}
+
+/// Die Tonspuren als Fläche unten rechts. In den Apps schaltet der Abspielkern selbst um.
+/// Im Browser ([fromFile]) stehen die Spuren in den Daten der Datei, und eine Wahl bestellt
+/// beim Server einen neuen Datenstrom: [onAudio] meldet sie.
+Future<void> showAudioPanel(
   BuildContext context, {
   required Player player,
   required Tracks tracks,
@@ -38,113 +44,119 @@ Future<void> showTrackSheet(
   required bool fromFile,
   required bool converts,
   required int? audio,
-  required int? burn,
   required void Function(int index) onAudio,
+}) => showPlayerPanel(
+  context,
+  (context) => StreamBuilder(
+    // Die Auswahl zeigt sofort, was gewählt ist
+    stream: player.stream.track,
+    builder: (context, _) {
+      final current = player.state.track;
+      // „Keine“ führt media_kit als eigenen Eintrag
+      final choices = tracks.audio.where((t) => t.id != 'no').toList();
+      return PlayerPanel(
+        title: context.l.mediaAudio,
+        children: [
+          if (fromFile)
+            for (final (i, name) in media!.audio.indexed)
+              PlayerOption(
+                title: name,
+                selected: (audio ?? media.mainAudioIndex) == i,
+                onTap: converts ? () => _pick(context, () => onAudio(i)) : null,
+              )
+          else
+            for (final (i, t) in choices.indexed)
+              PlayerOption(
+                title: _trackName(context, t.id, t.title, t.language, i),
+                selected: current.audio.id == t.id,
+                onTap: () => _pick(context, () => player.setAudioTrack(t)),
+              ),
+        ],
+      );
+    },
+  ),
+);
+
+/// Die Untertitel als Fläche unten rechts. Im Browser lassen sich nur Bild-Untertitel
+/// wählen; der Server brennt sie ein, [onBurn] meldet die Wahl.
+Future<void> showSubtitlePanel(
+  BuildContext context, {
+  required Player player,
+  required Tracks tracks,
+  required MediaInfo? media,
+  required bool fromFile,
+  required bool converts,
+  required int? burn,
   required void Function(int? index) onBurn,
+}) => showPlayerPanel(
+  context,
+  (context) => StreamBuilder(
+    stream: player.stream.track,
+    builder: (context, _) {
+      final l = context.l;
+      final current = player.state.track;
+      // „Automatisch“ führt media_kit als eigenen Eintrag
+      final choices = tracks.subtitle.where((t) => t.id != 'auto').toList();
+      return PlayerPanel(
+        title: l.mediaSubtitles,
+        note: fromFile && media!.imageSubtitles.contains(false)
+            ? l.playerTextSubsWeb
+            : null,
+        children: [
+          if (fromFile) ...[
+            PlayerOption(
+              title: l.subtitlesOff,
+              selected: burn == null,
+              onTap: () => _pick(context, () => onBurn(null)),
+            ),
+            if (converts)
+              for (final (i, name) in media!.subtitles.indexed)
+                if (media.imageSubtitles[i])
+                  PlayerOption(
+                    title: name,
+                    selected: burn == i,
+                    onTap: () => _pick(context, () => onBurn(i)),
+                  ),
+          ] else
+            for (final (i, t) in choices.indexed)
+              PlayerOption(
+                title: _trackName(context, t.id, t.title, t.language, i),
+                selected: current.subtitle.id == t.id,
+                onTap: () => _pick(context, () => player.setSubtitleTrack(t)),
+              ),
+        ],
+      );
+    },
+  ),
+);
+
+/// „Direkt abgespielt · 4K Dolby Vision“, „Umgewandelt · 1080p“ …: wie die Datei zum Gerät
+/// kommt. Steht im Schildchen oben und in den Wiedergabeinformationen.
+String planLabel(
+  BuildContext context,
+  StreamPlan plan, {
+  required String quality,
+  required int? sourceHeight,
 }) {
   final l = context.l;
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: context.skin.panel,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => StreamBuilder(
-      // Die Auswahl zeigt sofort, was gewählt ist
-      stream: player.stream.track,
-      builder: (context, _) {
-        final current = player.state.track;
-        Widget heading(String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
-          child: Text(
-            text.toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-              color: context.skin.muted,
-            ),
-          ),
-        );
-        Widget choice(String name, bool selected, VoidCallback onTap) =>
-            ListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: Text(
-                name,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              trailing: selected
-                  ? Icon(Icons.check, color: context.skin.accent)
-                  : null,
-              onTap: onTap,
-            );
-        // „Automatisch“ und „keine“ führt media_kit als eigene Einträge
-        final tracksAudio = tracks.audio.where((t) => t.id != 'no').toList();
-        final subtitles = tracks.subtitle.where((t) => t.id != 'auto').toList();
-        void pick(VoidCallback change) {
-          Navigator.of(context).pop();
-          change();
-        }
-
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * .8,
-            ),
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                heading(l.mediaAudio),
-                if (fromFile)
-                  for (final (i, name) in media!.audio.indexed)
-                    choice(
-                      name,
-                      (audio ?? media.mainAudioIndex) == i,
-                      converts ? () => pick(() => onAudio(i)) : () {},
-                    )
-                else
-                  for (final (i, t) in tracksAudio.indexed)
-                    choice(
-                      _trackName(context, t.id, t.title, t.language, i),
-                      current.audio.id == t.id,
-                      () => player.setAudioTrack(t),
-                    ),
-                heading(l.mediaSubtitles),
-                if (fromFile) ...[
-                  choice(
-                    l.subtitlesOff,
-                    burn == null,
-                    () => pick(() => onBurn(null)),
-                  ),
-                  if (converts)
-                    for (final (i, name) in media!.subtitles.indexed)
-                      if (media.imageSubtitles[i])
-                        choice(name, burn == i, () => pick(() => onBurn(i))),
-                  if (media!.imageSubtitles.contains(false))
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-                      child: Text(
-                        l.playerTextSubsWeb,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: context.skin.muted,
-                        ),
-                      ),
-                    ),
-                ] else
-                  for (final (i, t) in subtitles.indexed)
-                    choice(
-                      _trackName(context, t.id, t.title, t.language, i),
-                      current.subtitle.id == t.id,
-                      () => player.setSubtitleTrack(t),
-                    ),
-              ],
-            ),
-          ),
-        );
-      },
-    ),
-  );
+  return [
+    if (plan.direct)
+      l.playerDirect
+    else if (plan.newPicture)
+      l.playerConverted
+    else if (plan.audioCopy)
+      l.playerRepacked
+    else
+      l.playerAudioConverted,
+    // Neu kodiert wird nie größer als die Datei
+    if (plan.newPicture)
+      if (plan.height ?? sourceHeight case final known?)
+        '${min(known, sourceHeight ?? known)}p'
+      else
+        ...const <String>[]
+    else if (quality.isNotEmpty)
+      quality,
+  ].join(' · ');
 }
 
 /// Schildchen oben rechts im Player: wie die Datei zum Gerät kommt.
@@ -164,7 +176,6 @@ class PlanChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l;
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -185,24 +196,12 @@ class PlanChip extends StatelessWidget {
           ),
           const SizedBox(width: 7),
           Text(
-            [
-              if (plan.direct)
-                l.playerDirect
-              else if (plan.newPicture)
-                l.playerConverted
-              else if (plan.audioCopy)
-                l.playerRepacked
-              else
-                l.playerAudioConverted,
-              // Neu kodiert wird nie größer als die Datei
-              if (plan.newPicture)
-                if (plan.height ?? sourceHeight case final known?)
-                  '${min(known, sourceHeight ?? known)}p'
-                else
-                  ...const <String>[]
-              else if (quality.isNotEmpty)
-                quality,
-            ].join(' · '),
+            planLabel(
+              context,
+              plan,
+              quality: quality,
+              sourceHeight: sourceHeight,
+            ),
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,

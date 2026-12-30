@@ -21,6 +21,7 @@ import '../widgets/ambient.dart';
 import 'now_playing.dart';
 import 'player_parts.dart';
 import 'player_quality.dart';
+import 'player_settings.dart';
 import 'player_tracks.dart';
 
 /// Baut die Seite, die einen Auftrag abspielt. Tests setzen hier eine Attrappe ein: Der
@@ -63,9 +64,12 @@ class _PlayerPageState extends State<PlayerPage> {
   /// Erst ab hier lohnt Fortsetzen; davor beginnt die Datei von vorn
   static const _resumeFrom = 5.0;
 
-  // 256 MB voraus: Ein 4K-Film mit 60 Mbit/s übersteht so eine halbe Minute ohne Netz
-  final _player = Player(
-    configuration: const PlayerConfiguration(bufferSize: 256 * 1024 * 1024),
+  // Puffer voraus wie eingestellt; mit 256 MB übersteht ein 4K-Film mit 60 Mbit/s eine
+  // halbe Minute ohne Netz
+  late final _player = Player(
+    configuration: PlayerConfiguration(
+      bufferSize: context.app.settings.bufferMb * 1024 * 1024,
+    ),
   );
   late final _video = VideoController(_player);
   late final Api _api = context.app.session.api;
@@ -117,6 +121,11 @@ class _PlayerPageState extends State<PlayerPage> {
 
   /// In den Apps gewählte Spuren, die einen neuen Datenstrom überdauern sollen
   Track? _keep;
+
+  /// Menü „Einstellungen“: Seitenverhältnis, Geschwindigkeit, Wiederholen
+  PlayerFit _fit = PlayerFit.auto;
+  double _rate = 1;
+  bool _repeat = false;
   Timer? _hide;
   Timer? _saver;
 
@@ -178,7 +187,14 @@ class _PlayerPageState extends State<PlayerPage> {
       if (done) _finished();
     });
     // 64 MB fürs Zurückspulen reichen und schonen den Arbeitsspeicher
-    unawaited(limitBackBuffer(_player, 64 * 1024 * 1024));
+    unawaited(
+      tunePlayer(
+        _player,
+        backBytes: 64 * 1024 * 1024,
+        wait: Duration(minutes: context.app.settings.serverWaitMin),
+        resumeAfter: const Duration(seconds: 30),
+      ),
+    );
     _saver = Timer.periodic(const Duration(seconds: 10), (_) {
       if (_playing) _save();
     });
@@ -385,9 +401,68 @@ class _PlayerPageState extends State<PlayerPage> {
     }
     await _save();
     if (!mounted) return;
+    if (_repeat) return _restart();
     if (_next == null || !context.app.settings.autoplayNext) return _leave();
     setState(() => _index++);
     await _open();
+  }
+
+  /// „Wiederholen“: dieselbe Datei von vorn.
+  Future<void> _restart() async {
+    if (_plan.direct) {
+      await _player.seek(Duration.zero);
+      await _player.play();
+      return;
+    }
+    // Ein umgewandelter Datenstrom beginnt neu; er spielt los, weil `_playing` gilt
+    setState(() => _playing = true);
+    await _open(at: Duration.zero);
+  }
+
+  /// Zum Anfang des nächsten Kapitels, oder zurück: Liegt der Anfang des laufenden mehr als
+  /// drei Sekunden zurück, an diesen, sonst zum Kapitel davor.
+  void _chapter(int step) {
+    final starts = [
+      for (final c in _item.file.media?.chapters ?? const <Chapter>[]) c.startS,
+    ];
+    final now = _position.inMilliseconds / 1000;
+    final target = step > 0
+        ? starts.where((s) => s > now + 1).firstOrNull
+        : starts.where((s) => s < now - 3).lastOrNull ?? 0;
+    if (target == null) return;
+    _seekTo(Duration(milliseconds: (target * 1000).round()));
+    _show();
+  }
+
+  /// Was die Wiedergabeinformationen zeigen, zum Zeitpunkt des Öffnens
+  List<(String, String)> _info() {
+    final l = context.l;
+    final media = _item.file.media;
+    final quality = [?media?.resolution, ?media?.hdr].join(' ');
+    // In den Apps zählt der Abspielkern die Tonspuren ab 1 in der Reihenfolge der Datei
+    final chosen = _caps.everything
+        ? (int.tryParse(_player.state.track.audio.id) ?? 0) - 1
+        : _audio;
+    final sounds = media?.audio ?? const <String>[];
+    final sound = chosen != null && chosen >= 0 && chosen < sounds.length
+        ? sounds[chosen]
+        : media?.mainAudio;
+    final ahead = _buffer - _position;
+    return [
+      (
+        l.infoWay,
+        planLabel(
+          context,
+          _plan,
+          quality: quality,
+          sourceHeight: media?.videoHeight,
+        ),
+      ),
+      if (media?.video case final video?) (l.infoPicture, video),
+      if (sound != null) (l.infoSound, sound),
+      if (media?.container case final container?) (l.infoContainer, container),
+      (l.infoBuffered, l.seconds(ahead.isNegative ? 0 : ahead.inSeconds)),
+    ];
   }
 
   /// Erst speichern, dann schließen: Die Seite davor lädt den Stand sofort neu.
@@ -435,36 +510,74 @@ class _PlayerPageState extends State<PlayerPage> {
         : '$minutes:$seconds';
   }
 
-  Future<void> _pickTracks() async {
+  /// Im Browser kennt der Abspielkern die Spuren nicht; sie stehen in den Daten der Datei,
+  /// und der Server sucht die gewählte heraus
+  bool get _fromFile => !_caps.everything && _item.file.media != null;
+  bool get _canConvert => _serverConverts == true && !_item.file.isExtra;
+
+  /// Öffnet eine Fläche; solange sie offen ist, bleibt die Bedienung stehen.
+  Future<void> _panel(Future<void> Function() open) async {
     _hide?.cancel();
-    final file = _item.file;
-    await showTrackSheet(
+    await open();
+    _armHide();
+  }
+
+  void _pickAudio() => _panel(
+    () => showAudioPanel(
       context,
       player: _player,
       tracks: _tracks,
-      media: file.media,
-      // Im Browser kennt der Abspielkern die Spuren nicht; sie stehen in den Daten der
-      // Datei, und der Server sucht die gewählte heraus
-      fromFile: !_caps.everything && file.media != null,
-      converts: _serverConverts == true && !file.isExtra,
+      media: _item.file.media,
+      fromFile: _fromFile,
+      converts: _canConvert,
       audio: _audio,
-      burn: _burn,
       onAudio: (index) {
         _audio = index;
         _reopen();
       },
+    ),
+  );
+
+  void _pickSubtitles() => _panel(
+    () => showSubtitlePanel(
+      context,
+      player: _player,
+      tracks: _tracks,
+      media: _item.file.media,
+      fromFile: _fromFile,
+      converts: _canConvert,
+      burn: _burn,
       onBurn: (index) {
         _burn = index;
         _reopen();
       },
-    );
-    _armHide();
-  }
+    ),
+  );
 
-  Future<void> _pickQuality(MediaInfo media) async {
-    _hide?.cancel();
-    await showQualityPanel(context, media: media, onPick: _reopen);
-    _armHide();
+  void _openSettings() {
+    final media = _item.file.media;
+    final quality = _canConvert && media != null;
+    _panel(
+      () => showPlayerSettings(
+        context,
+        fit: _fit,
+        rate: _rate,
+        repeat: _repeat,
+        quality: quality
+            ? qualityName(context, context.app.settings.maxHeight ?? 0)
+            : null,
+        onFit: (fit) => setState(() => _fit = fit),
+        onRate: (rate) {
+          setState(() => _rate = rate);
+          _player.setRate(rate);
+        },
+        onRepeat: (on) => setState(() => _repeat = on),
+        onQuality: quality
+            ? () => showQualityPanel(context, media: media, onPick: _reopen)
+            : null,
+        info: _info,
+      ),
+    );
   }
 
   @override
@@ -491,7 +604,11 @@ class _PlayerPageState extends State<PlayerPage> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Video(controller: _video, controls: NoVideoControls),
+                Video(
+                  controller: _video,
+                  controls: NoVideoControls,
+                  fit: _fit.box,
+                ),
                 // Tippen auf das Bild blendet die Bedienung ein und aus
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -502,9 +619,22 @@ class _PlayerPageState extends State<PlayerPage> {
                   onDoubleTap: device.canFullscreen ? _fullscreen : null,
                 ),
                 if (_error == null && _buffering)
-                  const IgnorePointer(
+                  IgnorePointer(
                     child: Center(
-                      child: CircularProgressIndicator(color: Colors.white),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(color: Colors.white),
+                          // Vor dem ersten Bild einer Umwandlung kann es dauern
+                          if (!_plan.direct && _position == Duration.zero) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              context.l.playerPreparing,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 if (_error case final error?)
@@ -547,6 +677,12 @@ class _PlayerPageState extends State<PlayerPage> {
     final narrow = MediaQuery.sizeOf(context).width < 620;
     const white = Colors.white;
     const soft = Color(0xFFD9D9E0);
+    const time = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      color: white,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
 
     return Stack(
       fit: StackFit.expand,
@@ -637,11 +773,18 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                       const SizedBox(width: 12),
                     ],
-                    // Sperre und Fernseher kommen später
+                    // Sperre, SyncPlay und Fernseher kommen später
                     NotYet(
                       child: PlayerCircle(
                         icon: Icons.lock_outline,
                         label: l.lockScreen,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    NotYet(
+                      child: PlayerCircle(
+                        icon: Icons.groups_outlined,
+                        label: l.syncPlay,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -704,82 +847,26 @@ class _PlayerPageState extends State<PlayerPage> {
                           ),
                         ),
                 ),
-                SliderTheme(
-                  data: SliderThemeData(
-                    trackHeight: 5,
-                    activeTrackColor: skin.accent,
-                    inactiveTrackColor: white.withValues(alpha: .25),
-                    secondaryActiveTrackColor: white.withValues(alpha: .35),
-                    thumbColor: white,
-                    overlayColor: skin.accent.withValues(alpha: .35),
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 8,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 14,
-                    ),
-                    trackShape: const RoundedRectSliderTrackShape(),
-                  ),
-                  child: Slider(
-                    value: at,
-                    max: length > 0 ? length : 1,
-                    secondaryTrackValue: _buffer.inMilliseconds
-                        .toDouble()
-                        .clamp(0, length > 0 ? length : 1),
-                    semanticFormatterCallback: (v) =>
-                        _clock(Duration(milliseconds: v.round())),
-                    onChanged: length > 0
-                        ? (v) {
-                            setState(() => _dragging = v);
-                            _hide?.cancel();
-                          }
-                        : null,
-                    onChangeEnd: (v) {
-                      _seekTo(Duration(milliseconds: v.round()));
-                      setState(() => _dragging = null);
-                      _armHide();
-                    },
-                  ),
-                ),
-                const SizedBox(height: 6),
                 Row(
                   children: [
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text.rich(
-                          TextSpan(
-                            text:
-                                '${_clock(Duration(milliseconds: at.round()))} ',
-                            children: [
-                              TextSpan(
-                                text: '/ ${_clock(_duration)}',
-                                style: const TextStyle(
-                                  color: soft,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              if (_item.file.media?.chapterAt(at / 1000)
-                                  case (final number, final chapter)?)
-                                TextSpan(
-                                  text: chapter.title == null
-                                      ? '  ·  ${l.chapterNumber(number)}'
-                                      : '  ·  ${l.chapterNamed(number, chapter.title!)}',
-                                  style: const TextStyle(
-                                    color: soft,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: white,
-                          ),
-                        ),
-                      ),
+                    Text(
+                      _clock(Duration(milliseconds: at.round())),
+                      style: time,
+                    ),
+                    Expanded(child: _seekBar(at, length)),
+                    Text(
+                      '−${_clock(Duration(milliseconds: (length - at).round()))}',
+                      style: time.copyWith(color: soft),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    _chapterButton(
+                      Icons.skip_previous_rounded,
+                      l.chapterPrevious,
+                      -1,
                     ),
                     PlayerCircle(
                       icon: Icons.replay_10,
@@ -788,7 +875,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       size: 44,
                       onTap: () => _seekBy(-_skip),
                     ),
-                    SizedBox(width: narrow ? 12 : 26),
+                    SizedBox(width: narrow ? 6 : 12),
                     Semantics(
                       button: true,
                       label: _playing ? l.pause : l.play,
@@ -814,7 +901,7 @@ class _PlayerPageState extends State<PlayerPage> {
                         ),
                       ),
                     ),
-                    SizedBox(width: narrow ? 12 : 26),
+                    SizedBox(width: narrow ? 6 : 12),
                     PlayerCircle(
                       icon: Icons.forward_10,
                       label: l.forward10,
@@ -822,88 +909,85 @@ class _PlayerPageState extends State<PlayerPage> {
                       size: 44,
                       onTap: () => _seekBy(_skip),
                     ),
+                    _chapterButton(Icons.skip_next_rounded, l.chapterNext, 1),
+                    const SizedBox(width: 14),
                     Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (_serverConverts == true && !_item.file.isExtra)
-                            if (_item.file.media case final media?) ...[
-                              QualityButton(
-                                plan: _plan,
-                                onTap: () => _pickQuality(media),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                          PlayerCircle(
-                            icon: Icons.subtitles_outlined,
-                            label: l.audioAndSubs,
-                            onTap: _pickTracks,
-                          ),
-                          if (device.canFullscreen) ...[
-                            const SizedBox(width: 8),
-                            PlayerCircle(
-                              icon: device.isFullscreen
-                                  ? Icons.fullscreen_exit
-                                  : Icons.fullscreen,
-                              label: l.fullscreen,
-                              onTap: _fullscreen,
-                            ),
-                          ],
-                          if (_next case final next? when !narrow) ...[
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Material(
-                                color: white.withValues(alpha: .12),
-                                shape: const StadiumBorder(),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: _finishedEarly,
-                                  child: Container(
-                                    height: 40,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            switch (next.episode) {
-                                              final e? when e.name != null =>
-                                                l.episodeQuoted(
-                                                  e.number,
-                                                  e.name!,
-                                                ),
-                                              final e? => l.episodeShort(
-                                                e.number,
-                                              ),
-                                              null => '',
-                                            },
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w800,
-                                              color: white,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        const Icon(
-                                          Icons.skip_next_rounded,
-                                          size: 20,
-                                          color: white,
-                                        ),
-                                      ],
-                                    ),
+                      child: narrow
+                          ? const SizedBox.shrink()
+                          : Text(
+                              [
+                                if (_duration > Duration.zero)
+                                  l.playerEndsAt(
+                                    TimeOfDay.fromDateTime(
+                                      DateTime.now().add(
+                                        (_duration -
+                                                Duration(
+                                                  milliseconds: at.round(),
+                                                )) *
+                                            (1 / _rate),
+                                      ),
+                                    ).format(context),
                                   ),
-                                ),
+                                if (media?.chapterAt(at / 1000)
+                                    case (final number, final chapter)?)
+                                  chapter.title == null
+                                      ? l.chapterNumber(number)
+                                      : l.chapterNamed(number, chapter.title!),
+                              ].join('  ·  '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: soft,
                               ),
                             ),
-                          ],
-                        ],
+                    ),
+                    if (_next case final next? when !narrow) ...[
+                      Flexible(child: _nextButton(next)),
+                      const SizedBox(width: 8),
+                    ],
+                    NotYet(
+                      child: PlayerCircle(
+                        icon: Icons.favorite_border,
+                        label: l.favorite,
+                        clear: true,
                       ),
                     ),
+                    PlayerCircle(
+                      icon: Icons.closed_caption_outlined,
+                      label: l.mediaSubtitles,
+                      clear: true,
+                      onTap: _pickSubtitles,
+                    ),
+                    PlayerCircle(
+                      icon: Icons.music_note_outlined,
+                      label: l.mediaAudio,
+                      clear: true,
+                      onTap: _pickAudio,
+                    ),
+                    PlayerCircle(
+                      icon: Icons.settings_outlined,
+                      label: l.settings,
+                      clear: true,
+                      onTap: _openSettings,
+                    ),
+                    NotYet(
+                      child: PlayerCircle(
+                        icon: Icons.airplay,
+                        label: l.airPlay,
+                        clear: true,
+                      ),
+                    ),
+                    if (device.canFullscreen)
+                      PlayerCircle(
+                        icon: device.isFullscreen
+                            ? Icons.fullscreen_exit
+                            : Icons.fullscreen,
+                        label: l.fullscreen,
+                        clear: true,
+                        onTap: _fullscreen,
+                      ),
                   ],
                 ),
               ],
@@ -911,6 +995,145 @@ class _PlayerPageState extends State<PlayerPage> {
           ),
         ),
       ],
+    );
+  }
+
+  /// Leiste zum Spulen mit Puffer und Marken an den Kapitelanfängen.
+  Widget _seekBar(double at, double length) {
+    final skin = context.skin;
+    const white = Colors.white;
+    final chapters = _item.file.media?.chapters ?? const <Chapter>[];
+    // So weit rückt die Leiste von den Rändern ein (halbe Fläche um den Griff)
+    const inset = 14.0;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        SliderTheme(
+          data: SliderThemeData(
+            trackHeight: 4,
+            activeTrackColor: skin.accent,
+            inactiveTrackColor: white.withValues(alpha: .22),
+            secondaryActiveTrackColor: white.withValues(alpha: .45),
+            thumbColor: skin.accent,
+            overlayColor: skin.accent.withValues(alpha: .3),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: inset),
+            trackShape: const RoundedRectSliderTrackShape(),
+          ),
+          child: Slider(
+            value: at,
+            max: length > 0 ? length : 1,
+            secondaryTrackValue: _buffer.inMilliseconds.toDouble().clamp(
+              0,
+              length > 0 ? length : 1,
+            ),
+            semanticFormatterCallback: (v) =>
+                _clock(Duration(milliseconds: v.round())),
+            onChanged: length > 0
+                ? (v) {
+                    setState(() => _dragging = v);
+                    _hide?.cancel();
+                  }
+                : null,
+            onChangeEnd: (v) {
+              _seekTo(Duration(milliseconds: v.round()));
+              setState(() => _dragging = null);
+              _armHide();
+            },
+          ),
+        ),
+        if (length > 0 && chapters.length > 1)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: LayoutBuilder(
+                builder: (context, box) => Stack(
+                  children: [
+                    for (final c in chapters.skip(1))
+                      if (c.startS * 1000 < length)
+                        Positioned(
+                          left:
+                              inset +
+                              (box.maxWidth - 2 * inset) *
+                                  (c.startS * 1000 / length) -
+                              1,
+                          top: box.maxHeight / 2 - 6,
+                          child: Container(
+                            width: 2,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: white.withValues(alpha: .55),
+                              borderRadius: BorderRadius.circular(1),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Kapitel zurück oder vor; ohne Kapitel blass und ohne Wirkung.
+  Widget _chapterButton(IconData icon, String label, int step) {
+    final has = (_item.file.media?.chapters ?? const <Chapter>[]).isNotEmpty;
+    return Opacity(
+      opacity: has ? 1 : .4,
+      child: PlayerCircle(
+        icon: icon,
+        label: label,
+        clear: true,
+        size: 44,
+        onTap: has ? () => _chapter(step) : null,
+      ),
+    );
+  }
+
+  /// „F2 „Radikale Maßnahmen““ mit Pfeil: zur nächsten Folge.
+  Widget _nextButton(PlayItem next) {
+    final l = context.l;
+    return Material(
+      color: Colors.white.withValues(alpha: .12),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _finishedEarly,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  switch (next.episode) {
+                    final e? when e.name != null => l.episodeQuoted(
+                      e.number,
+                      e.name!,
+                    ),
+                    final e? => l.episodeShort(e.number),
+                    null => '',
+                  },
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.skip_next_rounded,
+                size: 20,
+                color: Colors.white,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

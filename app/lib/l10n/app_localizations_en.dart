@@ -256,6 +256,82 @@ class LEn extends L {
   String get homeLibraryEmpty => 'Nothing has been read in here yet.';
 
   @override
+  String get librariesIntro =>
+      'The folders the server reads. Rescan picks up new and changed files.';
+
+  @override
+  String removeFromContinue(String title) {
+    return 'Remove $title from Continue watching';
+  }
+
+  @override
+  String playerEndsAt(String time) {
+    return 'Ends at $time';
+  }
+
+  @override
+  String get aspectAuto => 'Automatic';
+
+  @override
+  String get aspectFill => 'Fill';
+
+  @override
+  String get aspectStretch => 'Stretch';
+
+  @override
+  String get playerAspect => 'Aspect ratio';
+
+  @override
+  String get playerSpeed => 'Speed';
+
+  @override
+  String get playerRepeat => 'Repeat';
+
+  @override
+  String get repeatOff => 'Off';
+
+  @override
+  String get repeatOn => 'Repeat title';
+
+  @override
+  String get playerInfo => 'Playback info';
+
+  @override
+  String get infoWay => 'Path';
+
+  @override
+  String get infoPicture => 'Picture';
+
+  @override
+  String get infoSound => 'Sound';
+
+  @override
+  String get infoContainer => 'Container';
+
+  @override
+  String get infoBuffered => 'Loaded ahead';
+
+  @override
+  String seconds(int count) {
+    return '$count s';
+  }
+
+  @override
+  String get chapterPrevious => 'Previous chapter';
+
+  @override
+  String get chapterNext => 'Next chapter';
+
+  @override
+  String get syncPlay => 'SyncPlay';
+
+  @override
+  String get favorite => 'Favourite';
+
+  @override
+  String get airPlay => 'AirPlay';
+
+  @override
   String get libraryAdd => 'Add library';
 
   @override
@@ -1114,6 +1190,23 @@ class LEn extends L {
   @override
   String get preferredSubtitlesHint =>
       'Turn on in this language if the file has them.';
+
+  @override
+  String get serverWait => 'Waiting for the server';
+
+  @override
+  String get serverWaitHint =>
+      'How long the player waits for the server to start a conversion. Without a graphics unit, 4K takes longer. Applies from the next film on.';
+
+  @override
+  String get playerPreparing => 'The server is preparing the film …';
+
+  @override
+  String get playbackBuffer => 'Buffer';
+
+  @override
+  String get playbackBufferHint =>
+      'How much the player loads ahead on this device. More helps with short network dropouts, not with Wi-Fi that is too slow, and uses more memory. Applies from the next film on.';
 
   @override
   String get languageOfFile => 'As in the file';

@@ -288,6 +288,26 @@ pub async fn continue_watching(
     ))
 }
 
+/// Nimmt einen Titel aus „Weiterschauen“: Die Stellen seiner Dateien beginnen wieder von
+/// vorn. Was gesehen ist, bleibt gesehen.
+pub async fn remove_continue(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(title): Path<i64>,
+) -> ApiResult<StatusCode> {
+    sqlx::query(
+        "UPDATE progress SET position_s = 0, updated_at = ?3
+         WHERE user_id = ?1 AND position_s > 0
+           AND file_id IN (SELECT id FROM files WHERE title_id = ?2)",
+    )
+    .bind(user.id)
+    .bind(title)
+    .bind(now())
+    .execute(&state.db)
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

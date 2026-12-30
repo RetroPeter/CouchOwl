@@ -8,6 +8,7 @@ import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import 'music_page.dart';
 import 'play_actions.dart';
+import 'settings_panels.dart' show say;
 
 /// Ohne Plakat steht der Name auf der Fläche.
 class PosterOrName extends StatelessWidget {
@@ -119,31 +120,8 @@ class ForYou extends StatelessWidget {
           ),
         ),
         // „Weiterschauen“ erscheint, sobald etwas angefangen ist
-        if (resume.isNotEmpty && context.app.settings.homeContinue) ...[
-          Padding(
-            padding: EdgeInsets.fromLTRB(edge, 36, edge, 14),
-            child: RowHeading(
-              l.continueWatching,
-              trailing: NotYet(
-                child: Text(
-                  l.edit,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: skin.accent,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          ResumeRow(
-            resume: resume,
-            titles: titles,
-            edge: edge,
-            compact: false,
-            onPlay: onPlay,
-          ),
-        ],
+        if (resume.isNotEmpty && context.app.settings.homeContinue)
+          _Continue(resume: resume, titles: titles, edge: edge, onPlay: onPlay),
         if (context.app.settings.homeMusic) HomeMusicRow(edge: edge),
       ],
     );
@@ -151,6 +129,82 @@ class ForYou extends StatelessWidget {
 }
 
 /// Die Reihe „Weiterschauen“: je angefangenem Titel eine Karte mit Bild, Stand und Rest.
+/// „Weiterschauen“ mit „Bearbeiten“: Dann trägt jede Kachel ein X, das den Titel aus der
+/// Reihe nimmt. Er verschwindet sofort; lehnt der Server ab, kommt er zurück.
+class _Continue extends StatefulWidget {
+  const _Continue({
+    required this.resume,
+    required this.titles,
+    required this.edge,
+    required this.onPlay,
+  });
+
+  final List<Resume> resume;
+  final List<TitleSummary> titles;
+  final double edge;
+  final Future<void> Function(int titleId, {int? fileId}) onPlay;
+
+  @override
+  State<_Continue> createState() => _ContinueState();
+}
+
+class _ContinueState extends State<_Continue> {
+  bool _editing = false;
+  final _removed = <int>{};
+
+  Future<void> _remove(int titleId) async {
+    setState(() => _removed.add(titleId));
+    try {
+      await context.app.session.api.delete<void>('/continue/$titleId');
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _removed.remove(titleId));
+      say(context, errorText(context, e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final resume = [
+      for (final r in widget.resume)
+        if (!_removed.contains(r.titleId)) r,
+    ];
+    if (resume.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(widget.edge, 36, widget.edge, 14),
+          child: RowHeading(
+            l.continueWatching,
+            trailing: TextButton(
+              onPressed: () => setState(() => _editing = !_editing),
+              style: TextButton.styleFrom(
+                foregroundColor: skin.accent,
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Text(_editing ? l.picturesDone : l.edit),
+            ),
+          ),
+        ),
+        ResumeRow(
+          resume: resume,
+          titles: widget.titles,
+          edge: widget.edge,
+          compact: false,
+          onPlay: widget.onPlay,
+          onRemove: _editing ? _remove : null,
+        ),
+      ],
+    );
+  }
+}
+
 class ResumeRow extends StatelessWidget {
   const ResumeRow({
     super.key,
@@ -159,6 +213,7 @@ class ResumeRow extends StatelessWidget {
     required this.edge,
     required this.compact,
     required this.onPlay,
+    this.onRemove,
   });
 
   final List<Resume> resume;
@@ -168,6 +223,9 @@ class ResumeRow extends StatelessWidget {
   /// Handy: Bild oben, Text darunter
   final bool compact;
   final Future<void> Function(int titleId, {int? fileId}) onPlay;
+
+  /// Beim Bearbeiten: nimmt einen Titel aus der Reihe; sonst `null`
+  final ValueChanged<int>? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +282,7 @@ class ResumeRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, color: skin.muted),
           );
-          return Semantics(
+          final card = Semantics(
             button: true,
             label: title.title,
             child: Material(
@@ -298,6 +356,29 @@ class ResumeRow extends StatelessWidget {
                       ),
               ),
             ),
+          );
+          final remove = onRemove;
+          if (remove == null) return card;
+          return Stack(
+            children: [
+              card,
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Material(
+                  color: Colors.black.withValues(alpha: .65),
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: IconButton(
+                    tooltip: l.removeFromContinue(title.title),
+                    onPressed: () => remove(title.id),
+                    icon: const Icon(Icons.close, size: 18),
+                    color: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),

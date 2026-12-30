@@ -12,9 +12,7 @@ import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import 'home_phone.dart';
 import 'home_sections.dart';
-import 'libraries_page.dart';
 import 'library_view.dart';
-import 'login_settings_page.dart';
 import 'music_page.dart';
 import 'play_actions.dart';
 import 'search_page.dart';
@@ -204,8 +202,14 @@ class _HomePageState extends State<HomePage> {
         if (phone) (l.navWatchlist, () => select(_watchlist)),
         (l.settings, () => _open(const SettingsPage())),
         if (user.isAdmin) ...[
-          (l.menuLibraries, () => _open(const LibrariesPage())),
-          (l.loginSettingsTitle, () => _open(const LoginSettingsPage())),
+          (
+            l.menuLibraries,
+            () => _open(const SettingsAreaPage(SettingsArea.libraries)),
+          ),
+          (
+            l.loginSettingsTitle,
+            () => _open(const SettingsAreaPage(SettingsArea.loginPage)),
+          ),
         ],
         (
           l.logout,
@@ -369,8 +373,11 @@ class _HomePageState extends State<HomePage> {
                                   : l.homeNoLibrariesUser,
                               action: user.isAdmin
                                   ? FilledButton(
-                                      onPressed: () =>
-                                          _open(const LibrariesPage()),
+                                      onPressed: () => _open(
+                                        const SettingsAreaPage(
+                                          SettingsArea.libraries,
+                                        ),
+                                      ),
                                       child: Text(l.libraryAdd),
                                     )
                                   : null,
