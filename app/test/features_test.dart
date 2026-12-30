@@ -1032,8 +1032,65 @@ void main() {
       await settle(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(MiniPlayer), findsOneWidget);
+      // Ein Film beginnt: Die Musik endet, die Tasten steuern den Film
+      var filmPlaying = true;
+      Duration? filmAt;
+      final film = VideoRemote(
+        play: () => filmPlaying = true,
+        pause: () => filmPlaying = false,
+        seek: (to) => filmAt = to,
+      );
+      await tester.runAsync(() => MusicControls.showVideo(film));
+      await settle(tester);
+      expect(player.current, isNull);
+      expect(find.byType(MiniPlayer), findsNothing);
+      MusicControls.updateVideo(
+        film,
+        title: 'Akte X',
+        subtitle: 'Staffel 1 · Folge 2',
+        playing: true,
+        position: const Duration(minutes: 5),
+        duration: const Duration(minutes: 45),
+      );
+      expect(controls.mediaItem.value?.title, 'Akte X');
+      expect(controls.playbackState.value.playing, isTrue);
+      await tester.runAsync(controls.pause);
+      expect(filmPlaying, isFalse);
+      await tester.runAsync(controls.play);
+      expect(filmPlaying, isTrue);
+      await tester.runAsync(() => controls.seek(const Duration(minutes: 10)));
+      expect(filmAt, const Duration(minutes: 10));
+      // Film zu: Tasten und Kontrollzentrum werden frei
+      MusicControls.hideVideo(film);
+      expect(controls.playbackState.value.playing, isFalse);
+      filmPlaying = false;
+      await tester.runAsync(controls.play);
+      expect(filmPlaying, isFalse);
+      expect(player.current, isNull);
+      expect(tester.takeException(), isNull);
     });
   }
+
+  appTest('Musik beenden: X an der Leiste', (tester) async {
+    final controls = MusicControls.following(MusicPlayer.instance);
+    addTearDown(controls.detach);
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.text('Musik').first);
+    await settle(tester);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Blaue Stunde, Vektor 84').first);
+    await settle(tester);
+    await settle(tester);
+    await tester.tap(find.text('Spiegelsee'));
+    await settle(tester);
+    expect(find.byType(MiniPlayer), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Musik beenden'));
+    await settle(tester);
+    expect(MusicPlayer.instance.current, isNull);
+    expect(find.byType(MiniPlayer), findsNothing);
+    expect(controls.playbackState.value.playing, isFalse);
+    expect(tester.takeException(), isNull);
+  });
 
   appTest('Favoriten auf der Startseite, Lieblingslieder und Playlists', (
     tester,

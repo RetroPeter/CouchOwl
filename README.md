@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.0.9). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.1.0). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -50,7 +50,7 @@
 - **Musik:** eigene Bibliothek, Alben und Künstler aus den Angaben in den Dateien (zum Beispiel
   von MusicBrainz Picard eingetragen), Warteschlange, Zufall. In den Apps läuft sie im
   Hintergrund weiter, mit Bedienung auf dem Sperrbildschirm und im Kontrollzentrum (auf iPhone
-  und iPad ohne OGG und Opus).
+  und iPad ohne OGG und Opus). Ein X an der Musikleiste beendet die Musik.
 - **Suche über alles:** Filme, Serien, Folgen, Personen, Alben und Stücke.
 - **Trailer, Kapitel und Extras:** Trailer neben dem Film oder aus dem Netz, Sprung zu einem
   Kapitel, Zusatzmaterial aus den üblichen Ordnern (`Trailers`, `Featurettes` …).
@@ -59,6 +59,7 @@
   um, was der Browser nicht kennt: den Ton (DTS, TrueHD, Dolby), die Verpackung oder das Bild,
   mit Wahl von Tonspur, Qualität und Untertiteln (Textuntertitel als WebVTT, Bilduntertitel
   eingebrannt). Fassung, Ton und Untertitel lassen sich schon auf der Titelseite vorwählen.
+  In den Apps steuern Kopfhörertasten und Kontrollzentrum auch den laufenden Film.
 - **Favoriten und Playlists:** Titel und Lieder mit Herz, eigene Playlists je Konto,
   Liedtexte (auch zeitgenau aus `.lrc`-Dateien), Wiederholen eines Stücks oder der Liste.
 - **Bilder wählen:** Cover, Hintergrundbild und ein Cover je Staffel aus allem, was TMDB und

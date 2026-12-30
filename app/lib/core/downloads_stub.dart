@@ -20,6 +20,8 @@ class _None extends Downloads {
   @override
   Future<void> add(DownloadItem item, String url) async {}
   @override
+  Future<void> resume(int fileId) async {}
+  @override
   Future<void> remove(int fileId) async {}
   @override
   Future<void> removeAll() async {}

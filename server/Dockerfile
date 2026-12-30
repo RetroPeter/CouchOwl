@@ -2,8 +2,8 @@
 # Kontext ist das Wurzelverzeichnis des Repos: docker build -f server/Dockerfile .
 
 # Flutter fest auf die Version, mit der die App entwickelt wird (pubspec.lock passt dazu)
-FROM debian:bookworm-slim AS web
-ARG FLUTTER_VERSION=3.50.3
+FROM debian:trixie-slim AS web
+ARG FLUTTER_VERSION=3.50.4
 RUN apt-get update && apt-get install -y --no-install-recommends git curl unzip xz-utils ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git /flutter
@@ -16,7 +16,7 @@ COPY app ./
 # Ohne CDN: Schriften und CanvasKit kommen vom eigenen Server, nichts von Google
 RUN flutter build web --release --no-web-resources-cdn --no-wasm-dry-run
 
-FROM rust:1-bookworm AS build
+FROM rust:1-trixie AS build
 WORKDIR /src
 # Abhängigkeiten zuerst holen, damit sie im Cache bleiben, solange sich Cargo.lock nicht ändert.
 COPY server/Cargo.toml server/Cargo.lock ./
@@ -36,7 +36,7 @@ RUN --mount=type=secret,id=tvdb_key,required=false \
 # (VAAPI, darüber auch Quick Sync) und für AMD lädt ffmpeg erst bei Bedarf, deshalb stehen
 # sie eigens da.
 # Die Grundbibliotheken (glibc, libgcc, libstdc++) bringt das Abbild unten selbst mit.
-FROM debian:bookworm-slim AS ffmpeg
+FROM debian:trixie-slim AS ffmpeg
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg intel-media-va-driver i965-va-driver mesa-va-drivers \
     && rm -rf /var/lib/apt/lists/* \
@@ -49,7 +49,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && cp /usr/bin/ffmpeg /usr/bin/ffprobe /out/
 
 # distroless: nur glibc und Zertifikate, kein Paketmanager, keine Shell.
-FROM gcr.io/distroless/cc-debian12:nonroot
+FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=ffmpeg /out/ffprobe /out/ffmpeg /usr/bin/
 COPY --from=ffmpeg /out/lib /opt/ffmpeg/lib
 COPY --from=ffmpeg /out/dri /opt/ffmpeg/dri

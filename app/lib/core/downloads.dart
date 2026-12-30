@@ -127,6 +127,9 @@ abstract class Downloads extends ChangeNotifier {
   /// Beginnt einen Download über den signierten Link `url` (vollständige Adresse).
   Future<void> add(DownloadItem item, String url);
 
+  /// Setzt einen pausierten Download dort fort, wo er stand
+  Future<void> resume(int fileId);
+
   Future<void> remove(int fileId);
   Future<void> removeAll();
 

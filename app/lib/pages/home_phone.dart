@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../core/media.dart';
@@ -47,68 +45,66 @@ class BottomNav extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height / 2),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            height: height,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            color: skin.panel.withValues(alpha: .84),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                for (final (i, (label, icon, works)) in items.indexed)
-                  if (i == selected)
-                    Semantics(
-                      selected: true,
-                      button: true,
-                      child: Container(
-                        height: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: ShapeDecoration(
-                          color: skin.text,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: 19, color: skin.background),
-                            const SizedBox(width: 7),
-                            Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: skin.background,
-                              ),
+        // Getönte Scheibe ohne Weichzeichner (Milchglas Stufe 1): kostet beim Scrollen nichts
+        child: Container(
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          color: skin.panel.withValues(alpha: .92),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final (i, (label, icon, works)) in items.indexed)
+                if (i == selected)
+                  Semantics(
+                    selected: true,
+                    button: true,
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: ShapeDecoration(
+                        color: skin.text,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 19, color: skin.background),
+                          const SizedBox(width: 7),
+                          Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: skin.background,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    )
-                  else if (works)
-                    Semantics(
-                      button: true,
-                      label: label,
-                      child: InkWell(
-                        onTap: () => onSelect(i),
-                        customBorder: const StadiumBorder(),
-                        child: SizedBox(
-                          width: 50,
-                          height: 52,
-                          child: Icon(icon, size: 22, color: skin.muted),
-                        ),
-                      ),
-                    )
-                  else
-                    NotYet(
+                    ),
+                  )
+                else if (works)
+                  Semantics(
+                    button: true,
+                    label: label,
+                    child: InkWell(
+                      onTap: () => onSelect(i),
+                      customBorder: const StadiumBorder(),
                       child: SizedBox(
                         width: 50,
                         height: 52,
                         child: Icon(icon, size: 22, color: skin.muted),
                       ),
                     ),
-              ],
-            ),
+                  )
+                else
+                  NotYet(
+                    child: SizedBox(
+                      width: 50,
+                      height: 52,
+                      child: Icon(icon, size: 22, color: skin.muted),
+                    ),
+                  ),
+            ],
           ),
         ),
       ),

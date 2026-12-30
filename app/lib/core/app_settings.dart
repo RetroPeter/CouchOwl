@@ -50,6 +50,7 @@ class AppSettings extends ChangeNotifier {
   static const _appearanceKey = 'appearance';
   static const _localeKey = 'locale';
   static const _glowKey = 'glow_strength';
+  static const _oledGlowKey = 'glow_strength_oled';
   static const _accentKey = 'accent';
   static const _titleColorKey = 'title_color';
   static const _autoplayKey = 'autoplay_next';
@@ -103,6 +104,7 @@ class AppSettings extends ChangeNotifier {
     _appearanceKey,
     _localeKey,
     _glowKey,
+    _oledGlowKey,
     _accentKey,
     _titleColorKey,
     _autoplayKey,
@@ -144,8 +146,11 @@ class AppSettings extends ChangeNotifier {
     return code == null || code.isEmpty ? null : Locale(code);
   }
 
-  /// Stärke des Farbscheins von 0 (aus) bis 1
-  double get glow => (_prefs.getDouble(_glowKey) ?? defaultGlow).clamp(0, 1);
+  /// Stärke des Farbscheins von 0 (aus) bis 1. OLED hat einen eigenen Wert, der bei 0
+  /// beginnt, damit der Grund dort ganz schwarz bleibt.
+  double get glow => appearance == Appearance.oled
+      ? (_prefs.getDouble(_oledGlowKey) ?? 0).clamp(0, 1)
+      : (_prefs.getDouble(_glowKey) ?? defaultGlow).clamp(0, 1);
 
   /// Nummer der festen Akzentfarbe in `Skin.accents`
   int get accent => _prefs.getInt(_accentKey) ?? 0;
@@ -210,8 +215,7 @@ class AppSettings extends ChangeNotifier {
     final rows = HomeRow.values.asNameMap();
     final listed = <HomeRow, bool>{
       for (final name in saved ?? const <String>[])
-        if (rows[name.replaceFirst('-', '')] case final row?)
-          row: !name.startsWith('-'),
+        ?rows[name.replaceFirst('-', '')]: !name.startsWith('-'),
     };
     bool before(HomeRow row) => switch (row) {
       HomeRow.continueWatching => _prefs.getBool(_homeContinueKey) ?? true,
@@ -289,7 +293,8 @@ class AppSettings extends ChangeNotifier {
   bool get sameOnAllDevices => _prefs.getBool(_syncKey) ?? false;
 
   Future<void> setTitleColor(bool value) => _set(_titleColorKey, value);
-  Future<void> setGlow(double value) => _set(_glowKey, value);
+  Future<void> setGlow(double value) =>
+      _set(appearance == Appearance.oled ? _oledGlowKey : _glowKey, value);
   Future<void> setAccent(int index) => _set(_accentKey, index);
   Future<void> setAppearance(Appearance value) =>
       _set(_appearanceKey, value.name);
@@ -370,6 +375,7 @@ class AppSettings extends ChangeNotifier {
         // Der Farbschein kann als ganze Zahl ankommen
         if (const [
               _glowKey,
+              _oledGlowKey,
               _textScaleKey,
               _homeDimKey,
               _homeBlurKey,
@@ -398,8 +404,7 @@ class AppSettings extends ChangeNotifier {
     await _send({
       _syncKey: on,
       if (on)
-        for (final key in _shared)
-          if (_prefs.get(key) case final value?) key: value,
+        for (final key in _shared) key: ?_prefs.get(key),
     });
   }
 }

@@ -589,6 +589,9 @@ class LDe extends L {
   }
 
   @override
+  String get taskThumbs => 'Plakate verkleinern';
+
+  @override
   String get taskSegments => 'Intro und Abspann suchen';
 
   @override
@@ -856,6 +859,9 @@ class LDe extends L {
 
   @override
   String get castNone => 'Keine Besetzung vorhanden';
+
+  @override
+  String get musicEnd => 'Musik beenden';
 
   @override
   String get libraryAdd => 'Bibliothek anlegen';
@@ -1142,7 +1148,8 @@ class LDe extends L {
   String get glowStrength => 'Stärke des Farbscheins';
 
   @override
-  String get glowStrengthHint => 'Bei OLED automatisch schwach';
+  String get glowStrengthHint =>
+      'OLED hat einen eigenen Wert, von Haus aus aus';
 
   @override
   String get fixedAccent => 'Feste Akzentfarbe';

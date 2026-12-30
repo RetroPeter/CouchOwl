@@ -1,13 +1,19 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show ResponseType;
 import 'package:flutter/material.dart';
 
+import '../core/api_exception.dart';
 import '../core/scope.dart';
 import '../theme/skin.dart';
 
 /// Bild vom Server, das eine Anmeldung braucht. Lädt über die [Api], damit ein abgelaufenes
 /// Zugriffstoken unterwegs erneuert wird; das kann `Image.network` nicht.
+///
+/// Fragt die Größenstufe an, die zur Fläche passt (`?w=…`): Plakate, Hintergrundbilder,
+/// Folgenbilder und Staffel-Cover kommen dann verkleinert vom Server, andere Bilder
+/// unverändert.
 class ApiImage extends StatefulWidget {
   const ApiImage(
     this.path, {
@@ -42,8 +48,14 @@ class ApiImage extends StatefulWidget {
   State<ApiImage> createState() => _ApiImageState();
 }
 
+/// Breiten, die der Server verkleinert (`thumbs.rs`); darüber kommt das Original
+const _widths = [300, 500, 800, 1280, 1920];
+
 class _ApiImageState extends State<ApiImage> {
-  late Future<Uint8List?> _bytes = _load();
+  Future<Uint8List?>? _bytes;
+
+  /// Angefragte Breite; `null` = Original
+  int? _width;
 
   @override
   void initState() {
@@ -68,11 +80,32 @@ class _ApiImageState extends State<ApiImage> {
     if (old.path != widget.path) _bytes = _load();
   }
 
+  /// Kleinste Stufe, die die Fläche in Bildpunkten des Geräts füllt. Die längere Seite
+  /// zählt, damit auch ein zugeschnittenes Bild (`BoxFit.cover`) scharf bleibt.
+  int? _widthFor(BoxConstraints c) {
+    final side = [
+      c.maxWidth,
+      c.maxHeight,
+    ].where((v) => v.isFinite).fold(0.0, math.max);
+    if (side == 0) return null;
+    final px = side * MediaQuery.devicePixelRatioOf(context);
+    for (final w in _widths) {
+      if (w >= px) return w;
+    }
+    return null;
+  }
+
+  String get _path => switch (_width) {
+    null => widget.path,
+    final w => '${widget.path}${widget.path.contains('?') ? '&' : '?'}w=$w',
+  };
+
   Future<Uint8List?> _load() {
     final api = context.app.session.api;
-    final key = '${api.baseUrl}${widget.path}';
+    final path = _path;
+    final key = '${api.baseUrl}$path';
     final cached = ApiImage._cache.remove(key);
-    final bytes = cached ?? _fetch(key);
+    final bytes = cached ?? _fetch(key, path);
     // Wieder hinten anstellen: zuletzt benutzt bleibt am längsten
     ApiImage._cache[key] = bytes;
     if (ApiImage._cache.length > ApiImage._maxEntries) {
@@ -81,24 +114,49 @@ class _ApiImageState extends State<ApiImage> {
     return bytes;
   }
 
-  Future<Uint8List?> _fetch(String key) async {
-    try {
-      final data = await context.app.session.api.request<List<int>>(
-        'GET',
-        widget.path,
-        type: ResponseType.bytes,
-      );
-      return Uint8List.fromList(data);
-    } catch (_) {
-      // Fehlendes Bild oder kein Netz: nicht merken, beim nächsten Mal neu versuchen
-      ApiImage._cache.remove(key);
-      return null;
+  Future<Uint8List?> _fetch(String key, String path) async {
+    final api = context.app.session.api;
+    // Ein zweiter Versuch fängt kurze Aussetzer ab, wenn viele Bilder zugleich laden
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final data = await api.request<List<int>>(
+          'GET',
+          path,
+          type: ResponseType.bytes,
+        );
+        return Uint8List.fromList(data);
+      } on ApiException catch (e) {
+        // Nur ohne Antwort oder bei Serverfehlern lohnt ein zweiter Versuch; ein fehlendes
+        // Bild (404) bleibt fehlend
+        final retry = e.status == null || e.status! >= 500;
+        if (attempt > 0 || !retry || !mounted) break;
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!mounted) break;
+      } on Object {
+        break;
+      }
     }
+    // Fehlendes Bild oder kein Netz: nicht merken, beim nächsten Mal neu versuchen
+    ApiImage._cache.remove(key);
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final fallback = widget.fallback ?? ColoredBox(color: context.skin.panel);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = _widthFor(constraints);
+        if (_bytes == null || width != _width) {
+          _width = width;
+          _bytes = _load();
+        }
+        return _image(fallback);
+      },
+    );
+  }
+
+  Widget _image(Widget fallback) {
     return FutureBuilder(
       future: _bytes,
       builder: (context, snapshot) => switch (snapshot.data) {

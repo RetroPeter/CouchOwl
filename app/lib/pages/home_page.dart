@@ -162,14 +162,41 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _play(int titleId, {int? fileId}) async {
     await playTitle(context, titleId, fileId: fileId);
-    if (mounted) await _reload();
+    if (mounted) await _refreshTitle(titleId);
   }
 
   Future<void> _toggleWatchlist(TitleSummary title) async {
     await putTitleState(context, title.id, 'watchlist', {
       'on': !title.watchlist,
     });
-    if (mounted) await _reload();
+    if (mounted) await _refreshTitle(title.id);
+  }
+
+  /// Nach Abspielen, Merkliste oder Filmseite hat sich nur dieser Titel geändert: ihn und
+  /// „Weiterschauen“ neu holen statt der ganzen Liste. Klappt das nicht, alles neu laden.
+  Future<void> _refreshTitle(int id) async {
+    final api = context.app.session.api;
+    try {
+      final current = await _content;
+      final (one, resumeList) = await (
+        api.get<Json>('/titles/$id'),
+        api.get<List<dynamic>>('/continue'),
+      ).wait;
+      final fresh = TitleDetail.fromJson(one);
+      final titles = [for (final t in current.titles) t.id == id ? fresh : t];
+      _known = titles;
+      if (!mounted) return;
+      setState(() {
+        _content = Future.value((
+          libraries: current.libraries,
+          titles: titles,
+          hero: current.hero?.id == id ? fresh : current.hero,
+          resume: [for (final r in resumeList) Resume.fromJson(r as Json)],
+        ));
+      });
+    } on Object {
+      if (mounted) await _reload();
+    }
   }
 
   Future<void> _reload() async {
@@ -189,8 +216,14 @@ class _HomePageState extends State<HomePage> {
     if (mounted) await _reload();
   }
 
-  void _openTitle(TitleSummary title, List<TitleSummary> all) =>
-      _open(TitlePage(title.id, library: all));
+  Future<void> _openTitle(TitleSummary title, List<TitleSummary> all) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TitlePage(title.id, library: all),
+      ),
+    );
+    if (mounted) await _refreshTitle(title.id);
+  }
 
   @override
   Widget build(BuildContext context) {

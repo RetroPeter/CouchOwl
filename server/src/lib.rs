@@ -15,6 +15,7 @@ pub mod segments;
 pub mod sidecar;
 pub mod state;
 pub mod throttle;
+pub mod thumbs;
 pub mod transcode;
 pub mod wall;
 pub mod web;

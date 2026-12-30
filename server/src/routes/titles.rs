@@ -7,7 +7,7 @@ use crate::routes::playback::Target;
 use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, Query, Request, State};
-use axum::http::{HeaderValue, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -41,29 +41,38 @@ pub struct TitleSummary {
     favorite: bool,
 }
 
-const SUMMARY: &str =
-    "SELECT id, library_id, kind, title, year, age, runtime_min, color, genres, added_at,
-    (poster IS NOT NULL OR poster_dl IS NOT NULL) AS has_poster,
-    (backdrop IS NOT NULL OR backdrop_dl IS NOT NULL) AS has_backdrop,
-    plot IS NOT NULL AS has_plot,
-    (SELECT MAX(json_extract(f.probe, '$.video.width')) FROM files f
-      WHERE f.title_id = titles.id) AS video_width,
-    (SELECT MAX(json_extract(f.probe, '$.video.height')) FROM files f
-      WHERE f.title_id = titles.id) AS video_height,
-    CASE kind WHEN 'show' THEN
-        EXISTS (SELECT 1 FROM files f WHERE f.title_id = titles.id)
-        AND NOT EXISTS (SELECT 1 FROM files f WHERE f.title_id = titles.id
-            AND NOT EXISTS (SELECT 1 FROM files g JOIN progress p
-                ON p.file_id = g.id AND p.user_id = ?1 AND p.seen
-                WHERE g.episode_id = f.episode_id))
-    ELSE EXISTS (SELECT 1 FROM files f JOIN progress p
-        ON p.file_id = f.id AND p.user_id = ?1 AND p.seen WHERE f.title_id = titles.id)
-    END AS seen,
-    EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = titles.id AND w.user_id = ?1)
-        AS watchlist,
-    EXISTS (SELECT 1 FROM favorites v WHERE v.title_id = titles.id AND v.user_id = ?1)
-        AS favorite
-    FROM titles";
+/// Eckdaten der Titel samt Stand des angemeldeten Benutzers (`?1`). Gesehen zählt Folgen je
+/// Titel in einem Durchgang statt Titel für Titel; `one` beschränkt das auf den Titel `?2`.
+fn summary(one: bool) -> String {
+    let (files, seen) = if one {
+        ("WHERE title_id = ?2", "AND f.title_id = ?2")
+    } else {
+        ("", "")
+    };
+    format!(
+        "SELECT titles.id, library_id, kind, title, year, age, runtime_min, color, genres,
+        added_at,
+        (poster IS NOT NULL OR poster_dl IS NOT NULL) AS has_poster,
+        (backdrop IS NOT NULL OR backdrop_dl IS NOT NULL) AS has_backdrop,
+        plot IS NOT NULL AS has_plot,
+        video_width, video_height,
+        -- Serie: jede Folge mit mindestens einer gesehenen Datei; Film: eine Datei gesehen
+        CASE kind WHEN 'show' THEN COALESCE(n.eps > 0 AND n.loose = 0 AND s.eps = n.eps, 0)
+        ELSE COALESCE(s.files > 0, 0) END AS seen,
+        EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = titles.id AND w.user_id = ?1)
+            AS watchlist,
+        EXISTS (SELECT 1 FROM favorites v WHERE v.title_id = titles.id AND v.user_id = ?1)
+            AS favorite
+        FROM titles
+        LEFT JOIN (SELECT title_id, COUNT(DISTINCT episode_id) AS eps,
+                MAX(episode_id IS NULL) AS loose FROM files {files} GROUP BY title_id) n
+            ON n.title_id = titles.id
+        LEFT JOIN (SELECT f.title_id, COUNT(DISTINCT f.episode_id) AS eps, COUNT(*) AS files
+                FROM progress p JOIN files f ON f.id = p.file_id
+                WHERE p.user_id = ?1 AND p.seen {seen} GROUP BY f.title_id) s
+            ON s.title_id = titles.id"
+    )
+}
 
 #[derive(Deserialize)]
 pub struct ListQuery {
@@ -77,8 +86,9 @@ pub async fn list(
 ) -> ApiResult<Json<Vec<TitleSummary>>> {
     Ok(Json(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "{SUMMARY} WHERE missing_since IS NULL AND (?2 IS NULL OR library_id = ?2) AND {}
+            "{} WHERE missing_since IS NULL AND (?2 IS NULL OR library_id = ?2) AND {}
              ORDER BY title COLLATE NOCASE, year",
+            summary(false),
             user.sees_title("titles")
         )))
         .bind(user.id)
@@ -206,7 +216,8 @@ pub async fn get_one(
 ) -> ApiResult<Json<TitleDetail>> {
     let db = &state.db;
     let summary: TitleSummary = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{SUMMARY} WHERE id = ?2 AND missing_since IS NULL AND {}",
+        "{} WHERE titles.id = ?2 AND missing_since IS NULL AND {}",
+        summary(true),
         user.sees_title("titles")
     )))
     .bind(user.id)
@@ -387,7 +398,11 @@ pub async fn serve(
     let (library, Some(path)) = found.ok_or_else(missing)? else {
         return Err(missing());
     };
-    let file: PathBuf = state.cfg.media_dir.join(library).join(path);
+    serve_file(state.cfg.media_dir.join(library).join(path), req, cache).await
+}
+
+async fn serve_file(file: PathBuf, req: Request, cache: &'static str) -> ApiResult<Response> {
+    let missing = || ApiError::not_found("not_found");
     // Große Stücke: Bei einem 4K-Film mit 60 Mbit/s wären es mit der Vorgabe (64 KB) über
     // hundert Schreibvorgänge je Sekunde, die auf einer schwachen NAS Rechenzeit kosten
     let mut response = ServeFile::new(file)
@@ -396,7 +411,8 @@ pub async fn serve(
         .await
         .map_err(|_| ApiError::INTERNAL)?
         .into_response();
-    if !response.status().is_success() {
+    // 304: Der Browser hat das Bild schon und darf es weiter zeigen; das ist kein Fehler
+    if !(response.status().is_success() || response.status() == StatusCode::NOT_MODIFIED) {
         return Err(missing());
     }
     response
@@ -443,7 +459,51 @@ async fn title_image(
             stored,
         )
     });
-    local_or_stored(state, found, req).await
+    local_or_stored(state, found, req, Some((column, id))).await
+}
+
+/// Verkleinert alle Plakate vorab in die Kachelgrößen und entfernt die Fassungen von
+/// Titeln, Folgen und Staffeln, die es nicht mehr gibt. Was schon da ist, kostet nur einen
+/// Blick auf das Original.
+pub async fn prepare_thumbs(state: &AppState, progress: impl Fn(i64, i64)) -> ApiResult<()> {
+    type Row = (
+        i64,
+        String,
+        Option<String>,
+        Option<String>,
+        sqlx::types::Json<Vec<String>>,
+    );
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT t.id, l.path, t.poster, t.poster_dl, t.locked FROM titles t
+         JOIN libraries l ON l.id = t.library_id
+         WHERE t.missing_since IS NULL AND (t.poster IS NOT NULL OR t.poster_dl IS NOT NULL)",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let total = rows.len() as i64;
+    progress(0, total);
+    for (done, (id, library, local, stored, locked)) in rows.into_iter().enumerate() {
+        let local = beside_file(local, stored.as_deref(), &locked, "cover");
+        if let Some(source) = image_source(state, (library, local, stored)) {
+            crate::thumbs::ensure_all(state, "poster", id, &source, &crate::thumbs::POSTER_AHEAD)
+                .await;
+        }
+        progress(done as i64 + 1, total);
+    }
+    for (kind, ids) in [
+        ("poster", "SELECT id FROM titles"),
+        ("backdrop", "SELECT id FROM titles"),
+        ("thumb", "SELECT id FROM episodes"),
+        ("season", "SELECT title_id * 1000 + season FROM season_art"),
+    ] {
+        let known = sqlx::query_scalar::<_, i64>(ids)
+            .fetch_all(&state.db)
+            .await?
+            .into_iter()
+            .collect();
+        crate::thumbs::sweep(state, kind, &known).await;
+    }
+    Ok(())
 }
 
 fn file_name(path: String) -> String {
@@ -470,19 +530,40 @@ fn beside_file(
     local.filter(|_| !picked)
 }
 
+/// Pfad des Bilds aus (Bibliothek, Bild neben der Datei, geholtes Bild): das neben der
+/// Datei, sonst das geholte
+pub(crate) fn image_source(
+    state: &AppState,
+    (library, local, stored): (String, Option<String>, Option<String>),
+) -> Option<PathBuf> {
+    match (local, stored) {
+        (Some(local), _) => Some(state.cfg.media_dir.join(library).join(local)),
+        (None, Some(stored)) => Some(crate::meta::images::dir(state).join(stored)),
+        (None, None) => None,
+    }
+}
+
+/// Liefert das Bild, mit `?w=…` verkleinert (`thumbs.rs`). `key`: Art und Nummer, unter
+/// der die verkleinerten Fassungen liegen; ohne `key` immer das Original.
 pub(super) async fn local_or_stored(
     state: &AppState,
     found: Option<(String, Option<String>, Option<String>)>,
     req: Request,
+    key: Option<(&'static str, i64)>,
 ) -> ApiResult<Response> {
-    match found {
-        Some((library, None, Some(stored))) => {
-            let _ = library;
-            super::metadata::serve_stored(state, &stored, req, IMAGE_CACHE).await
+    let source = found
+        .and_then(|f| image_source(state, f))
+        .ok_or_else(|| ApiError::not_found("not_found"))?;
+    let file = match (key, crate::thumbs::width(req.uri().query())) {
+        (Some((kind, id)), Some(width)) => {
+            // Lässt sich das Original nicht verkleinern, geht es unverändert hinaus
+            crate::thumbs::ensure(state, kind, id, &source, width)
+                .await
+                .unwrap_or(source)
         }
-        Some((library, local, _)) => serve(state, Some((library, local)), req, IMAGE_CACHE).await,
-        None => Err(ApiError::not_found("not_found")),
-    }
+        _ => source,
+    };
+    serve_file(file, req, IMAGE_CACHE).await
 }
 
 pub async fn poster(
@@ -519,7 +600,7 @@ pub async fn episode_thumb(
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
-    local_or_stored(&state, found, req).await
+    local_or_stored(&state, found, req, Some(("thumb", id))).await
 }
 
 /// Die Mediendatei selbst, unverändert (Direct Play). Zugang mit Anmeldung oder mit einer

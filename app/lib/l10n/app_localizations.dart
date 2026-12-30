@@ -1084,6 +1084,12 @@ abstract class L {
   /// **'Täglich {hour}:00'**
   String dailyAt(int hour);
 
+  /// No description provided for @taskThumbs.
+  ///
+  /// In de, this message translates to:
+  /// **'Plakate verkleinern'**
+  String get taskThumbs;
+
   /// No description provided for @taskSegments.
   ///
   /// In de, this message translates to:
@@ -1569,6 +1575,12 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Keine Besetzung vorhanden'**
   String get castNone;
+
+  /// No description provided for @musicEnd.
+  ///
+  /// In de, this message translates to:
+  /// **'Musik beenden'**
+  String get musicEnd;
 
   /// No description provided for @libraryAdd.
   ///
@@ -2095,7 +2107,7 @@ abstract class L {
   /// No description provided for @glowStrengthHint.
   ///
   /// In de, this message translates to:
-  /// **'Bei OLED automatisch schwach'**
+  /// **'OLED hat einen eigenen Wert, von Haus aus aus'**
   String get glowStrengthHint;
 
   /// No description provided for @fixedAccent.

@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.0.9). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.1.0). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -48,7 +48,7 @@
 - **Music:** its own library, albums and artists from the tags in the files (for example
   written by MusicBrainz Picard), queue, shuffle. In the apps it keeps playing in the
   background, with controls on the lock screen and in the control centre (on iPhone and iPad
-  without OGG and Opus).
+  without OGG and Opus). An X on the music bar stops the music.
 - **Search across everything:** movies, shows, episodes, people, albums and tracks.
 - **Trailers, chapters and extras:** trailer next to the movie or from the internet, jump to a
   chapter, bonus material from the usual folders (`Trailers`, `Featurettes` …).
@@ -57,7 +57,8 @@
 - **Playback without conversion (direct play):** the file reaches the device unchanged. The app
   plays it with a built-in playback engine, with a choice of audio track and subtitles. In the
   browser text subtitles arrive as WebVTT. Version, audio and subtitles can be chosen on the
-  title page beforehand.
+  title page beforehand. In the apps, headphone buttons and the control centre also control
+  the running film.
 - **Favourites and playlists:** titles and songs with a heart, own playlists per account,
   lyrics (also timed from `.lrc` files), repeat one track or the list.
 - **Continue watching:** position per account, resume where you stopped, "up next" for shows,

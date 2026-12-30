@@ -638,6 +638,7 @@ class _TasksPanelState extends State<TasksPanel> {
                       'scan' => l.taskScan,
                       'enrich' => l.taskEnrich,
                       'segments' => l.taskSegments,
+                      'thumbs' => l.taskThumbs,
                       _ => l.taskFiles,
                     },
                     state,

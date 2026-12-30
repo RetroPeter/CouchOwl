@@ -245,6 +245,40 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   setzt `mtime` der Stücke auf 0, damit das nächste Einlesen sie neu liest. just_audio kann nur
   leiser machen.
 
+## Seit 0.1.0
+
+- **Image auf Debian 13 (trixie):** Bau, ffmpeg und Laufzeit (`distroless/cc-debian13`); damit
+  ffmpeg 7.1 statt 5.1. Rust 1.101.0, Flutter 3.50.4, Actions und Pakete auf aktuellem Stand
+  (u. a. reqwest 0.13 mit rustls/aws-lc und den Zertifikaten des Systems, argon2 0.6; alte
+  Passwort-Hashes gelten weiter, ein Test prüft das).
+- **Verkleinerte Bilder (`thumbs.rs`):** Plakat, Hintergrund, Folgenbild und Staffel-Cover mit
+  `?w=` in den Stufen 300, 500, 800, 1280, 1920. Die Fassung liegt unter
+  `<Daten>/thumbs/<Art>/<Nummer>-<Breite>-<Kennung>.jpg`; die Kennung kommt aus Pfad, Zeit und
+  Größe des Originals, ein neues Original ergibt neue Dateien, die alten fallen weg. Höchstens
+  zwei Bilder gleichzeitig. Aufgabe „Plakate verkleinern“ (`thumbs`) nach jedem Einlesen: alle
+  Plakate in 300 und 500, danach Aufräumen verschwundener Titel, Folgen und Staffeln. Die App
+  fragt die kleinste Stufe an, die ihre Fläche füllt (längere Seite × Bildschirmschärfe).
+- **304 ist kein Fehler:** Bilder, Plakatwand und eigene Bilder antworteten auf die Nachfrage
+  des Browsers (`If-None-Match`/`If-Modified-Since`) mit 404 statt 304; deshalb fehlten Cover.
+- **Titelliste:** Größtes Bild je Titel steht in `titles.video_width/video_height` (beim
+  Einlesen gesetzt, Migration 0015). „Gesehen“ zählt Folgen je Titel in einem Durchgang;
+  Index `files(title_id, episode_id)` ersetzt `files(title_id)`. Mit 2500 Filmen und 1300
+  Serien gemessen: rund 80 statt 120 ms. Die Startseite lädt nach Titelseite, Player und
+  Merkliste nur den Titel und „Weiterschauen“ neu.
+- **Milchglas:** getönte Scheibe (85 %) ohne Weichzeichner, überall.
+- **OLED:** eigener Wert für den Farbschein (`glow_strength_oled`), von Haus aus 0.
+- **Startseite:** Weiterschauen und „Als Nächstes“ als Bildkachel 320 × 180, Plakatreihen
+  180 × 270 (Handy unverändert). In der Player-Leiste hält der Knopf „nächste Folge“ höchstens
+  280 px; die Knöpfe stehen wieder rechtsbündig.
+- **Downloads:** iOS reicht `handleEventsForBackgroundURLSession` an das Download-Paket weiter
+  (nötig beim Aufbau mit Szenen). Pausierte Downloads laufen beim Start und bei der Rückkehr
+  weiter, ein Tipp setzt fort; ein Wächter hält einen Download ohne Fortschritt nach 30 s an
+  und setzt ihn fort (nur bei offener App).
+- **Musik und Filme:** Beginnt ein Film, endet die Musik ganz (`MusicPlayer.end`), und
+  `MusicControls` steuert den Film (`VideoRemote`): Spielen, Pause, Springen, ±10 s. Das X der
+  Benachrichtigung, das X an der Musikleiste und „Musik beenden“ in „Jetzt läuft“ beenden die
+  Musik.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

@@ -12,8 +12,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'music.dart';
 
+/// Was ein laufender Film den Tasten anbietet (`MusicControls.showVideo`)
+class VideoRemote {
+  VideoRemote({required this.play, required this.pause, required this.seek});
+
+  final VoidCallback play;
+  final VoidCallback pause;
+  final void Function(Duration) seek;
+}
+
 /// Verbindet den Musik-Player mit Benachrichtigung, Sperrbildschirm, Kontrollzentrum und
-/// Kopfhörertasten. Aufbau wie der Hörbuch-Player in Cartarium.
+/// Kopfhörertasten. Aufbau wie der Hörbuch-Player in Cartarium. Läuft ein Film, steuern
+/// dieselben Tasten ihn; die Musik ist dann beendet.
 class MusicControls extends BaseAudioHandler {
   MusicControls._();
 
@@ -37,17 +47,22 @@ class MusicControls extends BaseAudioHandler {
   /// Für Tests: dieselbe Verbindung ohne den Dienst des Geräts
   @visibleForTesting
   factory MusicControls.following(MusicPlayer player) =>
-      MusicControls._().._follow(player);
+      _instance = MusicControls._().._follow(player);
 
   @visibleForTesting
   void detach() {
     _player?.removeListener(_update);
     _player?.onOpen = null;
     _player = null;
+    if (identical(_instance, this)) _instance = null;
   }
 
   MusicPlayer? _player;
   QueueItem? _shown;
+
+  /// Der laufende Film; solange es ihn gibt, gehen die Tasten an ihn
+  VideoRemote? _video;
+  String? _videoTitle;
   Api? _api;
 
   /// Was zuletzt ans System ging; das System rechnet die Stelle beim Spielen selbst weiter
@@ -91,9 +106,66 @@ class MusicControls extends BaseAudioHandler {
     }
   }
 
+  /// Ein Film beginnt: Die Musik endet, Tasten und Kontrollzentrum gehören dem Film.
+  static Future<void> showVideo(VideoRemote remote) async {
+    await MusicPlayer.instance.end();
+    final controls = _instance;
+    if (controls == null) return;
+    controls._video = remote;
+    controls._videoTitle = null;
+    controls._sentPlaying = null;
+  }
+
+  /// Stand des Films für das System; nur was sich geändert hat, geht hinaus.
+  static void updateVideo(
+    VideoRemote remote, {
+    required String title,
+    required String subtitle,
+    required bool playing,
+    required Duration position,
+    required Duration duration,
+  }) {
+    final controls = _instance;
+    if (controls == null || !identical(controls._video, remote)) return;
+    final heading = '$title\n$subtitle';
+    final changed = heading != controls._videoTitle;
+    if (changed) {
+      controls._videoTitle = heading;
+      controls.mediaItem.add(
+        MediaItem(
+          id: 'video',
+          title: title,
+          artist: subtitle.isEmpty ? null : subtitle,
+          duration: duration > Duration.zero ? duration : null,
+        ),
+      );
+    }
+    controls._send(
+      playing: playing,
+      position: position,
+      changed: changed,
+      // Vor und zurück springen im Film; die Musik hat dafür Stücke
+      controls: [
+        MediaControl.rewind,
+        if (playing) MediaControl.pause else MediaControl.play,
+        MediaControl.fastForward,
+      ],
+    );
+  }
+
+  /// Der Film ist zu Ende oder geschlossen: Tasten und Kontrollzentrum werden frei.
+  static void hideVideo(VideoRemote remote) {
+    final controls = _instance;
+    if (controls == null || !identical(controls._video, remote)) return;
+    controls._video = null;
+    controls._videoTitle = null;
+    controls._sentPlaying = null;
+    controls.playbackState.add(PlaybackState());
+  }
+
   void _update() {
     final player = _player;
-    if (player == null) return;
+    if (player == null || _video != null) return;
     final item = player.current;
     if (item == null) {
       _shown = null;
@@ -106,29 +178,42 @@ class MusicControls extends BaseAudioHandler {
       _shown = item;
       unawaited(_showItem(item));
     }
-    // Der Player meldet die Stelle mehrmals pro Sekunde; ans System geht nur, was sich
-    // geändert hat: anderes Stück, Pause oder Spielen, ein Sprung
-    final expected = player.playing && _sentPlaying == true
+    _send(
+      playing: player.playing,
+      position: player.position,
+      changed: changed,
+      controls: [
+        MediaControl.skipToPrevious,
+        if (player.playing) MediaControl.pause else MediaControl.play,
+        MediaControl.skipToNext,
+      ],
+    );
+  }
+
+  /// Der Player meldet die Stelle mehrmals pro Sekunde; ans System geht nur, was sich
+  /// geändert hat: anderes Stück, Pause oder Spielen, ein Sprung
+  void _send({
+    required bool playing,
+    required Duration position,
+    required bool changed,
+    required List<MediaControl> controls,
+  }) {
+    final expected = playing && _sentPlaying == true
         ? _sentPosition + DateTime.now().difference(_sentAt)
         : _sentPosition;
-    final jumped =
-        (player.position - expected).abs() > const Duration(seconds: 2);
-    if (!changed && player.playing == _sentPlaying && !jumped) return;
-    _sentPlaying = player.playing;
-    _sentPosition = player.position;
+    final jumped = (position - expected).abs() > const Duration(seconds: 2);
+    if (!changed && playing == _sentPlaying && !jumped) return;
+    _sentPlaying = playing;
+    _sentPosition = position;
     _sentAt = DateTime.now();
     playbackState.add(
       PlaybackState(
-        controls: [
-          MediaControl.skipToPrevious,
-          if (player.playing) MediaControl.pause else MediaControl.play,
-          MediaControl.skipToNext,
-        ],
+        controls: controls,
         systemActions: const {MediaAction.seek},
         androidCompactActionIndices: const [0, 1, 2],
         processingState: AudioProcessingState.ready,
-        playing: player.playing,
-        updatePosition: player.position,
+        playing: playing,
+        updatePosition: position,
       ),
     );
   }
@@ -174,16 +259,22 @@ class MusicControls extends BaseAudioHandler {
 
   @override
   Future<void> play() async {
+    if (_video case final video?) return video.play();
     if (_player?.playing == false) await _player?.toggle();
   }
 
   @override
   Future<void> pause() async {
+    if (_video case final video?) return video.pause();
     if (_player?.playing == true) await _player?.toggle();
   }
 
   @override
-  Future<void> stop() => pause();
+  Future<void> stop() async {
+    if (_video case final video?) return video.pause();
+    // Das X der Benachrichtigung beendet die Musik wirklich
+    await _player?.end();
+  }
 
   @override
   Future<void> skipToNext() async => _player?.next();
@@ -192,7 +283,25 @@ class MusicControls extends BaseAudioHandler {
   Future<void> skipToPrevious() async => _player?.previous();
 
   @override
+  Future<void> fastForward() async => _jump(const Duration(seconds: 10));
+
+  @override
+  Future<void> rewind() async => _jump(const Duration(seconds: -10));
+
+  void _jump(Duration step) {
+    final video = _video;
+    if (video == null) return;
+    final at =
+        _sentPosition +
+        (_sentPlaying == true
+            ? DateTime.now().difference(_sentAt)
+            : Duration.zero);
+    video.seek(at + step);
+  }
+
+  @override
   Future<void> seek(Duration position) async {
+    if (_video case final video?) return video.seek(position);
     final player = _player;
     if (player == null || player.duration <= Duration.zero) return;
     await player.seek(position.inMilliseconds / player.duration.inMilliseconds);

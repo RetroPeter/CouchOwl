@@ -20,7 +20,9 @@ const ENRICH: &str = "enrich";
 const FILES: &str = "files";
 /// Intro und Abspann suchen (`segments.rs`)
 pub const SEGMENTS: &str = "segments";
-const ALL: [&str; 4] = [SCAN, ENRICH, FILES, SEGMENTS];
+/// Plakate in den Kachelgrößen vorab verkleinern (`thumbs.rs`)
+pub const THUMBS: &str = "thumbs";
+const ALL: [&str; 5] = [SCAN, ENRICH, FILES, SEGMENTS, THUMBS];
 /// Pause zwischen zwei Titeln, damit die Quellen den Server nicht ausbremsen
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -100,6 +102,14 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
             ENRICH => enrich(&state).await,
             SEGMENTS => crate::segments::run(&state, |done, total| {
                 update(&state, SEGMENTS, |s| {
+                    s.done = done;
+                    s.total = total;
+                })
+            })
+            .await
+            .map_err(|_| DB),
+            THUMBS => crate::routes::titles::prepare_thumbs(&state, |done, total| {
+                update(&state, THUMBS, |s| {
                     s.done = done;
                     s.total = total;
                 })

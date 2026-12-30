@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/scope.dart';
@@ -78,16 +80,64 @@ Future<void> _nowPlayingSheet(BuildContext context) =>
       builder: (context) {
         final size = MediaQuery.sizeOf(context);
         final wide = size.width > size.height && size.width >= 640;
-        return wide
-            ? NowPlayingWide(height: size.height)
-            : Padding(
-                padding: const EdgeInsets.all(24),
+        return Stack(
+          children: [
+            if (wide)
+              NowPlayingWide(height: size.height)
+            else
+              Padding(
+                // Oben Platz für „Musik beenden“
+                padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
                 child: SingleChildScrollView(
                   child: NowPlaying(coverMax: size.height * .42),
                 ),
-              );
+              ),
+            const Positioned(left: 12, top: 10, child: _EndMusic()),
+          ],
+        );
       },
     );
+
+/// Canvas „Musik beenden“ C: beendet die Musik und schließt „Jetzt läuft“
+class _EndMusic extends StatelessWidget {
+  const _EndMusic();
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Material(
+      color: skin.text.withValues(alpha: .08),
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          unawaited(MusicPlayer.instance.end());
+          Navigator.of(context).pop();
+        },
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.stop_rounded, size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  context.l.musicEnd,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _NowCover extends StatelessWidget {
   const _NowCover();
@@ -347,6 +397,16 @@ class MiniPlayer extends StatelessWidget {
                       IconButton(
                         onPressed: player.upNext.isEmpty ? null : player.next,
                         icon: Icon(Icons.skip_next, semanticLabel: l.musicNext),
+                      ),
+                      // Canvas „Musik beenden“ A: beendet die Musik, die Leiste geht
+                      IconButton(
+                        onPressed: player.end,
+                        color: skin.muted,
+                        icon: Icon(
+                          Icons.close,
+                          size: 20,
+                          semanticLabel: l.musicEnd,
+                        ),
                       ),
                     ],
                   ),

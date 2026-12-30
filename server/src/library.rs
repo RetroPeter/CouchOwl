@@ -89,6 +89,8 @@ pub async fn run(state: &AppState, library: i64) -> ScanReport {
         tracing::warn!("Aufräumen der Bilder: {e:?}");
     }
     report.finished = Some(now());
+    // Neue Plakate gleich in den Kachelgrößen bereitlegen; läuft sie schon, reicht das
+    crate::routes::tasks::start(state, crate::routes::tasks::THUMBS);
     if let Err(e) = save_report(&state.db, library, &report).await {
         tracing::error!("Bericht des Einlesens nicht gespeichert: {e:?}");
     }
@@ -149,8 +151,26 @@ async fn scan_library(state: &AppState, library: i64) -> Result<ScanReport, &'st
         DB
     })?;
     report.ffprobe = probe_new_files(db, library, &root).await.map_err(|_| DB)?;
+    store_resolution(db, library).await.map_err(|_| DB)?;
     color_titles(db, library, &root).await.map_err(|_| DB)?;
     Ok(report)
+}
+
+/// Merkt sich je Titel das größte Bild seiner Dateien, damit die Titelliste es nur abliest.
+/// Dateien ändern sich nur beim Einlesen; danach stimmt der Wert wieder.
+async fn store_resolution(db: &SqlitePool, library: i64) -> ApiResult<()> {
+    sqlx::query(
+        "UPDATE titles SET
+           video_width = (SELECT MAX(json_extract(f.probe, '$.video.width')) FROM files f
+             WHERE f.title_id = titles.id),
+           video_height = (SELECT MAX(json_extract(f.probe, '$.video.height')) FROM files f
+             WHERE f.title_id = titles.id)
+         WHERE library_id = ?",
+    )
+    .bind(library)
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 async fn store(

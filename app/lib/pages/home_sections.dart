@@ -233,7 +233,7 @@ class ResumeRow extends StatelessWidget {
   final List<TitleSummary> titles;
   final double edge;
 
-  /// Handy: Bild oben, Text darunter
+  /// Handy: kleinere Kacheln. Überall Bild oben, Text darunter (Canvas „Kachelgrößen“)
   final bool compact;
   final Future<void> Function(int titleId, {int? fileId}) onPlay;
 
@@ -249,13 +249,15 @@ class ResumeRow extends StatelessWidget {
       for (final r in resume)
         if (byId[r.titleId] case final title?) (r, title),
     ];
+    final tileWidth = compact ? 212.0 : 320.0;
     return SizedBox(
-      height: compact ? 172 : 104,
+      // Bild 16:9, darunter Name und Folge
+      height: tileWidth * 9 / 16 + (compact ? 53 : 58),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: edge),
         itemCount: entries.length,
-        separatorBuilder: (_, _) => SizedBox(width: compact ? 12 : 14),
+        separatorBuilder: (_, _) => SizedBox(width: compact ? 12 : 16),
         itemBuilder: (context, i) {
           final (r, title) = entries[i];
           final image = ApiImage(
@@ -280,7 +282,7 @@ class ResumeRow extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: compact ? 14 : 15,
+              fontSize: compact ? 14 : 16,
               fontWeight: FontWeight.w800,
             ),
           );
@@ -293,80 +295,47 @@ class ResumeRow extends StatelessWidget {
             ].join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: skin.muted),
+            style: TextStyle(fontSize: compact ? 12 : 13, color: skin.muted),
           );
           final card = Semantics(
             button: true,
             label: title.title,
             child: Material(
-              color: compact
-                  ? Colors.transparent
-                  : skin.text.withValues(alpha: .06),
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(18),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => onPlay(title.id, fileId: r.fileId),
-                child: compact
-                    ? SizedBox(
-                        width: 212,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: SizedBox(
-                                height: 119,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    image,
-                                    Positioned(
-                                      left: 10,
-                                      right: 10,
-                                      bottom: 10,
-                                      child: bar,
-                                    ),
-                                  ],
-                                ),
+                child: SizedBox(
+                  width: tileWidth,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: SizedBox(
+                          height: tileWidth * 9 / 16,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              image,
+                              Positioned(
+                                left: 10,
+                                right: 10,
+                                bottom: 10,
+                                child: bar,
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            name,
-                            const SizedBox(height: 2),
-                            rest,
-                          ],
-                        ),
-                      )
-                    : Container(
-                        width: 360,
-                        padding: const EdgeInsets.all(10),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: SizedBox(
-                                width: 150,
-                                height: 84,
-                                child: image,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  name,
-                                  const SizedBox(height: 4),
-                                  rest,
-                                  const SizedBox(height: 10),
-                                  bar,
-                                ],
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      name,
+                      const SizedBox(height: 2),
+                      rest,
+                    ],
+                  ),
+                ),
               ),
             ),
           );
@@ -532,9 +501,13 @@ class PosterRow extends StatelessWidget {
     required this.onOpen,
     this.hint,
     this.top = 36,
+    this.posterWidth = 120,
   });
 
   final String heading;
+
+  /// Breite eines Plakats; die Höhe ist das Anderthalbfache
+  final double posterWidth;
 
   /// Kleine Erklärung neben der Überschrift
   final String? hint;
@@ -562,7 +535,7 @@ class PosterRow extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: 180,
+          height: posterWidth * 1.5,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: edge),
@@ -577,7 +550,10 @@ class PosterRow extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => onOpen(titles[i]),
-                  child: SizedBox(width: 120, child: PosterOrName(titles[i])),
+                  child: SizedBox(
+                    width: posterWidth,
+                    child: PosterOrName(titles[i]),
+                  ),
                 ),
               ),
             ),
@@ -640,6 +616,7 @@ class _HomeRowsState extends State<HomeRows> {
               ..sort((a, b) => b.addedAt.compareTo(a.addedAt)))
             .take(_newest)
             .toList();
+    // Große Plakate (Canvas „Kachelgrößen“), am Handy wie bisher
     Widget posters(String heading, List<TitleSummary> list, [String? hint]) =>
         PosterRow(
           heading: heading,
@@ -648,6 +625,7 @@ class _HomeRowsState extends State<HomeRows> {
           edge: widget.edge,
           top: widget.top,
           onOpen: widget.onOpen,
+          posterWidth: widget.compact ? 120 : 180,
         );
     return ListenableBuilder(
       listenable: context.app.settings,

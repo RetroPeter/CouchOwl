@@ -345,27 +345,29 @@ class MusicPlayer extends ChangeNotifier {
     }
   }
 
-  /// Hält an, falls gerade etwas läuft (ein Film beginnt).
-  void silence() {
-    if (playing) _engine?.pause();
-  }
-
-  /// Beim Abmelden: nichts vom vorigen Konto läuft weiter.
-  Future<void> stop() async {
+  /// Beendet die Musik ganz: Warteschlange leer, die Leiste verschwindet, Kopfhörertasten
+  /// und Kontrollzentrum sind wieder frei (ein Film beginnt).
+  Future<void> end() async {
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
     _subscriptions.clear();
     await _engine?.dispose();
     _engine = null;
-    _api = null;
     _queue = const [];
     _index = 0;
-    favorites = {};
-    _favoritesLoaded = false;
     playing = false;
     position = duration = Duration.zero;
     error = null;
+    notifyListeners();
+  }
+
+  /// Beim Abmelden: nichts vom vorigen Konto läuft weiter.
+  Future<void> stop() async {
+    await end();
+    _api = null;
+    favorites = {};
+    _favoritesLoaded = false;
     notifyListeners();
   }
 }

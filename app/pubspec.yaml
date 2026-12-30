@@ -2,7 +2,7 @@ name: couchowl
 description: App und Weboberfläche für CouchOwl.
 publish_to: 'none'
 # Version (Major.Minor.Patch) + Build-Nummer
-version: 0.0.9+9
+version: 0.1.0+10
 
 environment:
   sdk: ">=3.9.0 <4.0.0"
@@ -15,7 +15,7 @@ dependencies:
   intl: any
   dio: ^5.7.0
   shared_preferences: ^2.3.0
-  flutter_secure_storage: ^10.3.1
+  flutter_secure_storage: ^11.2.0
   web: ^1.1.0
   package_info_plus: ^10.2.2
   media_kit: ^1.2.6
@@ -33,7 +33,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true

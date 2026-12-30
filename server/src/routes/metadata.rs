@@ -536,7 +536,8 @@ pub async fn serve_stored(
         .await
         .map_err(|_| ApiError::INTERNAL)?
         .into_response();
-    if !response.status().is_success() {
+    // 304: Der Browser hat das Bild schon und darf es weiter zeigen; das ist kein Fehler
+    if !(response.status().is_success() || response.status() == StatusCode::NOT_MODIFIED) {
         return Err(ApiError::not_found("not_found"));
     }
     response

@@ -588,6 +588,9 @@ class LEn extends L {
   }
 
   @override
+  String get taskThumbs => 'Shrink posters';
+
+  @override
   String get taskSegments => 'Find intros and credits';
 
   @override
@@ -851,6 +854,9 @@ class LEn extends L {
 
   @override
   String get castNone => 'No cast available';
+
+  @override
+  String get musicEnd => 'Stop music';
 
   @override
   String get libraryAdd => 'Add library';
@@ -1138,7 +1144,7 @@ class LEn extends L {
   String get glowStrength => 'Glow strength';
 
   @override
-  String get glowStrengthHint => 'Automatically weak with OLED';
+  String get glowStrengthHint => 'OLED has its own value, off by default';
 
   @override
   String get fixedAccent => 'Fixed accent colour';

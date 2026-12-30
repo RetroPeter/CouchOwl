@@ -333,6 +333,19 @@ async fn movies_shows_images_and_files() {
     assert_eq!((s, body.as_slice()), (StatusCode::OK, &b"bild"[..]));
     assert_eq!(headers[header::CONTENT_TYPE], "image/jpeg");
     assert_eq!(headers[header::CACHE_CONTROL], "private, no-cache");
+    // Fragt der Browser nach, ob er sein Bild behalten darf, ist „unverändert“ kein Fehler
+    let check = axum::http::Request::get(&poster)
+        .header(header::AUTHORIZATION, format!("Bearer {mara}"))
+        .header(header::IF_NONE_MATCH, headers[header::ETAG].clone())
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let res = tower::ServiceExt::oneshot(couchowl::app(ctx.state.clone()), check)
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::NOT_MODIFIED);
+    // Kein lesbares Bild: Auch mit Breite kommt das Original
+    let (s, _, body) = fetch(&ctx, None, &format!("{poster}?w=300"), Some(mara), None).await;
+    assert_eq!((s, body.as_slice()), (StatusCode::OK, &b"bild"[..]));
     let (s, _, _) = fetch(
         &ctx,
         None,
@@ -342,6 +355,16 @@ async fn movies_shows_images_and_files() {
     )
     .await;
     assert_eq!(s, StatusCode::NOT_FOUND);
+    // Verkleinert wird in den Datenordner, nie größer als das Original (20 × 30)
+    let backdrop = format!("/api/v1/titles/{}/backdrop?w=300", id("Rostrot"));
+    let (s, headers, body) = fetch(&ctx, None, &backdrop, Some(mara), None).await;
+    assert_eq!(
+        (s, &headers[header::CONTENT_TYPE]),
+        (StatusCode::OK, &"image/jpeg".parse().unwrap())
+    );
+    assert_eq!(image::load_from_memory(&body).unwrap().width(), 20);
+    let stored = std::fs::read_dir(ctx.dir.path().join("data/thumbs/backdrop")).unwrap();
+    assert_eq!(stored.count(), 1);
     let (s, _, _) = fetch(
         &ctx,
         None,

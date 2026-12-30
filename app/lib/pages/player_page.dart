@@ -18,7 +18,7 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../core/transcode.dart';
 import '../theme/skin.dart';
-import '../core/music.dart' show MusicPlayer;
+import '../core/music_controls.dart' show MusicControls, VideoRemote;
 import '../core/player_tuning.dart';
 import '../widgets/ambient.dart';
 import 'now_playing.dart';
@@ -90,6 +90,13 @@ class _PlayerPageState extends State<PlayerPage> {
   late final _video = VideoController(_player);
   late final Api _api = context.app.session.api;
   late final _texts = TextSubtitles(_api);
+
+  /// Kopfhörertasten, Kontrollzentrum und Sperrbildschirm steuern den Film
+  late final _remote = VideoRemote(
+    play: _player.play,
+    pause: _player.pause,
+    seek: _seekTo,
+  );
   final _subscriptions = <StreamSubscription<Object?>>[];
   late int _index = widget.request.index;
 
@@ -253,9 +260,9 @@ class _PlayerPageState extends State<PlayerPage> {
       DeviceOrientation.landscapeRight,
     ]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    // Über dem Film schwebt keine Musikleiste, und Musik läuft nicht mit
+    // Über dem Film schwebt keine Musikleiste; die Musik endet, die Tasten gehören dem Film
     MusicBarHost.hidden.value++;
-    MusicPlayer.instance.silence();
+    unawaited(MusicControls.showVideo(_remote));
     void on<T>(Stream<T> stream, void Function(T) apply) => _subscriptions.add(
       stream.listen((value) {
         if (mounted) setState(() => apply(value));
@@ -267,6 +274,7 @@ class _PlayerPageState extends State<PlayerPage> {
       // Während eines Sprungs zählt noch der alte Datenstrom
       if (_pending == null) _position = _offset + v;
       _skipTick();
+      _report();
     });
     on(stream.duration, (v) {
       // Ein umgewandelter Datenstrom kennt seine Länge nicht; die steht in der Datei
@@ -290,6 +298,7 @@ class _PlayerPageState extends State<PlayerPage> {
     });
     on(stream.playing, (v) {
       _playing = v;
+      _report();
       _armHide();
       // Beim Anhalten sofort merken, nicht erst beim nächsten Takt
       if (!v) _save();
@@ -325,6 +334,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _texts.dispose();
     _seeking?.cancel();
     MusicBarHost.hidden.value--;
+    MusicControls.hideVideo(_remote);
     if (device.isFullscreen) device.toggleFullscreen();
     for (final subscription in _subscriptions) {
       subscription.cancel();
@@ -334,6 +344,16 @@ class _PlayerPageState extends State<PlayerPage> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
+
+  /// Stand des Films für Kontrollzentrum und Sperrbildschirm
+  void _report() => MusicControls.updateVideo(
+    _remote,
+    title: widget.request.title,
+    subtitle: episodeLine(context, _item),
+    playing: _playing,
+    position: _position,
+    duration: _duration,
+  );
 
   /// Kann der Server umwandeln? Nach einem Neustart der App ist das noch nicht bekannt.
   Future<bool> _converts() async {
@@ -1190,8 +1210,13 @@ class _PlayerPageState extends State<PlayerPage> {
                               ),
                             ),
                     ),
+                    // Feste Höchstbreite statt Flexible: Sonst teilte er sich den Platz mit
+                    // dem Text davor, und rechts blieb eine Lücke
                     if (_next case final next? when !narrow) ...[
-                      Flexible(child: _nextButton(next)),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 280),
+                        child: _nextButton(next),
+                      ),
                       const SizedBox(width: 8),
                     ],
                     if (widget.request.titleId case final titleId?)

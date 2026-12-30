@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../core/app_info.dart';
@@ -26,8 +24,9 @@ class BrandLogo extends StatelessWidget {
   );
 }
 
-/// Milchglas hinter Text auf einem Bild: das Bild dahinter weichgezeichnet und in der
-/// Grundfarbe getönt. Hell in der hellen Darstellung, dunkel in Dunkel und OLED.
+/// Milchglas hinter Text auf einem Bild: eine in der Grundfarbe getönte Scheibe, ohne
+/// Weichzeichner (der kostete im Browser bei jedem Bild Rechenzeit). Hell in der hellen
+/// Darstellung, dunkel in Dunkel und OLED.
 class Glass extends StatelessWidget {
   const Glass({
     super.key,
@@ -43,24 +42,18 @@ class Glass extends StatelessWidget {
     final skin = context.skin;
     final light = Theme.of(context).brightness == Brightness.light;
     const radius = BorderRadius.all(Radius.circular(28));
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: skin.background.withValues(alpha: .74),
-            borderRadius: radius,
-            border: Border.all(
-              color: light
-                  ? Colors.white.withValues(alpha: .6)
-                  : skin.text.withValues(alpha: .1),
-            ),
-          ),
-          child: child,
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: skin.background.withValues(alpha: .85),
+        borderRadius: radius,
+        border: Border.all(
+          color: light
+              ? Colors.white.withValues(alpha: .6)
+              : skin.text.withValues(alpha: .1),
         ),
       ),
+      child: child,
     );
   }
 }

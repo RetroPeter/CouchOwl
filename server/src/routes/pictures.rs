@@ -404,5 +404,6 @@ pub async fn season_cover(
             stored,
         )
     });
-    super::titles::local_or_stored(&state, found, req).await
+    // Je Titel höchstens 1000 Staffeln: eine Nummer für die verkleinerten Fassungen
+    super::titles::local_or_stored(&state, found, req, Some(("season", id * 1000 + season))).await
 }

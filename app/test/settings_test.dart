@@ -8,6 +8,15 @@ void main() {
     return AppSettings.load();
   }
 
+  test('Farbschein: OLED hat einen eigenen Wert, der bei 0 beginnt', () async {
+    final settings = await load({'appearance': 'oled', 'glow_strength': .9});
+    expect(settings.glow, 0);
+    await settings.setGlow(.4);
+    expect(settings.glow, .4);
+    await settings.setAppearance(Appearance.dark);
+    expect(settings.glow, .9);
+  });
+
   test('Startseite: Vorgaben, alte Schalter und eigene Reihenfolge', () async {
     var settings = await load({});
     expect(settings.homeRows, HomeRow.defaults);

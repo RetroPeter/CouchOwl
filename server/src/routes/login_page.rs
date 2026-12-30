@@ -9,7 +9,7 @@ use crate::{now, wall};
 use axum::Json;
 use axum::extract::{Path, Request, State};
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use tower::ServiceExt;
@@ -242,7 +242,8 @@ pub async fn wall_image(
         .await
         .map_err(|_| ApiError::INTERNAL)?
         .into_response();
-    if !response.status().is_success() {
+    // 304: Der Browser hat das Bild schon und darf es weiter zeigen; das ist kein Fehler
+    if !(response.status().is_success() || response.status() == StatusCode::NOT_MODIFIED) {
         return Err(missing);
     }
     // Bis zum nächsten Mischen darf das Gerät das Bild behalten

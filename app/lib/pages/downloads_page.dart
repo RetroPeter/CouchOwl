@@ -188,9 +188,13 @@ class _DownloadsPageState extends State<DownloadsPage> {
                               item,
                               first: i == 0,
                               offline: widget.offline,
-                              onPlay: item.state == DownloadState.done
-                                  ? () => _play(item)
-                                  : null,
+                              onPlay: switch (item.state) {
+                                DownloadState.done => () => _play(item),
+                                DownloadState.paused => () => _downloads.resume(
+                                  item.fileId,
+                                ),
+                                _ => null,
+                              },
                               onRemove: () => _downloads.remove(item.fileId),
                             ),
                         ],

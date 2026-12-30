@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +29,18 @@ class _SystemDownloads extends Downloads {
   int _limitGb = 0;
   bool _started = false;
   StreamSubscription<TaskUpdate>? _updates;
+  AppLifecycleListener? _lifecycle;
+  Timer? _watchdog;
+  bool _kicking = false;
+
+  /// Wann ein laufender Download zuletzt vorankam
+  final _lastProgress = <int, DateTime>{};
+
+  /// Wartet der Wächter auf die Bestätigung einer Pause
+  final _paused = <int, Completer<void>>{};
+
+  /// So lange ohne Fortschritt gilt ein Download als hängend
+  static const _stallAfter = Duration(seconds: 30);
 
   FileDownloader get _system => FileDownloader();
 
@@ -69,6 +82,78 @@ class _SystemDownloads extends Downloads {
       ));
     }
     notifyListeners();
+    // iOS hält Downloads an, etwa wenn das Gerät lange gesperrt ist: beim Start und
+    // bei jeder Rückkehr in die App geht es weiter. Der Wächter läuft nur, solange die
+    // App offen ist (im Hintergrund schläft Dart).
+    await _resumePaused();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        // Im Hintergrund kamen keine Meldungen an: die Wartezeit des Wächters neu beginnen
+        _lastProgress.clear();
+        unawaited(_resumePaused());
+      },
+    );
+    _watchdog = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => unawaited(_kickStalled()),
+    );
+  }
+
+  Future<void> _resumePaused() async {
+    for (final item in _items.values.toList()) {
+      if (item.state == DownloadState.paused) await resume(item.fileId);
+    }
+  }
+
+  @override
+  Future<void> resume(int fileId) async {
+    final item = _items[fileId];
+    if (item == null) return;
+    final task = await _system.taskForId(_taskId(fileId));
+    _lastProgress[fileId] = DateTime.now();
+    // Ohne gemerkten Stand lässt sich nichts fortsetzen; der Eintrag zeigt dann
+    // „Fehlgeschlagen“, und ein Tipp darauf lädt neu
+    if (task == null || !await _system.resume(task)) {
+      _items[fileId] = item.copyWith(state: DownloadState.failed, speed: 0);
+      notifyListeners();
+    }
+  }
+
+  /// Hängt ein laufender Download ohne Fortschritt, wird er angehalten und fortgesetzt
+  Future<void> _kickStalled() async {
+    // Eine Runde kann bis zu 10 Sekunden auf eine Pause warten: nicht doppelt laufen
+    if (_kicking) return;
+    _kicking = true;
+    try {
+      await _kickStalledNow();
+    } finally {
+      _kicking = false;
+    }
+  }
+
+  Future<void> _kickStalledNow() async {
+    final now = DateTime.now();
+    for (final item in _items.values.toList()) {
+      if (item.state != DownloadState.running) continue;
+      final last = _lastProgress[item.fileId] ??= now;
+      if (now.difference(last) < _stallAfter) continue;
+      _lastProgress[item.fileId] = now;
+      final task = await _system.taskForId(_taskId(item.fileId));
+      if (task is! DownloadTask) continue;
+      // Erst wenn das System die Pause bestätigt hat, liegt der Stand zum Fortsetzen vor
+      final paused = _paused[item.fileId] = Completer<void>();
+      if (await _system.pause(task)) {
+        await paused.future.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            _paused.remove(item.fileId);
+          },
+        );
+        await resume(item.fileId);
+      } else {
+        _paused.remove(item.fileId);
+      }
+    }
   }
 
   DownloadItem? _itemOf(Task task) {
@@ -111,6 +196,12 @@ class _SystemDownloads extends Downloads {
                 speed: networkSpeed > 0 ? networkSpeed * 1024 * 1024 : 0,
               ),
     };
+    if (update is TaskProgressUpdate && update.progress >= 0) {
+      _lastProgress[id] = DateTime.now();
+    }
+    if (update case TaskStatusUpdate(status: TaskStatus.paused)) {
+      _paused.remove(id)?.complete();
+    }
     notifyListeners();
   }
 
@@ -242,6 +333,8 @@ class _SystemDownloads extends Downloads {
   @override
   void dispose() {
     _updates?.cancel();
+    _lifecycle?.dispose();
+    _watchdog?.cancel();
     super.dispose();
   }
 }
