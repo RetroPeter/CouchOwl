@@ -6,7 +6,8 @@ class SystemInfo {
     : id = j['id'] as String?,
       version = j['version'] as String,
       setupRequired = j['setup_required'] as bool,
-      transcode = j['transcode'] as bool? ?? false;
+      transcode = j['transcode'] as bool? ?? false,
+      transcodeHardware = j['transcode_hardware'] as bool? ?? false;
 
   /// Feste Nummer des Servers, unter jeder Adresse gleich
   final String? id;
@@ -17,6 +18,9 @@ class SystemInfo {
 
   /// Der Server kann Dateien beim Abspielen umwandeln
   final bool transcode;
+
+  /// … und hat dafür eine Grafikeinheit
+  final bool transcodeHardware;
 }
 
 class User {

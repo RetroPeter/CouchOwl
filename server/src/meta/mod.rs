@@ -169,6 +169,18 @@ pub struct Person {
     /// Bei Serien: in so vielen Folgen dabei (nur TMDB nennt das)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub episodes: Option<i64>,
+    /// Nummer der Person bei TMDB; damit holt der Server Lebensdaten und Biografie
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub tmdb_id: Option<String>,
+}
+
+/// Was TMDB über eine Person weiß
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct PersonInfo {
+    pub birthday: Option<String>,
+    pub deathday: Option<String>,
+    pub place: Option<String>,
+    pub bio: Option<String>,
 }
 
 /// Alles, was eine Quelle über einen Titel weiß. Bilder sind Adressen bei der Quelle.

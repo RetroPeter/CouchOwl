@@ -14,6 +14,29 @@ class PlayItem {
   final Episode? episode;
 }
 
+/// Auf der Titelseite vorgewählt: Fassung, Tonspur und Untertitel. `null` heißt jeweils:
+/// wie sonst (die angefangene Fassung, Spuren nach den Einstellungen).
+class PlaybackChoice {
+  const PlaybackChoice({this.fileId, this.audio, this.subtitle});
+
+  final int? fileId;
+
+  /// Nummer der Tonspur in der Datei
+  final int? audio;
+
+  /// Nummer des Untertitels in der Datei; [noSubtitle] heißt aus
+  final int? subtitle;
+
+  static const noSubtitle = -1;
+
+  PlaybackChoice copyWith({int? fileId, int? audio, int? subtitle}) =>
+      PlaybackChoice(
+        fileId: fileId ?? this.fileId,
+        audio: audio ?? this.audio,
+        subtitle: subtitle ?? this.subtitle,
+      );
+}
+
 /// Auftrag an den Player: ein Film oder die Folgen einer Serie ab [index].
 class PlayRequest {
   const PlayRequest({
@@ -23,7 +46,19 @@ class PlayRequest {
     required this.items,
     this.index = 0,
     this.startAt,
+    this.audio,
+    this.subtitle,
+    this.titleId,
+    this.favorite = false,
   });
+
+  /// Der Titel, zu dem das Herz im Player gehört; fehlt bei Extras
+  final int? titleId;
+  final bool favorite;
+
+  /// Vorgewählte Spuren für die erste Datei (siehe [PlaybackChoice])
+  final int? audio;
+  final int? subtitle;
 
   /// Die erste Datei beginnt hier statt an ihrer gemerkten Stelle (Sprung zu einem Kapitel)
   final Duration? startAt;
@@ -63,7 +98,13 @@ int nextIndex(List<PlayItem> items) {
 /// Der Auftrag für einen Titel. [fileId] wählt eine bestimmte Datei, [random] eine
 /// zufällige Folge; sonst geht es dort weiter, wo das Konto steht. `null`: Es gibt
 /// nichts abzuspielen.
-PlayRequest? requestFor(TitleDetail title, {int? fileId, bool random = false}) {
+PlayRequest? requestFor(
+  TitleDetail title, {
+  int? fileId,
+  bool random = false,
+  PlaybackChoice choice = const PlaybackChoice(),
+}) {
+  fileId ??= random ? null : choice.fileId;
   final items = title.isShow
       ? episodesOf(title)
       : [for (final file in title.files) PlayItem(file)];
@@ -84,5 +125,9 @@ PlayRequest? requestFor(TitleDetail title, {int? fileId, bool random = false}) {
     // Ein Film spielt nur die gewählte Fassung, eine Serie läuft zur nächsten Folge weiter
     items: title.isShow ? items : [items[index]],
     index: title.isShow ? index : 0,
+    audio: choice.audio,
+    subtitle: choice.subtitle,
+    titleId: title.id,
+    favorite: title.favorite,
   );
 }

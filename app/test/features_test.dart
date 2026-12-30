@@ -7,6 +7,7 @@ import 'package:couchowl/core/app_settings.dart';
 import 'package:couchowl/core/music.dart';
 import 'package:couchowl/core/music_controls.dart';
 import 'package:couchowl/core/playback.dart';
+import 'package:couchowl/core/scope.dart';
 import 'package:couchowl/core/session.dart';
 import 'package:couchowl/main.dart';
 import 'package:couchowl/pages/now_playing.dart';
@@ -29,6 +30,13 @@ class _Server {
   /// Methode, Pfad und Inhalt jeder ändernden Anfrage
   final sent = <(String, String, Object?)>[];
   List<Object> resume = [];
+  bool favoriteFilm = false;
+  Map<String, Object?>? personInfo = {
+    'birthday': '1986-03-14',
+    'deathday': '2021-10-09',
+    'place': 'Sevilla, Spanien',
+    'bio': 'Alba Ruiz wuchs in Sevilla auf.',
+  };
   Map<String, Object?> loginPage = {
     'show_accounts': true,
     'show_wall': true,
@@ -141,6 +149,7 @@ class _Server {
           'albums': [
             {'id': 4, 'name': 'Blaue Stunde', 'year': 2021, 'has_cover': false},
           ],
+          if (personInfo != null) 'info': personInfo,
         });
       case ('GET', '/titles/9'):
         showLoads++;
@@ -223,7 +232,27 @@ class _Server {
       case ('POST', '/titles/7/images'):
         r.response.statusCode = 204;
       case ('GET', '/titles'):
-        json([_film]);
+        json([
+          {..._film, 'favorite': favoriteFilm},
+        ]);
+      case ('GET', '/music/favorites'):
+        json([
+          {
+            'id': 11,
+            'title': 'Spiegelsee',
+            'artist': 'Vektor 84',
+            'album_id': 1,
+            'album': 'Blaue Stunde',
+            'duration_s': 239.0,
+            'codec': 'flac',
+          },
+        ]);
+      case ('PUT', '/tracks/11/favorite') || ('PUT', '/tracks/12/favorite'):
+        r.response.statusCode = 204;
+      case ('GET', '/music/playlists'):
+        json([
+          {'id': 5, 'name': 'Autofahrt', 'count': 1},
+        ]);
       case ('GET', '/continue'):
         json(resume);
       case ('DELETE', '/continue/7'):
@@ -276,8 +305,18 @@ class _Server {
               'media': {
                 'duration_s': 6720.0,
                 'video': {'codec': 'hevc', 'width': 3840, 'height': 1600},
-                'audio': <Object>[],
-                'subtitles': <Object>[],
+                'audio': [
+                  {
+                    'codec': 'eac3',
+                    'channels': 6,
+                    'language': 'de',
+                    'default': true,
+                  },
+                  {'codec': 'ac3', 'channels': 6, 'language': 'en'},
+                ],
+                'subtitles': [
+                  {'codec': 'subrip', 'language': 'de'},
+                ],
                 'chapters': [
                   {'start_s': 0.0, 'title': 'Aufbruch'},
                   {'start_s': 1230.0, 'title': null},
@@ -419,6 +458,8 @@ class _Server {
         ]);
       case ('POST', '/tasks/enrich'):
         r.response.statusCode = 202;
+      case ('POST', '/backups/couchowl-1798560000.db/restore'):
+        r.response.statusCode = 202;
       case ('GET', '/backups'):
         json([
           {
@@ -547,6 +588,7 @@ void main() {
     Size size, {
     Map<String, Object?> preferences = const {},
     List<Object> resume = const [],
+    bool favoriteFilm = false,
   }) async {
     HttpOverrides.global = null;
     tester.view.physicalSize = size;
@@ -554,7 +596,8 @@ void main() {
     addTearDown(tester.view.reset);
     server = (await tester.runAsync(_Server.start))!
       ..preferences = preferences
-      ..resume = resume;
+      ..resume = resume
+      ..favoriteFilm = favoriteFilm;
     addTearDown(() => tester.runAsync(server.close));
     addTearDown(() => tester.runAsync(MusicPlayer.instance.stop));
     SharedPreferences.setMockInitialValues({
@@ -652,10 +695,21 @@ void main() {
     expect(find.text('als Lena · 2021'), findsOneWidget);
     expect(find.text('Blaue Stunde'), findsOneWidget);
     expect(find.text('als Inés · 2022'), findsNothing);
+    // Lebensdaten und Biografie von TMDB; bei Verstorbenen das Alter beim Tod
+    expect(find.text('* 14. März 1986'), findsOneWidget);
+    expect(find.text('† 9. Oktober 2021 · mit 35 Jahren'), findsOneWidget);
+    expect(find.text('Sevilla, Spanien'), findsOneWidget);
+    expect(find.text('Alba Ruiz wuchs in Sevilla auf.'), findsOneWidget);
+    await tester.ensureVisible(find.text('Mehr lesen'));
+    await tester.tap(find.text('Mehr lesen'));
+    await settle(tester);
+    expect(find.text('Weniger'), findsOneWidget);
     await tester.tap(find.text('Alba Ruiz').first);
     await settle(tester);
     expect(find.textContaining('spielt hier Inés'), findsNothing);
 
+    await tester.ensureVisible(find.byTooltip('Mehr Aktionen'));
+    await settle(tester);
     await tester.tap(find.byTooltip('Mehr Aktionen'));
     await settle(tester);
     await tester.tap(find.text('Bilder auswählen'));
@@ -950,6 +1004,51 @@ void main() {
     });
   }
 
+  appTest('Favoriten auf der Startseite, Lieblingslieder und Playlists', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900), favoriteFilm: true);
+    // Der Film mit Herz steht in der Reihe „Favoriten“
+    await tester.ensureVisible(find.text('Favoriten'));
+    expect(find.bySemanticsLabel('Rostrot'), findsWidgets);
+    await tester.tap(find.text('Musik').first);
+    await settle(tester);
+    await settle(tester);
+    // Reiter Playlists: die Lieblingslieder und die eigenen Listen
+    await tester.tap(find.text('Playlists'));
+    await settle(tester);
+    expect(find.text('Autofahrt'), findsOneWidget);
+    await tester.tap(find.text('Lieblingslieder'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Spiegelsee'), findsOneWidget);
+    await tester.tap(find.text('Spiegelsee'));
+    await settle(tester);
+    final player = MusicPlayer.instance;
+    expect(player.current!.track.title, 'Spiegelsee');
+    // Die Lieblingslieder kennt der Player; das Herz nimmt das Stück heraus
+    await settle(tester);
+    expect(player.favorites, {11});
+    await tester.runAsync(
+      () => player.toggleFavorite(
+        tester.element(find.text('Spiegelsee').first).app.session.api,
+        11,
+      ),
+    );
+    expect(player.favorites, isEmpty);
+    expect(
+      server.sent.any((s) => s.$1 == 'PUT' && s.$2 == '/tracks/11/favorite'),
+      true,
+    );
+    // Wiederholen: am Ende der Liste von vorn
+    player.cycleRepeat();
+    expect(player.repeat, MusicRepeat.all);
+    _FakeEngine.last!.finish();
+    await settle(tester);
+    expect(player.current!.track.title, 'Spiegelsee');
+    expect(tester.takeException(), isNull);
+  });
+
   appTest('Einstellungen: Quellen, Aufgaben, Sicherung, Benutzer', (
     tester,
   ) async {
@@ -995,6 +1094,17 @@ void main() {
       find.textContaining('couchowl-1798560000.db · 3,0 MB'),
       findsOneWidget,
     );
+    // Zurückspielen erst nach der Rückfrage. Die Meldung vom Speichern vorhin weicht.
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first)
+        .clearSnackBars();
+    await tester.tap(find.byTooltip('Zurückspielen'));
+    await settle(tester);
+    expect(find.textContaining('Alles seit dieser Sicherung'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Zurückspielen'));
+    await settle(tester);
+    expect(server.sent.last.$2, '/backups/couchowl-1798560000.db/restore');
+    expect(find.textContaining('startet neu'), findsOneWidget);
 
     await tester.tap(find.text('Benutzer'));
     await settle(tester);
@@ -1076,6 +1186,8 @@ void main() {
       await tester.tap(find.text('10 min').last);
       await settle(tester);
       expect(settings.serverWaitMin, 10);
+      // Der Testserver wandelt ohne Grafikeinheit um: Das steht unter den Einstellungen
+      expect(find.textContaining('ohne Grafikeinheit'), findsOneWidget);
       // Bleibt beim Gerät, auch wenn die Einstellungen mit dem Konto wandern
       expect(server.sent.where((s) => s.$2 == '/me/preferences'), isEmpty);
       final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
@@ -1126,6 +1238,70 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  appTest(
+    'Wiedergabe-Karte: Ton und Untertitel vorwählen, der Player bekommt sie',
+    (tester) async {
+      PlayRequest? played;
+      playerBuilder = (request) {
+        played = request;
+        return const Scaffold(body: Text('Player'));
+      };
+      addTearDown(() => playerBuilder = PlayerPage.new);
+      await open(tester, const Size(1440, 900));
+      await openFilm(tester);
+      expect(find.text('Deutsch · EAC3 5.1'), findsOneWidget);
+      await tester.tap(find.byTooltip('Ton'));
+      await settle(tester);
+      await tester.tap(find.text('Englisch · AC3 5.1').last);
+      await settle(tester);
+      await tester.tap(find.byTooltip('Untertitel'));
+      await settle(tester);
+      await tester.tap(find.text('Deutsch').last);
+      await settle(tester);
+      await tester.tap(find.text('Abspielen').first);
+      await settle(tester);
+      expect((played!.audio, played!.subtitle), (1, 0));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  appTest('Handy: „Alle“ bei Weiterschauen mit X zum Herausnehmen', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const Size(390, 844),
+      resume: [
+        {'file_id': 3, 'title_id': 7, 'position_s': 600, 'duration_s': 6720},
+      ],
+    );
+    await tester.ensureVisible(find.text('Alle'));
+    await tester.tap(find.text('Alle'));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byTooltip('Rostrot aus Weiterschauen nehmen'));
+    await settle(tester);
+    expect(
+      server.sent.any((s) => s.$1 == 'DELETE' && s.$2 == '/continue/7'),
+      true,
+    );
+    expect(find.byTooltip('Rostrot aus Weiterschauen nehmen'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Darsteller ohne Biografie: kurzer Hinweis', (tester) async {
+    await open(tester, const Size(1440, 900));
+    server.personInfo = {'birthday': '1986-03-14'};
+    await openFilm(tester);
+    await tester.tap(find.text('Alba Ruiz'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.textContaining('* 14. März 1986 · '), findsOneWidget);
+    expect(find.text('Keine Biografie vorhanden'), findsOneWidget);
+    expect(find.text('Mehr lesen'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   appTest('Weiterschauen: Bearbeiten nimmt einen Titel per X heraus', (
     tester,

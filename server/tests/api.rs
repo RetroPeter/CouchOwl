@@ -16,6 +16,9 @@ async fn setup_only_once_and_login_rules() {
     assert_eq!(v["id"], again["id"]);
     assert_eq!(v["name"], "CouchOwl");
     assert_eq!(v["setup_required"], true);
+    // Eine Grafikeinheit gibt es nur, wenn umgewandelt wird
+    assert!(v["transcode_hardware"].is_boolean());
+    assert!(v["transcode"] == true || v["transcode_hardware"] == false);
 
     let (s, v) = call(
         &ctx,

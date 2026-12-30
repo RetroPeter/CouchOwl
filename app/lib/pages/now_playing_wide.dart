@@ -2,12 +2,14 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../core/scope.dart';
 import '../core/api_exception.dart';
 import '../core/music.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import 'album_page.dart';
+import 'lyrics_sheet.dart';
 
 /// „Jetzt läuft“ im Querformat nach dem Entwurf: das Cover links, rechts Titel, Leiste und
 /// Bedienung, dahinter der Farbschein des Covers.
@@ -27,8 +29,8 @@ class NowPlayingWide extends StatelessWidget {
       builder: (context, _) {
         final item = player.current;
         final cover = (height - 110).clamp(140.0, 320.0);
-        Widget labelled(IconData icon, String label) => NotYet(
-          child: Column(
+        Widget labelled(IconData icon, String label, {VoidCallback? onTap}) {
+          final content = Column(
             mainAxisSize: MainAxisSize.min,
             spacing: 5,
             children: [
@@ -42,8 +44,25 @@ class NowPlayingWide extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        );
+          );
+          // Ohne Aufgabe bleibt es sichtbar, aber ohne Funktion
+          return onTap == null
+              ? NotYet(child: content)
+              : Semantics(
+                  button: true,
+                  label: label,
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: content,
+                    ),
+                  ),
+                );
+        }
+
         return Stack(
           children: [
             if (item != null)
@@ -113,14 +132,21 @@ class NowPlayingWide extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              // Favoriten kommen später
-                              NotYet(
-                                child: GhostCircle(
-                                  icon: Icons.favorite_border,
+                              if (item != null)
+                                GhostCircle(
+                                  icon: player.favorites.contains(item.track.id)
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
                                   label: l.musicFavorite,
                                   size: 44,
+                                  active: player.favorites.contains(
+                                    item.track.id,
+                                  ),
+                                  onTap: () => player.toggleFavorite(
+                                    context.app.session.api,
+                                    item.track.id,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                           if (player.error case final error?)
@@ -232,12 +258,21 @@ class NowPlayingWide extends StatelessWidget {
                                     : player.next,
                                 icon: const Icon(Icons.skip_next),
                               ),
-                              // Wiederholen kommt später
-                              NotYet(
-                                child: IconButton(
-                                  tooltip: l.musicRepeat,
-                                  onPressed: () {},
-                                  icon: const Icon(Icons.repeat),
+                              IconButton(
+                                tooltip: switch (player.repeat) {
+                                  MusicRepeat.off => l.musicRepeat,
+                                  MusicRepeat.all => l.musicRepeatAll,
+                                  MusicRepeat.one => l.musicRepeatOne,
+                                },
+                                isSelected: player.repeat != MusicRepeat.off,
+                                color: player.repeat == MusicRepeat.off
+                                    ? skin.muted
+                                    : skin.accent,
+                                onPressed: player.cycleRepeat,
+                                icon: Icon(
+                                  player.repeat == MusicRepeat.one
+                                      ? Icons.repeat_one
+                                      : Icons.repeat,
                                 ),
                               ),
                             ],
@@ -248,7 +283,13 @@ class NowPlayingWide extends StatelessWidget {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                labelled(Icons.lyrics_outlined, l.musicLyrics),
+                                labelled(
+                                  Icons.lyrics_outlined,
+                                  l.musicLyrics,
+                                  onTap: item == null
+                                      ? null
+                                      : () => showLyrics(context, item.track),
+                                ),
                                 labelled(Icons.speaker_outlined, l.musicCast),
                                 labelled(Icons.queue_music, l.statusNext),
                               ],

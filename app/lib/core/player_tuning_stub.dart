@@ -7,3 +7,14 @@ Future<void> tunePlayer(
   required Duration wait,
   required Duration resumeAfter,
 }) async {}
+
+/// Im Browser verrät der Abspielkern das nicht.
+Future<PlayerStats> playerStats(Player player) async => noStats;
+
+typedef PlayerStats = ({int? speed, int? size, String? decoder, int? dropped});
+const PlayerStats noStats = (
+  speed: null,
+  size: null,
+  decoder: null,
+  dropped: null,
+);

@@ -99,6 +99,58 @@ pub async fn cover(
     }
 }
 
+/// Größte `.lrc`-Datei, die der Server liest
+const MAX_LRC: u64 = 256 * 1024;
+
+#[derive(Serialize)]
+pub struct Lyrics {
+    /// `null`: keiner gefunden
+    text: Option<String>,
+    /// Mit Zeitmarken „[01:23.45]“ je Zeile (aus einer `.lrc`-Datei)
+    synced: bool,
+}
+
+/// Liedtext eines Stücks: aus einer `.lrc`-Datei gleichen Namens daneben, sonst aus den Tags.
+pub async fn lyrics(
+    State(state): State<AppState>,
+    _: CurrentUser,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Lyrics>> {
+    let (library, path): (String, String) = sqlx::query_as(
+        "SELECT l.path, t.path FROM tracks t JOIN libraries l ON l.id = t.library_id
+         WHERE t.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::not_found("not_found"))?;
+    let file = state.cfg.media_dir.join(library).join(path);
+    let lrc = file.with_extension("lrc");
+    let from_file = match tokio::fs::metadata(&lrc).await {
+        Ok(m) if m.is_file() && m.len() <= MAX_LRC => tokio::fs::read_to_string(&lrc)
+            .await
+            .ok()
+            .filter(|t| !t.trim().is_empty()),
+        _ => None,
+    };
+    let text = match from_file {
+        Some(text) => Some(text),
+        None => crate::probe::lyrics(&file).await,
+    };
+    // Zeitmarken stehen am Zeilenanfang: „[mm:ss“
+    let synced = text.as_deref().is_some_and(|t| {
+        t.lines().any(|l| {
+            let b = l.trim_start().as_bytes();
+            b.len() > 3
+                && b[0] == b'['
+                && b[1].is_ascii_digit()
+                && b[2].is_ascii_digit()
+                && b[3] == b':'
+        })
+    });
+    Ok(Json(Lyrics { text, synced }))
+}
+
 /// Das Stück selbst, unverändert. Zugang mit Anmeldung oder Karte, wie bei Filmen.
 pub async fn stream(
     State(state): State<AppState>,

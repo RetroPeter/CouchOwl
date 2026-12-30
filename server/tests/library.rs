@@ -450,6 +450,13 @@ async fn movies_shows_images_and_files() {
         assert!(body.len() > 1000, "{plan}: {} Bytes", body.len());
     }
 
+    // Textuntertitel für den Browser: dieselbe Karte; die Testdatei hat keinen Untertitel
+    let subtitle = format!("/api/v1/files/{file}/subtitles/0");
+    let (s, _, _) = fetch(&ctx, None, &subtitle, None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _, _) = fetch(&ctx, None, &format!("{subtitle}?ticket={card}"), None, None).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
     // Eigenes Cover: nur der Verwalter, nur echte Bilder. Danach gilt es vor dem Bild im
     // Ordner, und der Titel ist für den Abgleich gesperrt.
     let slave = id("12 Years a Slave");

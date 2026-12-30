@@ -77,8 +77,8 @@ Future<void> showAudioPanel(
   ),
 );
 
-/// Die Untertitel als Fläche unten rechts. Im Browser lassen sich nur Bild-Untertitel
-/// wählen; der Server brennt sie ein, [onBurn] meldet die Wahl.
+/// Die Untertitel als Fläche unten rechts. Im Browser brennt der Server Bilduntertitel ein
+/// ([onBurn]); Textuntertitel liefert er als WebVTT, die App zeigt sie selbst ([onText]).
 Future<void> showSubtitlePanel(
   BuildContext context, {
   required Player player,
@@ -88,6 +88,8 @@ Future<void> showSubtitlePanel(
   required bool converts,
   required int? burn,
   required void Function(int? index) onBurn,
+  required int? text,
+  required void Function(int? index) onText,
 }) => showPlayerPanel(
   context,
   (context) => StreamBuilder(
@@ -99,24 +101,32 @@ Future<void> showSubtitlePanel(
       final choices = tracks.subtitle.where((t) => t.id != 'auto').toList();
       return PlayerPanel(
         title: l.mediaSubtitles,
-        note: fromFile && media!.imageSubtitles.contains(false)
-            ? l.playerTextSubsWeb
-            : null,
         children: [
           if (fromFile) ...[
             PlayerOption(
               title: l.subtitlesOff,
-              selected: burn == null,
-              onTap: () => _pick(context, () => onBurn(null)),
+              selected: burn == null && text == null,
+              onTap: () => _pick(context, () {
+                onText(null);
+                if (burn != null) onBurn(null);
+              }),
             ),
+            // Textuntertitel liefert der Server als WebVTT, Bilduntertitel brennt er ein
             if (converts)
               for (final (i, name) in media!.subtitles.indexed)
-                if (media.imageSubtitles[i])
-                  PlayerOption(
-                    title: name,
-                    selected: burn == i,
-                    onTap: () => _pick(context, () => onBurn(i)),
-                  ),
+                PlayerOption(
+                  title: name,
+                  selected: media.imageSubtitles[i] ? burn == i : text == i,
+                  onTap: () => _pick(context, () {
+                    if (media.imageSubtitles[i]) {
+                      onText(null);
+                      onBurn(i);
+                    } else {
+                      onText(i);
+                      if (burn != null) onBurn(null);
+                    }
+                  }),
+                ),
           ] else
             for (final (i, t) in choices.indexed)
               PlayerOption(

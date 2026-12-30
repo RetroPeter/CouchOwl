@@ -1,8 +1,8 @@
 //! The Movie Database (TMDB), Schnittstelle Version 3.
 
 use super::{
-    Candidate, Details, EpisodeMeta, Keys, Kind, MetaError, MetaResult, Person, id, json, list,
-    text, year,
+    Candidate, Details, EpisodeMeta, Keys, Kind, MetaError, MetaResult, Person, PersonInfo, id,
+    json, list, text, year,
 };
 use crate::state::AppState;
 use serde_json::Value;
@@ -11,11 +11,21 @@ use serde_json::Value;
 const MAX_CAST: usize = 20;
 
 fn request(state: &AppState, keys: &Keys, path: &str) -> MetaResult<reqwest::RequestBuilder> {
+    let language = if keys.english() { "en-US" } else { "de-DE" };
+    request_in(state, keys, path, language)
+}
+
+fn request_in(
+    state: &AppState,
+    keys: &Keys,
+    path: &str,
+    language: &str,
+) -> MetaResult<reqwest::RequestBuilder> {
     let key = keys.tmdb().ok_or(MetaError::NoKey)?;
     let request = state
         .http
         .get(format!("{}{path}", state.cfg.tmdb_url))
-        .query(&[("language", if keys.english() { "en-US" } else { "de-DE" })]);
+        .query(&[("language", language)]);
     // Der lange Schlüssel („API Read Access Token“) gehört in die Kopfzeile, der kurze in
     // die Adresse
     Ok(if key.len() > 60 {
@@ -133,6 +143,7 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
             role: None,
             image: None,
             episodes: None,
+            tmdb_id: None,
         }));
     }
     let Some(credits) = v.get("credits") else {
@@ -150,6 +161,7 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
                 role: None,
                 image: None,
                 episodes: None,
+                tmdb_id: None,
             })
             .collect()
     };
@@ -173,6 +185,7 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
                 role: list(c, "roles").first().and_then(|r| text(r, "character")),
                 image: image(state, "w185", c, "profile_path"),
                 episodes: c.get("total_episode_count").and_then(Value::as_i64),
+                tmdb_id: id(c, "id"),
             })
         }));
         return out;
@@ -184,9 +197,31 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
             role: text(c, "character"),
             image: image(state, "w185", c, "profile_path"),
             episodes: None,
+            tmdb_id: id(c, "id"),
         })
     }));
     out
+}
+
+/// Lebensdaten und Biografie einer Person. Fehlt die Biografie in der eingestellten
+/// Sprache, gilt die englische.
+pub async fn person(state: &AppState, keys: &Keys, tmdb_id: &str) -> MetaResult<PersonInfo> {
+    let path = format!("/person/{tmdb_id}");
+    let v = json(request(state, keys, &path)?).await?;
+    let bio = match text(&v, "biography") {
+        Some(bio) => Some(bio),
+        None if !keys.english() => text(
+            &json(request_in(state, keys, &path, "en-US")?).await?,
+            "biography",
+        ),
+        None => None,
+    };
+    Ok(PersonInfo {
+        birthday: text(&v, "birthday"),
+        deathday: text(&v, "deathday"),
+        place: text(&v, "place_of_birth"),
+        bio,
+    })
 }
 
 /// Das am besten bewertete Plakat ohne Schriftzug (bei TMDB: ohne Sprache).

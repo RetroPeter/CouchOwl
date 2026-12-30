@@ -332,6 +332,149 @@ class LEn extends L {
   String get airPlay => 'AirPlay';
 
   @override
+  String get infoSpeed => 'Currently loading at';
+
+  @override
+  String get infoBitrate => 'Film needs on average';
+
+  @override
+  String mbits(double value) {
+    final intl.NumberFormat valueNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+          locale: localeName,
+          decimalDigits: 0,
+        );
+    final String valueString = valueNumberFormat.format(value);
+
+    return '$valueString Mbit/s';
+  }
+
+  @override
+  String get infoSpeedNote =>
+      'When the buffer is full the player stops loading, so this shows little. The value is telling right after starting or after a jump. If it stays below what the film needs, the connection is not fast enough.';
+
+  @override
+  String personBorn(String date) {
+    return '* $date';
+  }
+
+  @override
+  String personAge(int years) {
+    return '$years years';
+  }
+
+  @override
+  String personDied(String date) {
+    return '† $date';
+  }
+
+  @override
+  String personDiedAge(int years) {
+    return 'aged $years';
+  }
+
+  @override
+  String get personNoBio => 'No biography available';
+
+  @override
+  String get personMore => 'Read more';
+
+  @override
+  String get personLess => 'Less';
+
+  @override
+  String get personSource => 'Source: TMDB';
+
+  @override
+  String get unlockScreen => 'Unlock';
+
+  @override
+  String get infoDecoder => 'Picture decoded by';
+
+  @override
+  String decoderHardware(String name) {
+    return 'Graphics chip ($name)';
+  }
+
+  @override
+  String get decoderSoftware => 'Processor';
+
+  @override
+  String get infoDropped => 'Dropped frames';
+
+  @override
+  String get musicRepeatAll => 'Repeat all';
+
+  @override
+  String get musicRepeatOne => 'Repeat track';
+
+  @override
+  String get musicNoLyrics => 'No lyrics available';
+
+  @override
+  String get playlistNew => 'New playlist';
+
+  @override
+  String get playlistRename => 'Rename';
+
+  @override
+  String get playlistDelete => 'Delete playlist';
+
+  @override
+  String get playlistName => 'Name';
+
+  @override
+  String get playlistAdded => 'Added to playlist';
+
+  @override
+  String get playlistAddTo => 'Add to playlist';
+
+  @override
+  String get playlistEmpty =>
+      'No tracks yet. Add them from the menu on a track in an album.';
+
+  @override
+  String playlistDeleteConfirm(String name) {
+    return 'Delete “$name”? The tracks themselves stay.';
+  }
+
+  @override
+  String get musicFavorites => 'Favourite songs';
+
+  @override
+  String get musicFavoritesEmpty =>
+      'No favourite songs yet. Tap the heart while listening.';
+
+  @override
+  String get musicFavoriteAdd => 'Add to favourite songs';
+
+  @override
+  String get musicFavoriteRemove => 'Remove from favourite songs';
+
+  @override
+  String get favorites => 'Favourites';
+
+  @override
+  String get backupRestore => 'Restore';
+
+  @override
+  String backupRestoreConfirm(String date) {
+    return 'Restore the backup from $date?';
+  }
+
+  @override
+  String get backupRestoreText =>
+      'Everything since this backup is lost: accounts, watched, edits. The current state is backed up first. Then the server restarts; anyone who signed in since the backup signs in again.';
+
+  @override
+  String get backupRestoring =>
+      'The server is restoring the backup and restarting. This takes a moment.';
+
+  @override
+  String get transcodeSoftwareHint =>
+      'The server converts without a graphics unit. Up to 1080p usually runs smoothly, 4K hardly. Files that play directly are not affected. A graphics unit (Intel, AMD, NVIDIA) in the server makes it faster.';
+
+  @override
   String get libraryAdd => 'Add library';
 
   @override
@@ -1430,7 +1573,7 @@ class LEn extends L {
 
   @override
   String get backupRestoreHint =>
-      'To restore: stop the server, put the backup into the data folder as server.db, start the server. The backup also contains the keys of the metadata sources.';
+      'Restoring restarts the server; Docker has to start it again (restart: unless-stopped in the compose file). The backup also contains the keys of the metadata sources.';
 
   @override
   String get err_no_key => 'No key has been entered for this source.';
@@ -1492,10 +1635,6 @@ class LEn extends L {
   @override
   String get playerNoAudio =>
       'The browser cannot play this audio track, and the server cannot convert it.';
-
-  @override
-  String get playerTextSubsWeb =>
-      'Text subtitles do not work in the browser yet. They are available in the phone and tablet app.';
 
   @override
   String get fullscreen => 'Full screen';

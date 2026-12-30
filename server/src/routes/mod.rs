@@ -1,5 +1,6 @@
 pub mod backups;
 pub mod libraries;
+pub mod lists;
 pub mod login_page;
 pub mod metadata;
 pub mod music;

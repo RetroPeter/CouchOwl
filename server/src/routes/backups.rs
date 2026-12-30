@@ -1,6 +1,6 @@
 //! Sicherungen der Datenbank im Ordner `backups` des Datenordners. Eine entsteht jeden Tag
-//! von selbst, weitere auf Knopfdruck. Zurückgespielt wird von Hand: Server anhalten und
-//! die Sicherung als `server.db` in den Datenordner legen.
+//! von selbst, weitere auf Knopfdruck. Zurückspielen legt die Sicherung bereit und beendet
+//! den Server; Docker startet ihn neu, und beim Start tritt sie an die Stelle der Datenbank.
 
 use crate::auth::Admin;
 use crate::error::{ApiError, ApiResult};
@@ -10,11 +10,13 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path as FsPath, PathBuf};
 
 /// So viele Sicherungen bleiben liegen; die älteste weicht
 const KEEP: usize = 10;
 const DAY: i64 = 86_400;
+/// Bereitgelegte Sicherung im Datenordner; der nächste Start übernimmt sie
+const RESTORE: &str = "server.db.restore";
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Backup {
@@ -100,6 +102,57 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Spielt eine Sicherung zurück. Vorher sichert der Server den jetzigen Stand, damit sich
+/// auch das Zurückspielen rückgängig machen lässt. Danach endet er; Docker startet ihn neu
+/// (`restart: unless-stopped` in der Compose-Datei).
+pub async fn restore(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(name): Path<String>,
+) -> ApiResult<StatusCode> {
+    let missing = ApiError::not_found("not_found");
+    if created_of(&name).is_none() {
+        return Err(missing);
+    }
+    let source = dir(&state).join(&name);
+    if !tokio::fs::try_exists(&source).await.unwrap_or(false) {
+        return Err(missing);
+    }
+    make(&state).await?;
+    // Erst ganz kopieren, dann umbenennen: Ein halber Stand wird nie übernommen
+    let staged = state.cfg.data_dir.join(RESTORE);
+    let partial = staged.with_extension("part");
+    tokio::fs::copy(&source, &partial).await?;
+    tokio::fs::rename(&partial, &staged).await?;
+    tracing::warn!("Sicherung {name} wird zurückgespielt; der Server startet neu");
+    tokio::spawn(async move {
+        // Die Antwort soll noch hinausgehen
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        // Schließen schreibt das Protokoll (WAL) in die Datenbank zurück
+        state.db.close().await;
+        std::process::exit(0);
+    });
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// Beim Start: Liegt eine Sicherung bereit, tritt sie an die Stelle der Datenbank. Das
+/// WAL-Protokoll der alten gehört nicht zu ihr und fliegt hinaus.
+pub fn take_restore(data_dir: &FsPath) -> std::io::Result<()> {
+    let staged = data_dir.join(RESTORE);
+    if !staged.exists() {
+        return Ok(());
+    }
+    for leftover in ["server.db-wal", "server.db-shm"] {
+        match std::fs::remove_file(data_dir.join(leftover)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    std::fs::rename(staged, data_dir.join("server.db"))?;
+    tracing::warn!("Sicherung zurückgespielt");
+    Ok(())
+}
+
 /// Läuft neben dem Server: einmal am Tag eine Sicherung, wenn die jüngste älter ist.
 pub async fn daily(state: AppState) {
     loop {
@@ -115,6 +168,25 @@ pub async fn daily(state: AppState) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn staged_backup_replaces_database_and_its_log() {
+        let dir = std::env::temp_dir().join(format!("couchowl-restore-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Ohne bereitgelegte Sicherung bleibt alles, wie es ist
+        std::fs::write(dir.join("server.db"), "alt").unwrap();
+        std::fs::write(dir.join("server.db-wal"), "protokoll").unwrap();
+        super::take_restore(&dir).unwrap();
+        assert!(dir.join("server.db-wal").exists());
+        std::fs::write(dir.join(super::RESTORE), "neu").unwrap();
+        super::take_restore(&dir).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("server.db")).unwrap(),
+            "neu"
+        );
+        assert!(!dir.join("server.db-wal").exists() && !dir.join(super::RESTORE).exists());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     #[test]
     fn only_own_file_names() {
         assert_eq!(

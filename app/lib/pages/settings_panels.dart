@@ -264,6 +264,18 @@ class PlaybackPanel extends StatelessWidget {
               ),
             ],
           ),
+          if (context.app.session.system case final system?
+              when system.transcode && !system.transcodeHardware) ...[
+            const SizedBox(height: 16),
+            Text(
+              l.transcodeSoftwareHint,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: context.skin.muted,
+              ),
+            ),
+          ],
         ],
       ),
     );

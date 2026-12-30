@@ -92,6 +92,7 @@ fn names(v: &Value, key: &str, kind: &str, max: usize) -> Vec<Person> {
             role: None,
             image: None,
             episodes: None,
+            tmdb_id: None,
         })
         .collect()
 }

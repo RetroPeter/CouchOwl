@@ -3,7 +3,8 @@
 
 use crate::auth::{Admin, CurrentUser, random_token};
 use crate::error::{ApiError, ApiResult};
-use crate::meta::{self, Keys, Kind, Picture, SourceError, images};
+use crate::meta::{self, Keys, Kind, PersonInfo, Picture, SourceError, images, tmdb};
+use crate::now;
 use crate::state::AppState;
 use axum::Json;
 use axum::body::Bytes;
@@ -265,6 +266,80 @@ pub struct Person {
     titles: Vec<Appearance>,
     /// Alben, deren Künstler genauso heißt
     albums: Vec<PersonAlbum>,
+    /// Lebensdaten und Biografie von TMDB; fehlt ohne Abgleich oder ohne Schlüssel
+    #[serde(skip_serializing_if = "Option::is_none")]
+    info: Option<PersonInfo>,
+}
+
+/// So lange gelten geholte Angaben zu einer Person
+const PERSON_INFO_DAYS: i64 = 30;
+
+/// Lebensdaten und Biografie: aus dem Vorrat, sonst frisch von TMDB. Gelingt der Abruf
+/// nicht, gilt der alte Stand, sonst gibt es keine Angaben.
+async fn person_info(state: &AppState, name: &str) -> ApiResult<Option<PersonInfo>> {
+    let tmdb_id: Option<String> = sqlx::query_scalar(
+        "SELECT tmdb_id FROM people WHERE name = ? COLLATE NOCASE AND tmdb_id IS NOT NULL
+         LIMIT 1",
+    )
+    .bind(name)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some(tmdb_id) = tmdb_id else {
+        return Ok(None);
+    };
+    let stored: Option<(PersonInfo, i64)> = sqlx::query_as::<
+        _,
+        (
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            i64,
+        ),
+    >(
+        "SELECT birthday, deathday, place, bio, fetched_at FROM person_info WHERE tmdb_id = ?",
+    )
+    .bind(&tmdb_id)
+    .fetch_optional(&state.db)
+    .await?
+    .map(|(birthday, deathday, place, bio, at)| {
+        (
+            PersonInfo {
+                birthday,
+                deathday,
+                place,
+                bio,
+            },
+            at,
+        )
+    });
+    if let Some((info, at)) = &stored
+        && now() - at < PERSON_INFO_DAYS * 86_400
+    {
+        return Ok(Some(info.clone()));
+    }
+    let keys = Keys::load(&state.db).await?;
+    match tmdb::person(state, &keys, &tmdb_id).await {
+        Ok(info) => {
+            sqlx::query(
+                "INSERT INTO person_info (tmdb_id, birthday, deathday, place, bio, fetched_at)
+                 VALUES (?, ?, ?, ?, ?, ?)
+                 ON CONFLICT (tmdb_id) DO UPDATE SET birthday = excluded.birthday,
+                    deathday = excluded.deathday, place = excluded.place, bio = excluded.bio,
+                    fetched_at = excluded.fetched_at",
+            )
+            .bind(&tmdb_id)
+            .bind(&info.birthday)
+            .bind(&info.deathday)
+            .bind(&info.place)
+            .bind(&info.bio)
+            .bind(now())
+            .execute(&state.db)
+            .await?;
+            Ok(Some(info))
+        }
+        Err(_) => Ok(stored.map(|(info, _)| info)),
+    }
 }
 
 /// Wo ein Mensch aus der Besetzung in der eigenen Bibliothek sonst noch vorkommt.
@@ -294,7 +369,12 @@ pub async fn person(
     .bind(name)
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(Person { titles, albums }))
+    let info = person_info(&state, name).await?;
+    Ok(Json(Person {
+        titles,
+        albums,
+        info,
+    }))
 }
 
 /// Das Cover einer Staffel: von Hand gewählt, sonst das im Ordner, sonst das geholte.

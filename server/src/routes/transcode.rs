@@ -6,7 +6,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::probe::MediaInfo;
 use crate::routes::playback::Target;
 use crate::state::AppState;
-use crate::transcode::{Plan, args};
+use crate::transcode::{Plan, args, subtitle_args};
 use axum::body::Body;
 use axum::extract::{FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
@@ -152,6 +152,78 @@ pub async fn stream(
             (header::ACCEPT_RANGES, "none"),
         ],
         Body::from_stream(body),
+    )
+        .into_response())
+}
+
+/// Höchstens so groß wird ein Untertitel; mehr ist kein Untertitel
+const MAX_SUBTITLE: usize = 16 * 1024 * 1024;
+/// `ffmpeg` liest dafür die ganze Datei; bei 50 GB von der NAS dauert das
+const SUBTITLE_TIME: Duration = Duration::from_secs(10 * 60);
+
+/// Textuntertitel `n` einer Datei als WebVTT (`/files/<id>/subtitles/<n>`), für den Browser.
+pub async fn subtitle(
+    State(state): State<AppState>,
+    Path((id, n)): Path<(i64, usize)>,
+    mut parts: Parts,
+) -> ApiResult<Response> {
+    if !super::playback::ticket_allows(&state, &parts, Target::File(id)) {
+        CurrentUser::from_request_parts(&mut parts, &state).await?;
+    }
+    let (library, path, probe): (String, String, Option<String>) = sqlx::query_as(
+        "SELECT l.path, f.path, f.probe FROM files f JOIN libraries l ON l.id = f.library_id
+         WHERE f.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::not_found("not_found"))?;
+    let info = probe
+        .and_then(|p| serde_json::from_str::<MediaInfo>(&p).ok())
+        .ok_or(ApiError::new(StatusCode::CONFLICT, "not_probed"))?;
+    if state.transcoder.encoder.is_none() {
+        return Err(UNAVAILABLE);
+    }
+    let file = state.cfg.media_dir.join(library).join(path);
+    let args = subtitle_args(&file, &info, n).map_err(ApiError::bad_request)?;
+    let Ok(Ok(_permit)) = tokio::time::timeout(
+        WAIT_FOR_SLOT,
+        state.transcoder.light.clone().acquire_owned(),
+    )
+    .await
+    else {
+        return Err(BUSY);
+    };
+    let run = tokio::process::Command::new("ffmpeg")
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        // Bricht der Browser ab, endet auch ffmpeg
+        .kill_on_drop(true)
+        .output();
+    let output = match tokio::time::timeout(SUBTITLE_TIME, run).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(e)) => {
+            tracing::warn!("Untertitel Datei {id}: ffmpeg startet nicht ({e})");
+            return Err(UNAVAILABLE);
+        }
+        Err(_) => {
+            tracing::warn!("Untertitel {n} Datei {id}: nach 10 min nicht fertig");
+            return Err(FAILED);
+        }
+    };
+    if !output.status.success() || output.stdout.len() > MAX_SUBTITLE {
+        let why = String::from_utf8_lossy(&output.stderr[..output.stderr.len().min(4096)]);
+        tracing::warn!("Untertitel {n} Datei {id} misslang: {}", why.trim());
+        return Err(FAILED);
+    }
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/vtt; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        output.stdout,
     )
         .into_response())
 }

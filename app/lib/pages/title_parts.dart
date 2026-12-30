@@ -10,6 +10,7 @@ import '../core/scope.dart';
 import 'play_actions.dart';
 import 'player_quality.dart';
 import 'season_row.dart';
+import 'title_page.dart' show mainFile;
 import 'title_tabs.dart';
 
 /// Runder Zurück-Knopf über dem Hintergrundbild.
@@ -131,41 +132,80 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// Karte „Wiedergabe“: Fassung, Ton und Untertitel der Datei. Die Auswahl selbst kommt
-/// mit dem Abspielen; bis dahin zeigen die Felder, was die Datei enthält. Die Qualität
-/// lässt sich schon hier wählen, wenn der Server umwandeln kann.
-class PlaybackCard extends StatelessWidget {
-  const PlaybackCard(this.file, {super.key});
+/// „4K HDR10 · 38,2 GB“: Bild und Größe einer Fassung
+String versionLabel(MediaFile file) {
+  final media = file.media;
+  final gb = file.size / (1024 * 1024 * 1024);
+  final size = gb >= 1
+      ? '${gb.toStringAsFixed(1).replaceAll('.', ',')} GB'
+      : '${(file.size / (1024 * 1024)).round()} MB';
+  return [
+    [?media?.resolution, ?media?.hdr].join(' '),
+    size,
+  ].where((part) => part.isNotEmpty).join(' · ');
+}
 
-  final MediaFile? file;
+/// Die Datei, deren Spuren die Karte zeigt: die gewählte Fassung, sonst die erste.
+MediaFile? chosenFile(TitleDetail title, PlaybackChoice choice) =>
+    title.files.where((f) => f.id == choice.fileId).firstOrNull ??
+    mainFile(title);
+
+/// Karte „Wiedergabe“: Fassung, Ton und Untertitel lassen sich vor dem Abspielen wählen;
+/// der Player übernimmt die Wahl. Die Qualität lässt sich hier wählen, wenn der Server
+/// umwandeln kann.
+class PlaybackCard extends StatelessWidget {
+  const PlaybackCard(this.title, {super.key, required this.choice});
+
+  final TitleDetail title;
+  final ValueNotifier<PlaybackChoice> choice;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final media = file?.media;
-    final gb = file == null ? null : file!.size / (1024 * 1024 * 1024);
-    final size = gb == null
-        ? null
-        : gb >= 1
-        ? '${gb.toStringAsFixed(1).replaceAll('.', ',')} GB'
-        : '${(file!.size / (1024 * 1024)).round()} MB';
-    return _Card(
-      heading: l.playback,
-      children: [
-        _Field(
-          l.playbackVersion,
-          [
-            [?media?.resolution, ?media?.hdr].join(' '),
-            ?size,
-          ].where((part) => part.isNotEmpty).join(' · '),
-        ),
-        _Field(l.mediaAudio, media?.mainAudio ?? ''),
-        _Field(l.mediaSubtitles, l.subtitlesOff),
-        if (media != null &&
-            context.app.session.system?.transcode == true &&
-            qualitiesFor(media).length > 1)
-          _QualityField(media),
-      ],
+    return ValueListenableBuilder(
+      valueListenable: choice,
+      builder: (context, picked, _) {
+        final file = chosenFile(title, picked);
+        final media = file?.media;
+        final audio = media?.audioLines ?? const <String>[];
+        final subtitles = media?.subtitles ?? const <String>[];
+        final audioIndex = picked.audio ?? media?.mainAudioIndex;
+        final subtitleIndex = picked.subtitle ?? PlaybackChoice.noSubtitle;
+        return _Card(
+          heading: l.playback,
+          children: [
+            _ChoiceField<int>(
+              l.playbackVersion,
+              value: file?.id,
+              options: [
+                // Nur Filme haben mehrere Fassungen; bei Serien zählt die Folge
+                for (final f in title.isShow ? [?file] : title.files)
+                  (f.id, versionLabel(f)),
+              ],
+              onPick: (id) => choice.value = PlaybackChoice(fileId: id),
+            ),
+            _ChoiceField<int>(
+              l.mediaAudio,
+              value: audioIndex,
+              options: [for (final (i, name) in audio.indexed) (i, name)],
+              onPick: (i) => choice.value = picked.copyWith(audio: i),
+            ),
+            _ChoiceField<int>(
+              l.mediaSubtitles,
+              value: subtitleIndex,
+              options: [
+                (PlaybackChoice.noSubtitle, l.subtitlesOff),
+                for (final (i, name) in subtitles.indexed) (i, name),
+              ],
+              onPick: (i) => choice.value = picked.copyWith(subtitle: i),
+            ),
+            if (media != null &&
+                context.app.session.system?.transcode == true &&
+                qualitiesFor(media).length > 1)
+              _QualityField(media),
+          ],
+        );
+      },
     );
   }
 }
@@ -267,16 +307,45 @@ class _QualityField extends StatelessWidget {
   }
 }
 
-/// Auswahlfeld der Wiedergabe-Karte, noch ohne Auswahl.
-class _Field extends StatelessWidget {
-  const _Field(this.label, this.value);
+/// Auswahlfeld der Wiedergabe-Karte. Mit nur einer Möglichkeit zeigt es sie ohne Pfeil.
+class _ChoiceField<T> extends StatelessWidget {
+  const _ChoiceField(
+    this.label, {
+    required this.value,
+    required this.options,
+    required this.onPick,
+  });
 
   final String label;
-  final String value;
+  final T? value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onPick;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final shown = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? '';
+    final box = Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: skin.text.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              shown.isEmpty ? context.l.unknownValue : shown,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (options.length > 1)
+            Icon(Icons.arrow_drop_down, size: 20, color: skin.text),
+        ],
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Column(
@@ -284,35 +353,23 @@ class _Field extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(fontSize: 12, color: skin.muted)),
           const SizedBox(height: 6),
-          Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: skin.text.withValues(alpha: .07),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    value.isEmpty ? context.l.unknownValue : value,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+          if (options.length > 1)
+            PopupMenuButton<T>(
+              tooltip: label,
+              position: PopupMenuPosition.under,
+              onSelected: onPick,
+              itemBuilder: (context) => [
+                for (final (option, name) in options)
+                  CheckedPopupMenuItem(
+                    value: option,
+                    checked: option == value,
+                    child: Text(name),
                   ),
-                ),
-                NotYet(
-                  child: Icon(
-                    Icons.arrow_drop_down,
-                    size: 20,
-                    color: skin.text,
-                  ),
-                ),
               ],
-            ),
-          ),
+              child: box,
+            )
+          else
+            box,
         ],
       ),
     );

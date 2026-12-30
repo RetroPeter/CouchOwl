@@ -173,6 +173,7 @@ pub async fn details(
                     role: text(c, "name").filter(|_| kind == "actor"),
                     image: text(c, "personImgURL").or_else(|| text(c, "image")),
                     episodes: None,
+                    tmdb_id: None,
                 },
             ))
         })

@@ -22,7 +22,9 @@ import 'now_playing.dart';
 import 'player_parts.dart';
 import 'player_quality.dart';
 import 'player_settings.dart';
+import 'player_text_subtitles.dart';
 import 'player_tracks.dart';
+import 'settings_panels.dart' show say;
 
 /// Baut die Seite, die einen Auftrag abspielt. Tests setzen hier eine Attrappe ein: Der
 /// echte Player braucht den Abspielkern des Geräts.
@@ -73,6 +75,7 @@ class _PlayerPageState extends State<PlayerPage> {
   );
   late final _video = VideoController(_player);
   late final Api _api = context.app.session.api;
+  late final _texts = TextSubtitles(_api);
   final _subscriptions = <StreamSubscription<Object?>>[];
   late int _index = widget.request.index;
 
@@ -126,6 +129,24 @@ class _PlayerPageState extends State<PlayerPage> {
   PlayerFit _fit = PlayerFit.auto;
   double _rate = 1;
   bool _repeat = false;
+
+  /// Bildschirmsperre: Berührungen tun nichts außer dem Knopf zum Entsperren
+  bool _locked = false;
+
+  /// Herz: Der Titel steht in den Favoriten
+  late bool _favorite = widget.request.favorite;
+
+  /// Das Herz wechselt sofort; lehnt der Server ab, springt es zurück.
+  Future<void> _toggleFavorite(int titleId) async {
+    final on = !_favorite;
+    setState(() => _favorite = on);
+    try {
+      await _api.put<void>('/titles/$titleId/favorite', {'on': on});
+    } on ApiException {
+      if (mounted) setState(() => _favorite = !on);
+    }
+  }
+
   Timer? _hide;
   Timer? _saver;
 
@@ -186,25 +207,28 @@ class _PlayerPageState extends State<PlayerPage> {
     on(stream.completed, (done) {
       if (done) _finished();
     });
-    // 64 MB fürs Zurückspulen reichen und schonen den Arbeitsspeicher
+    // 64 MB fürs Zurückspulen reichen und schonen den Arbeitsspeicher. Die Datei öffnet
+    // erst danach, damit die Einstellungen schon für sie gelten.
     unawaited(
       tunePlayer(
         _player,
         backBytes: 64 * 1024 * 1024,
         wait: Duration(minutes: context.app.settings.serverWaitMin),
         resumeAfter: const Duration(seconds: 30),
-      ),
+      ).catchError((Object _) {}).whenComplete(() {
+        if (mounted) _open();
+      }),
     );
     _saver = Timer.periodic(const Duration(seconds: 10), (_) {
       if (_playing) _save();
     });
-    _open();
   }
 
   @override
   void dispose() {
     _hide?.cancel();
     _saver?.cancel();
+    _texts.dispose();
     _seeking?.cancel();
     MusicBarHost.hidden.value--;
     if (device.isFullscreen) device.toggleFullscreen();
@@ -242,6 +266,21 @@ class _PlayerPageState extends State<PlayerPage> {
       if (!resume) {
         _position = _duration = _buffer = Duration.zero;
         _audio = _burn = _keep = null;
+        unawaited(_texts.choose(file.apiPath, null));
+        // Im Browser bestellt die App die vorgewählten Spuren gleich beim Server
+        if (_chosen && !_caps.everything) {
+          final request = widget.request;
+          _audio = request.audio;
+          switch ((request.subtitle, file.media?.imageSubtitles)) {
+            case (final n?, final image?) when n >= 0 && n < image.length:
+              if (image[n]) {
+                _burn = n;
+              } else {
+                _chooseText(n);
+              }
+            default:
+          }
+        }
       }
     });
     try {
@@ -350,8 +389,14 @@ class _PlayerPageState extends State<PlayerPage> {
     });
   }
 
-  /// Wählt einmal je Datei die Spuren nach „Einstellungen › Wiedergabe“: die bevorzugte
-  /// Tonspur, falls die Datei sie hat, und Untertitel in der gewünschten Sprache.
+  /// Gilt die Vorwahl der Titelseite? Nur für die Datei, mit der der Auftrag beginnt.
+  bool get _chosen =>
+      _index == widget.request.index &&
+      (widget.request.audio != null || widget.request.subtitle != null);
+
+  /// Wählt einmal je Datei die Spuren: die auf der Titelseite vorgewählten, sonst nach
+  /// „Einstellungen › Wiedergabe“ die bevorzugte Tonspur, falls die Datei sie hat, und
+  /// Untertitel in der gewünschten Sprache.
   void _applyPreferred() {
     // Bis die Datei gelesen ist, kennt der Kern nur „automatisch“ und „keine“
     if (_preferred ||
@@ -360,16 +405,29 @@ class _PlayerPageState extends State<PlayerPage> {
     }
     _preferred = true;
     final settings = context.app.settings;
+    final request = _index == widget.request.index ? widget.request : null;
     bool speaks(String? language, String wanted) =>
         wanted.isNotEmpty &&
         language != null &&
         MediaInfo.languageName(language) == MediaInfo.languageName(wanted);
-    final audio = _tracks.audio
-        .where((t) => speaks(t.language, settings.audioLanguage))
-        .firstOrNull;
-    final subtitle = _tracks.subtitle
-        .where((t) => speaks(t.language, settings.subtitleLanguage))
-        .firstOrNull;
+    // mpv zählt die Spuren jeder Art ab 1 in der Reihenfolge der Datei
+    T? byNumber<T>(List<T> list, int n, String Function(T) id) =>
+        list.where((t) => id(t) == '${n + 1}').firstOrNull;
+    final audio = switch (request?.audio) {
+      final n? => byNumber(_tracks.audio, n, (t) => t.id),
+      null =>
+        _tracks.audio
+            .where((t) => speaks(t.language, settings.audioLanguage))
+            .firstOrNull,
+    };
+    final subtitle = switch (request?.subtitle) {
+      PlaybackChoice.noSubtitle => SubtitleTrack.no(),
+      final n? => byNumber(_tracks.subtitle, n, (t) => t.id),
+      null =>
+        _tracks.subtitle
+            .where((t) => speaks(t.language, settings.subtitleLanguage))
+            .firstOrNull,
+    };
     if (audio != null) _player.setAudioTrack(audio);
     if (subtitle != null) _player.setSubtitleTrack(subtitle);
   }
@@ -435,7 +493,9 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   /// Was die Wiedergabeinformationen zeigen, zum Zeitpunkt des Öffnens
-  List<(String, String)> _info() {
+  Future<List<(String, String)>> _info() async {
+    final stats = await playerStats(_player);
+    if (!mounted) return const [];
     final l = context.l;
     final media = _item.file.media;
     final quality = [?media?.resolution, ?media?.hdr].join(' ');
@@ -462,6 +522,20 @@ class _PlayerPageState extends State<PlayerPage> {
       if (sound != null) (l.infoSound, sound),
       if (media?.container case final container?) (l.infoContainer, container),
       (l.infoBuffered, l.seconds(ahead.isNegative ? 0 : ahead.inSeconds)),
+      if (stats.decoder case final decoder?)
+        (
+          l.infoDecoder,
+          decoder == 'no' ? l.decoderSoftware : l.decoderHardware(decoder),
+        ),
+      if (stats.dropped case final dropped?) (l.infoDropped, '$dropped'),
+      if (stats.speed case final speed?)
+        (l.infoSpeed, l.mbits(speed * 8 / 1e6)),
+      // Nur bei unveränderter Datei: Größe durch Länge ergibt die mittlere Datenrate
+      if ((stats.size, _duration.inSeconds) case (
+        final size?,
+        final secs,
+      ) when _plan.direct && secs > 0)
+        (l.infoBitrate, l.mbits(size * 8 / secs / 1e6)),
     ];
   }
 
@@ -551,8 +625,17 @@ class _PlayerPageState extends State<PlayerPage> {
         _burn = index;
         _reopen();
       },
+      text: _texts.index,
+      onText: _chooseText,
     ),
   );
+
+  /// Textuntertitel im Browser; scheitert das Laden, sagt der Player es.
+  void _chooseText(int? n) {
+    _texts.choose(_item.file.apiPath, n).catchError((Object e) {
+      if (mounted) say(context, errorText(context, e));
+    });
+  }
 
   void _openSettings() {
     final media = _item.file.media;
@@ -587,7 +670,8 @@ class _PlayerPageState extends State<PlayerPage> {
       body: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _leave();
+          // Gesperrt schließt auch die Zurück-Geste den Film nicht
+          if (!didPop && !_locked) _leave();
         },
         child: CallbackShortcuts(
           bindings: {
@@ -608,6 +692,11 @@ class _PlayerPageState extends State<PlayerPage> {
                   controller: _video,
                   controls: NoVideoControls,
                   fit: _fit.box,
+                ),
+                ListenableBuilder(
+                  listenable: _texts,
+                  builder: (_, _) =>
+                      TextSubtitleOverlay(cues: _texts.cues, at: _position),
                 ),
                 // Tippen auf das Bild blendet die Bedienung ein und aus
                 GestureDetector(
@@ -643,6 +732,31 @@ class _PlayerPageState extends State<PlayerPage> {
                     detail: error,
                     readable: _ours,
                     onBack: _leave,
+                  )
+                else if (_locked)
+                  // Gesperrt: Ein Tipp aufs Bild zeigt nur den Knopf zum Entsperren
+                  AnimatedOpacity(
+                    opacity: _controls ? 1 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: IgnorePointer(
+                      ignoring: !_controls,
+                      child: SafeArea(
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: Padding(
+                            padding: const EdgeInsets.all(22),
+                            child: PlayerCircle(
+                              icon: Icons.lock_open,
+                              label: context.l.unlockScreen,
+                              onTap: () {
+                                setState(() => _locked = false);
+                                _show();
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   )
                 else
                   AnimatedOpacity(
@@ -773,13 +887,15 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                       const SizedBox(width: 12),
                     ],
-                    // Sperre, SyncPlay und Fernseher kommen später
-                    NotYet(
-                      child: PlayerCircle(
-                        icon: Icons.lock_outline,
-                        label: l.lockScreen,
-                      ),
+                    PlayerCircle(
+                      icon: Icons.lock_outline,
+                      label: l.lockScreen,
+                      onTap: () => setState(() {
+                        _locked = true;
+                        _controls = false;
+                      }),
                     ),
+                    // SyncPlay und Fernseher kommen später
                     const SizedBox(width: 12),
                     NotYet(
                       child: PlayerCircle(
@@ -947,13 +1063,23 @@ class _PlayerPageState extends State<PlayerPage> {
                       Flexible(child: _nextButton(next)),
                       const SizedBox(width: 8),
                     ],
-                    NotYet(
-                      child: PlayerCircle(
-                        icon: Icons.favorite_border,
+                    if (widget.request.titleId case final titleId?)
+                      PlayerCircle(
+                        icon: _favorite
+                            ? Icons.favorite
+                            : Icons.favorite_border,
                         label: l.favorite,
                         clear: true,
+                        onTap: () => _toggleFavorite(titleId),
+                      )
+                    else
+                      NotYet(
+                        child: PlayerCircle(
+                          icon: Icons.favorite_border,
+                          label: l.favorite,
+                          clear: true,
+                        ),
                       ),
-                    ),
                     PlayerCircle(
                       icon: Icons.closed_caption_outlined,
                       label: l.mediaSubtitles,

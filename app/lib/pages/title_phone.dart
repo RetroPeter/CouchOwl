@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/media.dart';
+import '../core/playback.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
@@ -327,13 +328,7 @@ class PhoneTitle extends StatelessWidget {
                           ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                          child: _PlaybackLine(
-                            [
-                              [?media?.resolution, ?media?.hdr].join(' '),
-                              ?media?.mainAudio,
-                              l.subtitlesShort,
-                            ].where((part) => part.isNotEmpty).join(' · '),
-                          ),
+                          child: _PlaybackLine(title, choice: actions.choice),
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
@@ -448,55 +443,92 @@ class _Action extends StatelessWidget {
   }
 }
 
-/// Zeile „Wiedergabe“: Fassung, Ton und Untertitel in einer Zeile. Die Auswahl dahinter
-/// kommt mit dem Abspielen.
+/// Zeile „Wiedergabe“: Fassung, Ton und Untertitel in einer Zeile. Ein Tipp öffnet die
+/// Karte „Wiedergabe“ als Blatt, dort lässt sich alles wählen.
 class _PlaybackLine extends StatelessWidget {
-  const _PlaybackLine(this.value);
+  const _PlaybackLine(this.title, {required this.choice});
 
-  final String value;
+  final TitleDetail title;
+  final ValueNotifier<PlaybackChoice> choice;
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l;
     final skin = context.skin;
-    return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: skin.text.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l.playback.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .9,
-                    color: skin.muted,
-                  ),
+    return ValueListenableBuilder(
+      valueListenable: choice,
+      builder: (context, picked, _) {
+        final file = chosenFile(title, picked);
+        final media = file?.media;
+        final audio = media?.audioLines ?? const <String>[];
+        final subtitles = media?.subtitles ?? const <String>[];
+        final value = [
+          [?media?.resolution, ?media?.hdr].join(' '),
+          if (picked.audio case final i? when i < audio.length)
+            audio[i]
+          else
+            ?media?.mainAudio,
+          if (picked.subtitle case final i? when i >= 0 && i < subtitles.length)
+            subtitles[i]
+          else
+            l.subtitlesShort,
+        ].where((part) => part.isNotEmpty).join(' · ');
+        return Material(
+          color: skin.text.withValues(alpha: .07),
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showModalBottomSheet<void>(
+              context: context,
+              backgroundColor: skin.panel,
+              showDragHandle: true,
+              isScrollControlled: true,
+              builder: (_) => SafeArea(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  child: PlaybackCard(title, choice: choice),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+              ),
+            ),
+            child: Container(
+              height: 58,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l.playback.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .9,
+                            color: skin.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  Icon(Icons.chevron_right, color: skin.muted),
+                ],
+              ),
             ),
           ),
-          NotYet(child: Icon(Icons.chevron_right, color: skin.muted)),
-        ],
-      ),
+        );
+      },
     );
   }
 }

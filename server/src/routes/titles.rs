@@ -38,6 +38,7 @@ pub struct TitleSummary {
     /// Für den angemeldeten Benutzer: Film gesehen, bei Serien alle Folgen
     seen: bool,
     watchlist: bool,
+    favorite: bool,
 }
 
 const SUMMARY: &str =
@@ -59,7 +60,9 @@ const SUMMARY: &str =
         ON p.file_id = f.id AND p.user_id = ?1 AND p.seen WHERE f.title_id = titles.id)
     END AS seen,
     EXISTS (SELECT 1 FROM watchlist w WHERE w.title_id = titles.id AND w.user_id = ?1)
-        AS watchlist
+        AS watchlist,
+    EXISTS (SELECT 1 FROM favorites v WHERE v.title_id = titles.id AND v.user_id = ?1)
+        AS favorite
     FROM titles";
 
 #[derive(Deserialize)]
@@ -362,7 +365,10 @@ pub async fn serve(
         return Err(missing());
     };
     let file: PathBuf = state.cfg.media_dir.join(library).join(path);
+    // Große Stücke: Bei einem 4K-Film mit 60 Mbit/s wären es mit der Vorgabe (64 KB) über
+    // hundert Schreibvorgänge je Sekunde, die auf einer schwachen NAS Rechenzeit kosten
     let mut response = ServeFile::new(file)
+        .with_buf_chunk_size(1024 * 1024)
         .oneshot(req)
         .await
         .map_err(|_| ApiError::INTERNAL)?

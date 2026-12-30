@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.0.6). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.0.7). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -57,7 +57,10 @@
 - **Abspielen:** Kann das Gerät die Datei, kommt sie unverändert an (Direct Play). Die Apps
   spielen mit einem eingebauten Abspielkern jedes Format. Im Browser wandelt der Server nur
   um, was der Browser nicht kennt: den Ton (DTS, TrueHD, Dolby), die Verpackung oder das Bild,
-  mit Wahl von Tonspur, Qualität und eingebrannten Bild-Untertiteln.
+  mit Wahl von Tonspur, Qualität und Untertiteln (Textuntertitel als WebVTT, Bilduntertitel
+  eingebrannt). Fassung, Ton und Untertitel lassen sich schon auf der Titelseite vorwählen.
+- **Favoriten und Playlists:** Titel und Lieder mit Herz, eigene Playlists je Konto,
+  Liedtexte (auch zeitgenau aus `.lrc`-Dateien), Wiederholen eines Stücks oder der Liste.
 - **Bilder wählen:** Cover, Hintergrundbild und ein Cover je Staffel aus allem, was TMDB und
   TheTVDB haben, oder eine eigene Datei. Die Serienseite zeigt die Staffeln als Reihe mit
   ihren Covern; der Abgleich holt sie mit, ein Bild im Staffelordner gilt vor dem geholten.
@@ -72,19 +75,16 @@
 - **Darstellung:** Dunkel, OLED und Hell, vier Akzentfarben, und jede Titelseite färbt sich nach
   ihrem Plakat. Auf Wunsch gelten die Einstellungen auf allen Geräten des Kontos.
 - **Verwaltung:** Benutzer, Hintergrund-Aufgaben mit Fortschritt, tägliche Sicherung der
-  Datenbank.
+  Datenbank, Zurückspielen einer Sicherung aus der App.
 - **Handy, Tablet, Browser:** eigene Aufteilung für das Handy, für das Tablet hochkant und für
   breite Bildschirme.
 - **Deutsch und Englisch.**
 
 **Was noch fehlt**
 
-- Textuntertitel im Browser (in den Apps sind sie da)
 - App für den Fernseher
 - Metadaten für Musik aus dem Netz (Cover kommen aus dem Ordner oder aus der Musikdatei)
-- Playlists, Favoriten und Mischungen bei der Musik
-- Sicherung aus der App zurückspielen (von Hand: Server anhalten, Sicherung als `server.db` in
-  den Ordner `config` legen)
+- Mischungen bei der Musik
 
 ## Installieren
 

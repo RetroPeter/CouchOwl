@@ -7,6 +7,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import 'playlists_page.dart';
 
 /// Quadratisches Bild eines Albums; ohne Bild eine Fläche mit Note.
 class AlbumCover extends StatelessWidget {
@@ -172,9 +173,38 @@ class _AlbumPageState extends State<AlbumPage> {
                         subtitle: track.artist == album.artist
                             ? null
                             : Text(track.artist),
-                        trailing: Text(
-                          trackClock(track.durationS),
-                          style: TextStyle(color: skin.muted),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              trackClock(track.durationS),
+                              style: TextStyle(color: skin.muted),
+                            ),
+                            PopupMenuButton<VoidCallback>(
+                              tooltip: l.moreActions,
+                              onSelected: (action) => action(),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: () => addToPlaylist(context, track),
+                                  child: Text(l.playlistAddTo),
+                                ),
+                                PopupMenuItem(
+                                  value: () =>
+                                      MusicPlayer.instance.toggleFavorite(
+                                        context.app.session.api,
+                                        track.id,
+                                      ),
+                                  child: Text(
+                                    MusicPlayer.instance.favorites.contains(
+                                          track.id,
+                                        )
+                                        ? l.musicFavoriteRemove
+                                        : l.musicFavoriteAdd,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                         onTap: () => _play(album, tracks, i),
                       ),

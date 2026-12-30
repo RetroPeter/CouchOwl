@@ -17,6 +17,8 @@ pub struct SystemInfo {
     setup_required: bool,
     /// Der Server kann Dateien beim Abspielen umwandeln (`ffmpeg` ist da)
     transcode: bool,
+    /// … und nutzt dafür eine Grafikeinheit. Ohne sie schafft er 4K kaum in Echtzeit.
+    transcode_hardware: bool,
 }
 
 pub async fn info(State(state): State<AppState>) -> ApiResult<Json<SystemInfo>> {
@@ -29,6 +31,10 @@ pub async fn info(State(state): State<AppState>) -> ApiResult<Json<SystemInfo>> 
         version: env!("CARGO_PKG_VERSION"),
         setup_required: users == 0,
         transcode: state.transcoder.encoder.is_some(),
+        transcode_hardware: state
+            .transcoder
+            .encoder
+            .is_some_and(|e| e != crate::transcode::Encoder::Software),
     }))
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../core/media.dart';
 import '../core/models.dart';
@@ -35,6 +36,9 @@ class PersonPanel extends StatefulWidget {
 class _PersonPanelState extends State<PersonPanel> {
   late Future<Json> _found = _load();
 
+  /// Die Biografie ganz zeigen statt der ersten drei Zeilen
+  bool _bioOpen = false;
+
   Future<Json> _load() => context.app.session.api.get<Json>('/people', {
     'name': widget.person.name,
   });
@@ -42,7 +46,10 @@ class _PersonPanelState extends State<PersonPanel> {
   @override
   void didUpdateWidget(PersonPanel old) {
     super.didUpdateWidget(old);
-    if (old.person.name != widget.person.name) _found = _load();
+    if (old.person.name != widget.person.name) {
+      _found = _load();
+      _bioOpen = false;
+    }
   }
 
   void _open(Widget page) =>
@@ -128,6 +135,126 @@ class _PersonPanelState extends State<PersonPanel> {
     return l.personWithYou(text);
   }
 
+  /// „2. September 1964“; auf Englisch bleibt das Datum, wie der Server es schreibt.
+  String _date(DateTime day, String raw) {
+    final language = Localizations.localeOf(context).languageCode;
+    return language == 'de' ? DateFormat('d. MMMM y', 'de').format(day) : raw;
+  }
+
+  /// Volle Jahre von [from] bis [to]
+  static int _years(DateTime from, DateTime to) =>
+      to.year -
+      from.year -
+      (to.month < from.month || (to.month == from.month && to.day < from.day)
+          ? 1
+          : 0);
+
+  /// Geburt, Tod und Geburtsort als Schildchen
+  List<String> _life(Json info) {
+    final l = context.l;
+    final born = DateTime.tryParse(info['birthday'] as String? ?? '');
+    final died = DateTime.tryParse(info['deathday'] as String? ?? '');
+    return [
+      if (born != null)
+        died == null
+            ? '${l.personBorn(_date(born, info['birthday'] as String))} · '
+                  '${l.personAge(_years(born, DateTime.now()))}'
+            : l.personBorn(_date(born, info['birthday'] as String)),
+      if (died != null)
+        [
+          l.personDied(_date(died, info['deathday'] as String)),
+          if (born != null) l.personDiedAge(_years(born, died)),
+        ].join(' · '),
+      if (info['place'] case final String place) place,
+    ];
+  }
+
+  /// Lebensdaten, Rolle und Biografie unter dem Namen
+  Widget _about(Json? found) {
+    final l = context.l;
+    final skin = context.skin;
+    final person = widget.person;
+    final info = found?['info'] as Json?;
+    final line = [
+      if (person.role case final role?) l.personPlaysHere(role),
+      if (found != null) ?_counts(found),
+    ].join(' · ');
+    final bio = info?['bio'] as String?;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        if (info == null ? const <String>[] : _life(info) case final chips
+            when chips.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final chip in chips)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: skin.text.withValues(alpha: .08),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(
+                    chip,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        if (line.isNotEmpty)
+          Text(line, style: TextStyle(fontSize: 13, color: skin.body)),
+        if (found != null)
+          if (bio == null)
+            Text(
+              l.personNoBio,
+              style: TextStyle(fontSize: 13, color: skin.muted),
+            )
+          else ...[
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: Text(
+                bio,
+                maxLines: _bioOpen ? null : 3,
+                overflow: _bioOpen ? null : TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, height: 1.6, color: skin.body),
+              ),
+            ),
+            Row(
+              spacing: 14,
+              children: [
+                TextButton(
+                  onPressed: () => setState(() => _bioOpen = !_bioOpen),
+                  style: TextButton.styleFrom(
+                    foregroundColor: skin.accent,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: Text(_bioOpen ? l.personLess : l.personMore),
+                ),
+                Text(
+                  l.personSource,
+                  style: TextStyle(fontSize: 12, color: skin.muted),
+                ),
+              ],
+            ),
+          ],
+      ],
+    );
+  }
+
   Widget _group(String name, List<Widget> tiles) {
     final skin = context.skin;
     return Column(
@@ -165,50 +292,49 @@ class _PersonPanelState extends State<PersonPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              PersonAvatar(person, size: 56),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      person.name,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    // „spielt hier Inés · bei dir in 3 Filmen, 1 Serie und 1 Album“
-                    FutureBuilder(
-                      future: _found,
-                      builder: (context, snapshot) {
-                        final line = [
-                          if (person.role case final role?)
-                            l.personPlaysHere(role),
-                          if (snapshot.data case final found?) ?_counts(found),
-                        ].join(' · ');
-                        return line.isEmpty
-                            ? const SizedBox.shrink()
-                            : Text(
-                                line,
+          LayoutBuilder(
+            builder: (context, box) {
+              // Auf dem Handy ein kleineres Bild, damit der Text Platz hat
+              final phone = box.maxWidth < 520;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PersonAvatar(person, size: phone ? 72 : 112),
+                  SizedBox(width: phone ? 14 : 22),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                person.name,
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  color: skin.body,
+                                  fontSize: phone ? 20 : 26,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -.4,
                                 ),
-                              );
-                      },
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: l.close,
+                              onPressed: widget.onClose,
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        FutureBuilder(
+                          future: _found,
+                          builder: (context, snapshot) => _about(snapshot.data),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: l.close,
-                onPressed: widget.onClose,
-                icon: const Icon(Icons.close),
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 18),
           FutureBuilder(

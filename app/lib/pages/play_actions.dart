@@ -19,7 +19,11 @@ class TitleActions {
     required this.match,
     required this.pictures,
     required this.trailer,
+    required this.choice,
   });
+
+  /// Fassung, Ton und Untertitel, wie sie auf der Seite vorgewählt sind
+  final ValueNotifier<PlaybackChoice> choice;
 
   /// Spielt einen eigenen Auftrag: ein Kapitel, ein Extra
   final Future<void> Function(PlayRequest request) open;

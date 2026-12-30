@@ -119,6 +119,30 @@ fn bitrate(height: i64) -> i64 {
     }
 }
 
+/// Der Aufruf von `ffmpeg`, der Textuntertitel `n` der Datei als WebVTT liefert: für den
+/// Browser, der sie nicht selbst aus der Datei lesen kann. Bilduntertitel lassen sich nur
+/// einbrennen.
+pub fn subtitle_args(
+    input: &Path,
+    info: &MediaInfo,
+    n: usize,
+) -> Result<Vec<OsString>, &'static str> {
+    let text = info
+        .subtitles
+        .get(n)
+        .is_some_and(|s| !IMAGE_SUBTITLES.contains(&s.codec.as_str()));
+    if !text {
+        return Err(INVALID);
+    }
+    let mut a: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostdin", "-i"]
+        .map(OsString::from)
+        .into();
+    a.push(input.into());
+    let map = format!("0:s:{n}");
+    a.extend(["-map", &map, "-f", "webvtt", "pipe:1"].map(OsString::from));
+    Ok(a)
+}
+
 /// Der Aufruf von `ffmpeg` für einen Plan. Prüft alles, was aus der Anfrage kommt, gegen
 /// die Daten der Datei; in den Aufruf gelangen nur Zahlen und feste Wörter.
 pub fn args(
@@ -529,6 +553,22 @@ mod tests {
             burn(1, VideoMode::Copy),
         ] {
             assert!(args(Path::new("a.mkv"), &media, &bad, Encoder::Software, "").is_err());
+        }
+    }
+
+    #[test]
+    fn only_text_subtitles_become_webvtt() {
+        let media = info("h264", 1080, None);
+        let got = subtitle_args(Path::new("/media/Film.mkv"), &media, 0)
+            .unwrap()
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(got.ends_with("-i /media/Film.mkv -map 0:s:0 -f webvtt pipe:1"));
+        // Spur 1 ist ein Bilduntertitel, Spur 7 gibt es nicht
+        for bad in [1, 7] {
+            assert!(subtitle_args(Path::new("a.mkv"), &media, bad).is_err());
         }
     }
 

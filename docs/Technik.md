@@ -143,6 +143,49 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   Titels auf null; Gesehenes bleibt gesehen.
 - **Bibliotheken und Anmeldeseite** sind Bereiche der Einstellungen wie die übrigen.
 
+## Seit 0.0.7
+
+- **Auslieferung in großen Stücken:** `ServeFile` schickt Dateien in Stücken zu 1 MB statt
+  64 KB; das spart auf schwachen NAS Rechenzeit bei hohen Datenraten.
+- **Lesepuffer im Player:** mpv liest übers Netz in Stücken zu 4 MB (`stream-buffer-size`).
+  Die Einstellungen setzt die App, bevor sie die Datei öffnet.
+- **Ladetempo:** Die Wiedergabeinformationen zeigen, wie schnell mpv gerade lädt
+  (`cache-speed`) und welche Datenrate der Film im Schnitt braucht (`file-size` durch Länge).
+- **Darsteller mit Lebensdaten und Biografie:** Der Abgleich mit TMDB merkt sich die Nummer
+  jeder Person (`people.tmdb_id`). `GET /people?name=` liefert dann `info` mit Geburtstag,
+  Todestag, Geburtsort und Biografie (in der eingestellten Sprache, sonst englisch), für 30 Tage
+  in `person_info` vorgehalten. Ohne Abgleich, ohne Schlüssel oder wenn TMDB nicht antwortet,
+  fehlt `info`; ein alter Stand gilt dann weiter. Die App zeigt „Keine Biografie vorhanden“, wenn
+  es keine gibt.
+- **Favoriten:** `PUT /titles/<id>/favorite` und `PUT /tracks/<id>/favorite` mit `{"on": true}`
+  oder `false`, je Konto in `favorites`. Titel tragen `favorite` in jeder Übersicht; die
+  Startseite zeigt die Reihe „Favoriten“, die Musik `GET /music/favorites` als Lieblingslieder.
+- **Playlists:** `GET`/`POST /music/playlists`, `GET`/`PATCH`/`DELETE /music/playlists/<id>`,
+  Stück anhängen mit `POST …/tracks` (`{"track_id": …}`), herausnehmen mit
+  `DELETE …/tracks/<Stelle>` (ab 0). Fremde Listen gibt es für ein Konto nicht (404).
+- **Liedtexte:** `GET /tracks/<id>/lyrics` liest zuerst eine `.lrc`-Datei gleichen Namens neben
+  dem Stück, sonst die Tags der Datei. `synced` sagt, ob Zeitmarken drin sind; dann hebt die App
+  die laufende Zeile hervor. Wiederholen kennt Aus, Alle und Ein Stück.
+- **Wiedergabe-Karte:** Fassung, Ton und Untertitel lassen sich vor dem Abspielen wählen. Die Apps
+  stellen die Spuren beim Öffnen um; der Browser bestellt Ton und eingebrannte Untertitel gleich
+  beim Server.
+- **Textuntertitel im Browser:** `GET /files/<id>/subtitles/<n>` liefert Untertitel `n` als WebVTT
+  (`ffmpeg -map 0:s:n -f webvtt`), mit derselben Karte wie der Film. Die App lädt ihn je Datei und
+  Spur einmal und zeigt ihn selbst passend zur Stelle, auch nach einem Sprung in einem
+  umgewandelten Strom. `ffmpeg` liest dafür die ganze Datei; bei großen Filmen dauert das erste
+  Laden.
+- **Bildschirmsperre** im Player: Gesperrt nimmt das Bild keine Eingaben an, bis das Schloss
+  wieder geöffnet wird.
+- **Messwerte:** Die Wiedergabeinformationen zeigen, womit das Bild entpackt wird (`hwdec-current`:
+  Grafikchip oder Prozessor) und wie viele Bilder verworfen wurden (`frame-drop-count` plus
+  `decoder-frame-drop-count`).
+- **Hinweis ohne Grafikeinheit:** `GET /system` meldet `transcode_hardware`. Wandelt der Server
+  ohne Grafikeinheit um, sagen die Wiedergabe-Einstellungen das.
+- **Sicherung zurückspielen:** `POST /backups/<name>/restore` sichert erst den jetzigen Stand, legt
+  die Sicherung als `server.db.restore` bereit und beendet den Server. Docker startet ihn neu
+  (`restart: unless-stopped`); beim Start tritt die Sicherung an die Stelle von `server.db`, das alte
+  WAL-Protokoll fällt weg. Anmeldungen seit der Sicherung gelten danach nicht mehr.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

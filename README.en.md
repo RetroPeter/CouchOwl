@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.0.6). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.0.7). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -52,9 +52,14 @@
 - **Search across everything:** movies, shows, episodes, people, albums and tracks.
 - **Trailers, chapters and extras:** trailer next to the movie or from the internet, jump to a
   chapter, bonus material from the usual folders (`Trailers`, `Featurettes` …).
-- **Administration:** users, background tasks with progress, daily backup of the database.
+- **Administration:** users, background tasks with progress, daily backup of the database,
+  restoring a backup from the app.
 - **Playback without conversion (direct play):** the file reaches the device unchanged. The app
-  plays it with a built-in playback engine, with a choice of audio track and subtitles.
+  plays it with a built-in playback engine, with a choice of audio track and subtitles. In the
+  browser text subtitles arrive as WebVTT. Version, audio and subtitles can be chosen on the
+  title page beforehand.
+- **Favourites and playlists:** titles and songs with a heart, own playlists per account,
+  lyrics (also timed from `.lrc` files), repeat one track or the list.
 - **Continue watching:** position per account, resume where you stopped, "up next" for shows,
   seen and unseen, watchlist.
 - **Browse the library:** filters for 4K, genre, decade, unseen and "no metadata", sorting, jump
@@ -69,12 +74,9 @@
 
 **What is still missing**
 
-- Text subtitles in the browser (the apps have them)
 - TV app
 - Online metadata for music (covers come from the folder or from the music file)
-- Playlists, favourites and mixes for music
-- Restoring a backup from the app (by hand: stop the server, put the backup into the `config`
-  folder as `server.db`)
+- Mixes for music
 
 ## Installation
 

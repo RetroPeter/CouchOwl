@@ -31,7 +31,7 @@ void main() {
                     onRate: (r) => rate = r,
                     onRepeat: (_) {},
                     onQuality: null,
-                    info: () => [('Weg', 'Direkt abgespielt')],
+                    info: () async => [('Weg', 'Direkt abgespielt')],
                   );
                   done = true;
                 },

@@ -823,11 +823,49 @@ class _BackupPanelState extends State<BackupPanel> {
     }
   }
 
+  Future<void> _restore(String name, String date) async {
+    final l = context.l;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.backupRestoreConfirm(date)),
+        content: Text(l.backupRestoreText),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l.backupRestore),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _api.post<void>('/backups/$name/restore');
+      // Der Server endet gleich; die Knöpfe bleiben gesperrt, bis er wieder da ist
+      if (mounted) say(context, l.backupRestoring);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      say(context, errorText(context, e));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l;
     final skin = context.skin;
     final locale = Localizations.localeOf(context).toLanguageTag();
+    String date(Json backup) =>
+        MaterialLocalizations.of(context).formatFullDate(
+          DateTime.fromMillisecondsSinceEpoch(
+            (backup['created'] as int) * 1000,
+          ),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -850,26 +888,40 @@ class _BackupPanelState extends State<BackupPanel> {
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          MaterialLocalizations.of(context).formatFullDate(
-                            DateTime.fromMillisecondsSinceEpoch(
-                              (backup['created'] as int) * 1000,
-                            ),
-                          ),
+                          date(backup),
                           locale: Locale(locale.split('-').first),
                         ),
                         subtitle: Text(
                           '${backup['name']} · ${((backup['size'] as int) / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',')} MB',
                         ),
-                        trailing: IconButton(
-                          tooltip: l.remove,
-                          onPressed: _busy
-                              ? null
-                              : () => _change(
-                                  () => _api.delete<void>(
-                                    '/backups/${backup['name']}',
-                                  ),
-                                ),
-                          icon: const Icon(Icons.delete_outline, size: 20),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: l.backupRestore,
+                              onPressed: _busy
+                                  ? null
+                                  : () => _restore(
+                                      backup['name'] as String,
+                                      date(backup),
+                                    ),
+                              icon: const Icon(
+                                Icons.settings_backup_restore,
+                                size: 20,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: l.remove,
+                              onPressed: _busy
+                                  ? null
+                                  : () => _change(
+                                      () => _api.delete<void>(
+                                        '/backups/${backup['name']}',
+                                      ),
+                                    ),
+                              icon: const Icon(Icons.delete_outline, size: 20),
+                            ),
+                          ],
                         ),
                       ),
                   ],

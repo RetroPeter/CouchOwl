@@ -44,7 +44,7 @@ Future<void> showPlayerSettings(
   required ValueChanged<double> onRate,
   required ValueChanged<bool> onRepeat,
   required Future<void> Function()? onQuality,
-  required List<(String, String)> Function() info,
+  required Future<List<(String, String)>> Function() info,
 }) async {
   final l = context.l;
   // Die Auswahl, die nach dem Schließen dieses Menüs folgt
@@ -134,19 +134,21 @@ Future<void> showPlayerSettings(
         PlayerOption(
           title: l.playerInfo,
           value: '',
-          onTap: () => next(
-            panel,
-            () => showPlayerPanel(
+          onTap: () => next(panel, () async {
+            final rows = await info();
+            if (!context.mounted) return;
+            await showPlayerPanel(
               context,
               (context) => PlayerPanel(
                 title: l.playerInfo,
+                note: l.infoSpeedNote,
                 children: [
-                  for (final (name, text) in info())
+                  for (final (name, text) in rows)
                     PlayerOption(title: text, subtitle: name),
                 ],
               ),
-            ),
-          ),
+            );
+          }),
         ),
       ],
     ),

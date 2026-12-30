@@ -7,7 +7,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
-import 'home_sections.dart' show ResumeRow;
+import 'home_sections.dart' show ContinuePage, FavoritesRow, ResumeRow;
 
 /// Schwebende Leiste unten auf dem Handy. Der gewählte Reiter trägt seinen Namen, die
 /// anderen sind Symbole.
@@ -225,15 +225,24 @@ class _PhoneForYouState extends State<PhoneForYou> {
                     ),
                   ),
                 ),
-                NotYet(
-                  child: Text(
-                    l.filterAll,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: skin.accent,
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ContinuePage(
+                        resume: widget.resume,
+                        titles: widget.titles,
+                        onPlay: widget.onPlay,
+                      ),
                     ),
                   ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: skin.accent,
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  child: Text(l.filterAll),
                 ),
               ],
             ),
@@ -246,6 +255,12 @@ class _PhoneForYouState extends State<PhoneForYou> {
             onPlay: widget.onPlay,
           ),
         ],
+        FavoritesRow(
+          titles: widget.titles,
+          edge: 20,
+          top: 24,
+          onOpen: widget.onOpen,
+        ),
       ],
     );
   }

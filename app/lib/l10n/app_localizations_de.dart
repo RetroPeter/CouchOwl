@@ -333,6 +333,149 @@ class LDe extends L {
   String get airPlay => 'AirPlay';
 
   @override
+  String get infoSpeed => 'Lädt gerade mit';
+
+  @override
+  String get infoBitrate => 'Film braucht im Schnitt';
+
+  @override
+  String mbits(double value) {
+    final intl.NumberFormat valueNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+          locale: localeName,
+          decimalDigits: 0,
+        );
+    final String valueString = valueNumberFormat.format(value);
+
+    return '$valueString Mbit/s';
+  }
+
+  @override
+  String get infoSpeedNote =>
+      'Ist der Puffer voll, lädt der Player nicht nach; dann steht hier wenig. Aussagekräftig ist der Wert kurz nach dem Start oder nach einem Sprung. Liegt er dauerhaft unter dem, was der Film braucht, reicht die Verbindung nicht.';
+
+  @override
+  String personBorn(String date) {
+    return '* $date';
+  }
+
+  @override
+  String personAge(int years) {
+    return '$years Jahre';
+  }
+
+  @override
+  String personDied(String date) {
+    return '† $date';
+  }
+
+  @override
+  String personDiedAge(int years) {
+    return 'mit $years Jahren';
+  }
+
+  @override
+  String get personNoBio => 'Keine Biografie vorhanden';
+
+  @override
+  String get personMore => 'Mehr lesen';
+
+  @override
+  String get personLess => 'Weniger';
+
+  @override
+  String get personSource => 'Quelle: TMDB';
+
+  @override
+  String get unlockScreen => 'Entsperren';
+
+  @override
+  String get infoDecoder => 'Bild entpackt mit';
+
+  @override
+  String decoderHardware(String name) {
+    return 'Grafikchip ($name)';
+  }
+
+  @override
+  String get decoderSoftware => 'Prozessor';
+
+  @override
+  String get infoDropped => 'Verworfene Bilder';
+
+  @override
+  String get musicRepeatAll => 'Alles wiederholen';
+
+  @override
+  String get musicRepeatOne => 'Stück wiederholen';
+
+  @override
+  String get musicNoLyrics => 'Kein Liedtext vorhanden';
+
+  @override
+  String get playlistNew => 'Neue Playlist';
+
+  @override
+  String get playlistRename => 'Umbenennen';
+
+  @override
+  String get playlistDelete => 'Playlist löschen';
+
+  @override
+  String get playlistName => 'Name';
+
+  @override
+  String get playlistAdded => 'Zur Playlist hinzugefügt';
+
+  @override
+  String get playlistAddTo => 'Zur Playlist hinzufügen';
+
+  @override
+  String get playlistEmpty =>
+      'Noch keine Stücke. Füge sie über das Menü an einem Stück im Album hinzu.';
+
+  @override
+  String playlistDeleteConfirm(String name) {
+    return '„$name“ löschen? Die Stücke selbst bleiben.';
+  }
+
+  @override
+  String get musicFavorites => 'Lieblingslieder';
+
+  @override
+  String get musicFavoritesEmpty =>
+      'Noch keine Lieblingslieder. Tippe beim Hören auf das Herz.';
+
+  @override
+  String get musicFavoriteAdd => 'Zu den Lieblingsliedern';
+
+  @override
+  String get musicFavoriteRemove => 'Aus den Lieblingsliedern';
+
+  @override
+  String get favorites => 'Favoriten';
+
+  @override
+  String get backupRestore => 'Zurückspielen';
+
+  @override
+  String backupRestoreConfirm(String date) {
+    return 'Sicherung vom $date zurückspielen?';
+  }
+
+  @override
+  String get backupRestoreText =>
+      'Alles seit dieser Sicherung geht verloren: Konten, Gesehen, Bearbeitungen. Der jetzige Stand wird vorher selbst gesichert. Danach startet der Server neu; wer sich seit der Sicherung angemeldet hat, meldet sich neu an.';
+
+  @override
+  String get backupRestoring =>
+      'Der Server spielt die Sicherung zurück und startet neu. Das dauert einen Moment.';
+
+  @override
+  String get transcodeSoftwareHint =>
+      'Der Server wandelt ohne Grafikeinheit um. Bis 1080p klappt das meist flüssig, 4K kaum. Spielt eine Datei direkt, betrifft dich das nicht. Mit einer Grafikeinheit (Intel, AMD, NVIDIA) im Server geht es schneller.';
+
+  @override
   String get libraryAdd => 'Bibliothek anlegen';
 
   @override
@@ -1433,7 +1576,7 @@ class LDe extends L {
 
   @override
   String get backupRestoreHint =>
-      'Zurückspielen: Server anhalten, die gewünschte Sicherung als server.db in den Datenordner legen, Server starten. Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.';
+      'Zurückspielen startet den Server neu; Docker muss ihn wieder starten (restart: unless-stopped in der Compose-Datei). Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.';
 
   @override
   String get err_no_key => 'Für diese Quelle ist kein Schlüssel eingetragen.';
@@ -1496,10 +1639,6 @@ class LDe extends L {
   @override
   String get playerNoAudio =>
       'Diese Tonspur kann der Browser nicht abspielen, und der Server kann sie nicht umwandeln.';
-
-  @override
-  String get playerTextSubsWeb =>
-      'Textuntertitel laufen im Browser noch nicht. In der App für Handy und Tablet sind sie da.';
 
   @override
   String get fullscreen => 'Vollbild';

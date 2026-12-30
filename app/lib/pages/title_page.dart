@@ -37,6 +37,13 @@ class TitlePage extends StatefulWidget {
 
 class _TitlePageState extends State<TitlePage> {
   late Future<TitleDetail> _title = _load();
+  final _choice = ValueNotifier(const PlaybackChoice());
+
+  @override
+  void dispose() {
+    _choice.dispose();
+    super.dispose();
+  }
 
   Future<TitleDetail> _load() => context.app.session.api
       .get<Json>('/titles/${widget.id}')
@@ -53,8 +60,14 @@ class _TitlePageState extends State<TitlePage> {
   }
 
   TitleActions _actions(TitleDetail title) => TitleActions(
+    choice: _choice,
     play: ({fileId, random = false}) async {
-      final request = requestFor(title, fileId: fileId, random: random);
+      final request = requestFor(
+        title,
+        fileId: fileId,
+        random: random,
+        choice: _choice.value,
+      );
       if (request == null) return;
       await openPlayer(context, request);
       await _reload();
@@ -297,7 +310,7 @@ class _Body extends StatelessWidget {
     final aside = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PlaybackCard(file),
+        PlaybackCard(title, choice: actions.choice),
         const SizedBox(height: 16),
         DetailsCard(media, title: title),
       ],

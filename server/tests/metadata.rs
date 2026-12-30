@@ -70,7 +70,7 @@ async fn sources(seen: Seen) -> String {
                         ]},
                         "credits": {
                             "cast": [
-                                {"name": "Keanu Reeves", "character": "Neo", "profile_path": "/keanu.png"},
+                                {"id": 6384, "name": "Keanu Reeves", "character": "Neo", "profile_path": "/keanu.png"},
                                 {"name": "Carrie-Anne Moss", "character": "Trinity", "profile_path": null}
                             ],
                             "crew": [
@@ -114,6 +114,29 @@ async fn sources(seen: Seen) -> String {
             }),
         )
         .route("/tmdb/movie/603", get(movie))
+        .route(
+            "/tmdb/person/6384",
+            get({
+                let seen = seen.clone();
+                move |Query(q): Params| {
+                    let seen = seen.clone();
+                    async move {
+                        note(&seen, format!("tmdb-person {}", q["language"]));
+                        // Auf Deutsch gibt es keine Biografie, nur auf Englisch
+                        let bio = if q["language"] == "en-US" {
+                            "Keanu Reeves is a Canadian actor."
+                        } else {
+                            ""
+                        };
+                        Json(json!({
+                            "id": 6384, "name": "Keanu Reeves", "birthday": "1964-09-02",
+                            "deathday": null, "place_of_birth": "Beirut, Lebanon",
+                            "biography": bio
+                        }))
+                    }
+                }
+            }),
+        )
         .route(
             "/tmdb/find/{external}",
             get(|UrlPath(external): UrlPath<String>, Query(q): Params| async move {
@@ -531,6 +554,7 @@ async fn keys_stay_on_the_server_and_sources_report_their_state() {
         ("POST", "/api/v1/settings/metadata/test"),
         ("GET", "/api/v1/tasks"),
         ("GET", "/api/v1/backups"),
+        ("POST", "/api/v1/backups/couchowl-1.db/restore"),
         ("GET", "/api/v1/maintenance/nfo"),
         ("POST", "/api/v1/maintenance/nfo/delete"),
         ("GET", "/api/v1/meta/image?url=x"),
@@ -542,7 +566,8 @@ async fn keys_stay_on_the_server_and_sources_report_their_state() {
 
 #[tokio::test]
 async fn match_edit_lock_and_own_metadata_file() {
-    let base = sources(Seen::default()).await;
+    let seen = Seen::default();
+    let base = sources(seen.clone()).await;
     let dir = tempfile::tempdir().unwrap();
     collection(&dir.path().join("media"));
     let ctx = ctx_with(dir, &base).await;
@@ -708,6 +733,52 @@ async fn match_edit_lock_and_own_metadata_file() {
             .iter()
             .any(|p| p["kind"] == "director" && p["name"] == "Lana Wachowski")
     );
+
+    // Zur Person: Lebensdaten und Biografie von TMDB, auf Englisch, wenn es keine deutsche
+    // gibt; ein zweites Öffnen fragt nicht noch einmal
+    for _ in 0..2 {
+        let (s, person) = call(
+            &ctx,
+            "GET",
+            "/api/v1/people?name=keanu%20reeves",
+            Some(&admin),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(
+            (
+                &person["info"]["birthday"],
+                &person["info"]["deathday"],
+                &person["info"]["place"],
+                &person["info"]["bio"]
+            ),
+            (
+                &json!("1964-09-02"),
+                &json!(null),
+                &json!("Beirut, Lebanon"),
+                &json!("Keanu Reeves is a Canadian actor.")
+            )
+        );
+    }
+    let asked: Vec<_> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|s| s.starts_with("tmdb-person"))
+        .cloned()
+        .collect();
+    assert_eq!(asked, ["tmdb-person de-DE", "tmdb-person en-US"]);
+    // Ohne Nummer bei TMDB (nur aus der NFO): keine Angaben, aber auch kein Fehler
+    let (_, person) = call(
+        &ctx,
+        "GET",
+        "/api/v1/people?name=carrie-anne%20moss",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert!(person.get("info").is_none(), "{person}");
 
     // Geladene Bilder kommen vom eigenen Server
     let (s, headers, bytes) = fetch(&ctx, None, &format!("{uri}/poster"), Some(&admin), None).await;
@@ -935,6 +1006,19 @@ async fn match_edit_lock_and_own_metadata_file() {
     )
     .await;
     assert_eq!(s, StatusCode::NOT_FOUND);
+    // Zurückspielen nur mit eigenem Namen und vorhandener Datei (der Erfolg beendet den
+    // Server und lässt sich hier nicht prüfen; das Übernehmen beim Start prüft ein eigener Test)
+    for bad in ["server.db", "couchowl-1.db"] {
+        let (s, _) = call(
+            &fresh,
+            "POST",
+            &format!("/api/v1/backups/{bad}/restore"),
+            Some(&admin2),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{bad}");
+    }
     let (s, _) = call(
         &fresh,
         "DELETE",
@@ -1212,6 +1296,139 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
     )
     .await;
     assert_eq!(s, StatusCode::OK);
+
+    // Liedtext: eine .lrc-Datei neben dem Stück hat Vorrang und trägt Zeitmarken
+    std::fs::write(
+        media.join("Musik/Vektor 84/Blaue Stunde/03 Spiegelsee.lrc"),
+        "[00:01.00]Erste Zeile\n[00:05.50]Zweite Zeile\n",
+    )
+    .unwrap();
+    let (s, lyrics) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/tracks/{id}/lyrics"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (
+            s,
+            &lyrics["synced"],
+            lyrics["text"].as_str().map(|t| t.contains("Zweite Zeile"))
+        ),
+        (StatusCode::OK, &json!(true), Some(true))
+    );
+
+    // Favoriten und Playlists gehören dem eigenen Konto
+    let put_on = |uri: String, on: bool| {
+        let ctx = &ctx;
+        let admin = admin.clone();
+        async move {
+            call(ctx, "PUT", &uri, Some(&admin), Some(json!({"on": on})))
+                .await
+                .0
+        }
+    };
+    assert_eq!(
+        put_on(format!("/api/v1/tracks/{id}/favorite"), true).await,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        put_on("/api/v1/tracks/99999/favorite".into(), true).await,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        put_on(format!("/api/v1/titles/{show}/favorite"), true).await,
+        StatusCode::NO_CONTENT
+    );
+    let (_, favs) = call(&ctx, "GET", "/api/v1/music/favorites", Some(&admin), None).await;
+    assert_eq!(
+        (&favs[0]["id"], &favs[0]["album"]),
+        (&json!(id), &json!("Blaue Stunde"))
+    );
+    let (_, titles) = call(&ctx, "GET", "/api/v1/titles", Some(&admin), None).await;
+    let favorite = |titles: &Value| {
+        titles
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|t| t["favorite"] == true)
+            .map(|t| t["id"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(favorite(&titles), [json!(show)]);
+    let (s, created) = call(
+        &ctx,
+        "POST",
+        "/api/v1/music/playlists",
+        Some(&admin),
+        Some(json!({"name": "  Autofahrt "})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let list = format!("/api/v1/music/playlists/{}", created["id"]);
+    for _ in 0..2 {
+        let (s, _) = call(
+            &ctx,
+            "POST",
+            &format!("{list}/tracks"),
+            Some(&admin),
+            Some(json!({"track_id": id})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+    }
+    // Eine negative Stelle löscht nichts
+    let (s, _) = call(
+        &ctx,
+        "DELETE",
+        &format!("{list}/tracks/-1"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    call(
+        &ctx,
+        "DELETE",
+        &format!("{list}/tracks/0"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let (_, detail) = call(&ctx, "GET", &list, Some(&admin), None).await;
+    assert_eq!(
+        (&detail["name"], detail["tracks"].as_array().unwrap().len()),
+        (&json!("Autofahrt"), 1)
+    );
+    let (s, _) = call(
+        &ctx,
+        "POST",
+        "/api/v1/music/playlists",
+        Some(&admin),
+        Some(json!({"name": " "})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    call(
+        &ctx,
+        "POST",
+        "/api/v1/users",
+        Some(&admin),
+        Some(json!({"username": "gast", "password": "geheim123"})),
+    )
+    .await;
+    let (_, tokens) = login(&ctx, "gast", "geheim123").await;
+    let guest = tokens["access_token"].as_str().unwrap();
+    let (s, _) = call(&ctx, "GET", &list, Some(guest), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "fremde Playlist");
+    let (_, theirs) = call(&ctx, "GET", "/api/v1/music/playlists", Some(guest), None).await;
+    assert_eq!(theirs, json!([]));
+    let (_, titles) = call(&ctx, "GET", "/api/v1/titles", Some(guest), None).await;
+    assert!(favorite(&titles).is_empty());
+    let (s, _) = call(&ctx, "DELETE", &list, Some(&admin), None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
 
     // Suche über alles
     let (s, v) = call(&ctx, "GET", "/api/v1/search?q=akte", Some(&admin), None).await;

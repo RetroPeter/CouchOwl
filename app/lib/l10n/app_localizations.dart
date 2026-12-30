@@ -658,6 +658,234 @@ abstract class L {
   /// **'AirPlay'**
   String get airPlay;
 
+  /// No description provided for @infoSpeed.
+  ///
+  /// In de, this message translates to:
+  /// **'Lädt gerade mit'**
+  String get infoSpeed;
+
+  /// No description provided for @infoBitrate.
+  ///
+  /// In de, this message translates to:
+  /// **'Film braucht im Schnitt'**
+  String get infoBitrate;
+
+  /// No description provided for @mbits.
+  ///
+  /// In de, this message translates to:
+  /// **'{value} Mbit/s'**
+  String mbits(double value);
+
+  /// No description provided for @infoSpeedNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Ist der Puffer voll, lädt der Player nicht nach; dann steht hier wenig. Aussagekräftig ist der Wert kurz nach dem Start oder nach einem Sprung. Liegt er dauerhaft unter dem, was der Film braucht, reicht die Verbindung nicht.'**
+  String get infoSpeedNote;
+
+  /// No description provided for @personBorn.
+  ///
+  /// In de, this message translates to:
+  /// **'* {date}'**
+  String personBorn(String date);
+
+  /// No description provided for @personAge.
+  ///
+  /// In de, this message translates to:
+  /// **'{years} Jahre'**
+  String personAge(int years);
+
+  /// No description provided for @personDied.
+  ///
+  /// In de, this message translates to:
+  /// **'† {date}'**
+  String personDied(String date);
+
+  /// No description provided for @personDiedAge.
+  ///
+  /// In de, this message translates to:
+  /// **'mit {years} Jahren'**
+  String personDiedAge(int years);
+
+  /// No description provided for @personNoBio.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Biografie vorhanden'**
+  String get personNoBio;
+
+  /// No description provided for @personMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehr lesen'**
+  String get personMore;
+
+  /// No description provided for @personLess.
+  ///
+  /// In de, this message translates to:
+  /// **'Weniger'**
+  String get personLess;
+
+  /// No description provided for @personSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Quelle: TMDB'**
+  String get personSource;
+
+  /// No description provided for @unlockScreen.
+  ///
+  /// In de, this message translates to:
+  /// **'Entsperren'**
+  String get unlockScreen;
+
+  /// No description provided for @infoDecoder.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild entpackt mit'**
+  String get infoDecoder;
+
+  /// No description provided for @decoderHardware.
+  ///
+  /// In de, this message translates to:
+  /// **'Grafikchip ({name})'**
+  String decoderHardware(String name);
+
+  /// No description provided for @decoderSoftware.
+  ///
+  /// In de, this message translates to:
+  /// **'Prozessor'**
+  String get decoderSoftware;
+
+  /// No description provided for @infoDropped.
+  ///
+  /// In de, this message translates to:
+  /// **'Verworfene Bilder'**
+  String get infoDropped;
+
+  /// No description provided for @musicRepeatAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles wiederholen'**
+  String get musicRepeatAll;
+
+  /// No description provided for @musicRepeatOne.
+  ///
+  /// In de, this message translates to:
+  /// **'Stück wiederholen'**
+  String get musicRepeatOne;
+
+  /// No description provided for @musicNoLyrics.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Liedtext vorhanden'**
+  String get musicNoLyrics;
+
+  /// No description provided for @playlistNew.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Playlist'**
+  String get playlistNew;
+
+  /// No description provided for @playlistRename.
+  ///
+  /// In de, this message translates to:
+  /// **'Umbenennen'**
+  String get playlistRename;
+
+  /// No description provided for @playlistDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Playlist löschen'**
+  String get playlistDelete;
+
+  /// No description provided for @playlistName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name'**
+  String get playlistName;
+
+  /// No description provided for @playlistAdded.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Playlist hinzugefügt'**
+  String get playlistAdded;
+
+  /// No description provided for @playlistAddTo.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Playlist hinzufügen'**
+  String get playlistAddTo;
+
+  /// No description provided for @playlistEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Stücke. Füge sie über das Menü an einem Stück im Album hinzu.'**
+  String get playlistEmpty;
+
+  /// No description provided for @playlistDeleteConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'„{name}“ löschen? Die Stücke selbst bleiben.'**
+  String playlistDeleteConfirm(String name);
+
+  /// No description provided for @musicFavorites.
+  ///
+  /// In de, this message translates to:
+  /// **'Lieblingslieder'**
+  String get musicFavorites;
+
+  /// No description provided for @musicFavoritesEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Lieblingslieder. Tippe beim Hören auf das Herz.'**
+  String get musicFavoritesEmpty;
+
+  /// No description provided for @musicFavoriteAdd.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu den Lieblingsliedern'**
+  String get musicFavoriteAdd;
+
+  /// No description provided for @musicFavoriteRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus den Lieblingsliedern'**
+  String get musicFavoriteRemove;
+
+  /// No description provided for @favorites.
+  ///
+  /// In de, this message translates to:
+  /// **'Favoriten'**
+  String get favorites;
+
+  /// No description provided for @backupRestore.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurückspielen'**
+  String get backupRestore;
+
+  /// No description provided for @backupRestoreConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Sicherung vom {date} zurückspielen?'**
+  String backupRestoreConfirm(String date);
+
+  /// No description provided for @backupRestoreText.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles seit dieser Sicherung geht verloren: Konten, Gesehen, Bearbeitungen. Der jetzige Stand wird vorher selbst gesichert. Danach startet der Server neu; wer sich seit der Sicherung angemeldet hat, meldet sich neu an.'**
+  String get backupRestoreText;
+
+  /// No description provided for @backupRestoring.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server spielt die Sicherung zurück und startet neu. Das dauert einen Moment.'**
+  String get backupRestoring;
+
+  /// No description provided for @transcodeSoftwareHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server wandelt ohne Grafikeinheit um. Bis 1080p klappt das meist flüssig, 4K kaum. Spielt eine Datei direkt, betrifft dich das nicht. Mit einer Grafikeinheit (Intel, AMD, NVIDIA) im Server geht es schneller.'**
+  String get transcodeSoftwareHint;
+
   /// No description provided for @libraryAdd.
   ///
   /// In de, this message translates to:
@@ -2479,7 +2707,7 @@ abstract class L {
   /// No description provided for @backupRestoreHint.
   ///
   /// In de, this message translates to:
-  /// **'Zurückspielen: Server anhalten, die gewünschte Sicherung als server.db in den Datenordner legen, Server starten. Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.'**
+  /// **'Zurückspielen startet den Server neu; Docker muss ihn wieder starten (restart: unless-stopped in der Compose-Datei). Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.'**
   String get backupRestoreHint;
 
   /// No description provided for @err_no_key.
@@ -2595,12 +2823,6 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Diese Tonspur kann der Browser nicht abspielen, und der Server kann sie nicht umwandeln.'**
   String get playerNoAudio;
-
-  /// No description provided for @playerTextSubsWeb.
-  ///
-  /// In de, this message translates to:
-  /// **'Textuntertitel laufen im Browser noch nicht. In der App für Handy und Tablet sind sie da.'**
-  String get playerTextSubsWeb;
 
   /// No description provided for @fullscreen.
   ///

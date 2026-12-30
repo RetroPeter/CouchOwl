@@ -250,6 +250,36 @@ pub async fn tags(file: &Path) -> Option<AudioTags> {
     parse_tags(&output(file).await?)
 }
 
+/// Liedtext aus den Tags eines Stücks (ID3 „USLT“, Vorbis „LYRICS“ …)
+pub async fn lyrics(file: &Path) -> Option<String> {
+    lyrics_in(&output(file).await?)
+}
+
+fn lyrics_in(json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(json).ok()?;
+    let tag = |tags: &serde_json::Value| {
+        tags.as_object()?
+            .iter()
+            .find(|(k, _)| {
+                let k = k.to_lowercase();
+                k.starts_with("lyrics") || k == "unsyncedlyrics"
+            })
+            .and_then(|(_, v)| v.as_str())
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
+    };
+    v.get("format")
+        .and_then(|f| f.get("tags"))
+        .and_then(tag)
+        .or_else(|| {
+            v.get("streams")?
+                .as_array()?
+                .iter()
+                .find_map(|s| s.get("tags").and_then(tag))
+        })
+}
+
 async fn output(file: &Path) -> Option<String> {
     let mut command = tokio::process::Command::new("ffprobe");
     command
@@ -283,6 +313,17 @@ pub async fn available() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lyrics_from_format_or_stream_tags() {
+        let format =
+            r#"{"format": {"tags": {"title": "A", "LYRICS-eng": " Erste Zeile\nZweite "}}}"#;
+        assert_eq!(lyrics_in(format).as_deref(), Some("Erste Zeile\nZweite"));
+        let stream =
+            r#"{"format": {"tags": {}}, "streams": [{"tags": {"UNSYNCEDLYRICS": "Text"}}]}"#;
+        assert_eq!(lyrics_in(stream).as_deref(), Some("Text"));
+        assert_eq!(lyrics_in(r#"{"format": {"tags": {"lyrics": "  "}}}"#), None);
+    }
 
     #[test]
     fn real_ffprobe_output() {

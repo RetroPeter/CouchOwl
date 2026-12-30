@@ -50,6 +50,7 @@ impl AppState {
                 tracing::warn!("Rechte des Datenordners nicht einschränkbar: {e}");
             }
         }
+        crate::routes::backups::take_restore(&cfg.data_dir)?;
         let opts = SqliteConnectOptions::new()
             .filename(cfg.data_dir.join("server.db"))
             .create_if_missing(true)

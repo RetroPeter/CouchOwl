@@ -8,6 +8,7 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import 'album_page.dart';
 import 'now_playing.dart';
+import 'playlists_page.dart';
 
 /// Der Reiter „Musik“ nach dem Entwurf: links, was gerade läuft, rechts die Sammlung
 /// und die Warteschlange. Schmal stehen die Teile untereinander.
@@ -72,6 +73,7 @@ class _MusicViewState extends State<MusicView> {
                 l.musicDiscover,
                 l.musicAlbums,
                 l.musicArtists,
+                l.musicPlaylists,
               ].indexed)
                 TextButton(
                   onPressed: () => setState(() {
@@ -88,16 +90,6 @@ class _MusicViewState extends State<MusicView> {
                   ),
                   child: Text(label),
                 ),
-              // Listen zum Selbstanlegen kommen später
-              NotYet(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    l.musicPlaylists,
-                    style: TextStyle(fontSize: 14, color: skin.muted),
-                  ),
-                ),
-              ),
             ],
           ),
         );
@@ -107,6 +99,8 @@ class _MusicViewState extends State<MusicView> {
             padding: const EdgeInsets.symmetric(vertical: 24),
             child: Text(l.musicEmpty, style: TextStyle(color: skin.muted)),
           );
+        } else if (_tab == 3) {
+          body = const PlaylistsView();
         } else if (_tab == 1) {
           body = Column(
             crossAxisAlignment: CrossAxisAlignment.start,

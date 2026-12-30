@@ -122,6 +122,7 @@ class ForYou extends StatelessWidget {
         // „Weiterschauen“ erscheint, sobald etwas angefangen ist
         if (resume.isNotEmpty && context.app.settings.homeContinue)
           _Continue(resume: resume, titles: titles, edge: edge, onPlay: onPlay),
+        FavoritesRow(titles: titles, edge: edge, onOpen: onOpen),
         if (context.app.settings.homeMusic) HomeMusicRow(edge: edge),
       ],
     );
@@ -382,6 +383,185 @@ class ResumeRow extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// „Weiterschauen“ ganz, als Liste: auf dem Handy hinter „Alle“. Jeder Eintrag lässt sich
+/// abspielen oder per X herausnehmen.
+class ContinuePage extends StatefulWidget {
+  const ContinuePage({
+    super.key,
+    required this.resume,
+    required this.titles,
+    required this.onPlay,
+  });
+
+  final List<Resume> resume;
+  final List<TitleSummary> titles;
+  final Future<void> Function(int titleId, {int? fileId}) onPlay;
+
+  @override
+  State<ContinuePage> createState() => _ContinuePageState();
+}
+
+class _ContinuePageState extends State<ContinuePage> {
+  final _removed = <int>{};
+
+  Future<void> _remove(int titleId) async {
+    setState(() => _removed.add(titleId));
+    try {
+      await context.app.session.api.delete<void>('/continue/$titleId');
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _removed.remove(titleId));
+      say(context, errorText(context, e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final byId = {for (final t in widget.titles) t.id: t};
+    final entries = [
+      for (final r in widget.resume)
+        if (!_removed.contains(r.titleId))
+          if (byId[r.titleId] case final title?) (r, title),
+    ];
+    return Scaffold(
+      body: GlowBackground(
+        child: SafeArea(
+          bottom: false,
+          // Eigene Fläche für die Zeilen: Sonst verdeckte der Hintergrund ihren Tipp-Effekt
+          child: Material(
+            type: MaterialType.transparency,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    tooltip: l.back,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                ),
+                Text(
+                  l.continueWatching,
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.6,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                for (final (r, title) in entries)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                        width: 96,
+                        height: 54,
+                        child: ApiImage(
+                          r.hasThumb
+                              ? '/episodes/${r.episodeId}/thumb'
+                              : title.hasBackdrop
+                              ? title.backdropPath
+                              : title.posterPath,
+                          fallback: const Blank(radius: 0),
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      title.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      [
+                        if (r.episode case final episode?)
+                          l.episodeLabel(r.season ?? 0, episode),
+                        if (r.minutesLeft case final minutes?)
+                          l.timeLeft(runtimeText(context, minutes)),
+                      ].join(' · '),
+                      style: TextStyle(color: skin.muted),
+                    ),
+                    trailing: IconButton(
+                      tooltip: l.removeFromContinue(title.title),
+                      onPressed: () => _remove(title.id),
+                      icon: const Icon(Icons.close),
+                    ),
+                    onTap: () => widget.onPlay(title.id, fileId: r.fileId),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// „Favoriten“: die Titel mit Herz, als Reihe von Plakaten. Ohne Favoriten fehlt sie.
+class FavoritesRow extends StatelessWidget {
+  const FavoritesRow({
+    super.key,
+    required this.titles,
+    required this.edge,
+    required this.onOpen,
+    this.top = 36,
+  });
+
+  final List<TitleSummary> titles;
+  final double edge;
+  final double top;
+  final ValueChanged<TitleSummary> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final favorites = titles.where((t) => t.favorite).toList();
+    if (favorites.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(edge, top, edge, 14),
+          child: RowHeading(context.l.favorites),
+        ),
+        SizedBox(
+          height: 180,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: edge),
+            itemCount: favorites.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => Semantics(
+              button: true,
+              label: favorites[i].title,
+              excludeSemantics: true,
+              child: Material(
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onOpen(favorites[i]),
+                  child: SizedBox(
+                    width: 120,
+                    child: PosterOrName(favorites[i]),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

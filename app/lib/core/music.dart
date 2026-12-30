@@ -59,9 +59,23 @@ String trackClock(double? seconds) {
 class QueueItem {
   const QueueItem(this.track, this.album);
 
+  /// Ein Stück aus einer Liste (Playlist, Lieblingslieder): Das Album kennt nur Name und
+  /// Nummer, das Cover holt die App wie sonst über die Nummer.
+  QueueItem.fromList(Json j)
+    : track = Track.fromJson(j),
+      album = Album.fromJson({
+        'id': j['album_id'],
+        'name': j['album'],
+        'artist': j['artist'],
+        'has_cover': true,
+      });
+
   final Track track;
   final Album album;
 }
+
+/// Wiederholen: aus, die ganze Warteschlange oder nur das laufende Stück
+enum MusicRepeat { off, all, one }
 
 /// Was den Ton tatsächlich abspielt. Tests setzen eine Attrappe ein: Der echte Kern
 /// braucht das Gerät.
@@ -126,6 +140,11 @@ class MusicPlayer extends ChangeNotifier {
   int _index = 0;
   bool playing = false;
   bool shuffle = false;
+  MusicRepeat repeat = MusicRepeat.off;
+
+  /// Nummern der Lieblingslieder des Kontos; [loadFavorites] füllt sie
+  Set<int> favorites = {};
+  bool _favoritesLoaded = false;
   Duration position = Duration.zero;
   Duration duration = Duration.zero;
   String? error;
@@ -156,7 +175,12 @@ class MusicPlayer extends ChangeNotifier {
     on(engine.duration, (v) => duration = v);
     on(engine.playing, (v) => playing = v);
     on(engine.completed, (done) {
-      if (done) unawaited(next());
+      if (!done) return;
+      if (repeat == MusicRepeat.one) {
+        unawaited(engine.seek(Duration.zero).then((_) => engine.play()));
+      } else {
+        unawaited(next());
+      }
     });
     return engine;
   }
@@ -169,6 +193,10 @@ class MusicPlayer extends ChangeNotifier {
   }) async {
     if (items.isEmpty) return;
     _api = api;
+    if (!_favoritesLoaded) {
+      _favoritesLoaded = true;
+      unawaited(loadFavorites(api));
+    }
     _queue = List.of(items);
     if (shuffle) {
       final first = _queue.removeAt(start);
@@ -217,6 +245,11 @@ class MusicPlayer extends ChangeNotifier {
 
   Future<void> next() async {
     if (_index + 1 >= _queue.length) {
+      // Am Ende von vorn, wenn alles wiederholt wird
+      if (repeat == MusicRepeat.all && _queue.isNotEmpty) {
+        _index = 0;
+        return _open();
+      }
       playing = false;
       notifyListeners();
       return;
@@ -256,6 +289,37 @@ class MusicPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Aus, alles, eins, aus …
+  void cycleRepeat() {
+    repeat = MusicRepeat.values[(repeat.index + 1) % MusicRepeat.values.length];
+    notifyListeners();
+  }
+
+  /// Holt die Lieblingslieder des Kontos. Fehler lassen die bisherigen stehen.
+  Future<void> loadFavorites(Api api) async {
+    try {
+      final list = await api.get<List<dynamic>>('/music/favorites');
+      favorites = {for (final t in list) (t as Json)['id'] as int};
+      notifyListeners();
+    } on ApiException {
+      // Das Herz zeigt dann den alten Stand
+    }
+  }
+
+  /// Markiert ein Stück als Lieblingslied oder nimmt es heraus. Das Herz wechselt sofort;
+  /// lehnt der Server ab, springt es zurück.
+  Future<void> toggleFavorite(Api api, int trackId) async {
+    final on = !favorites.contains(trackId);
+    on ? favorites.add(trackId) : favorites.remove(trackId);
+    notifyListeners();
+    try {
+      await api.put<void>('/tracks/$trackId/favorite', {'on': on});
+    } on ApiException {
+      on ? favorites.remove(trackId) : favorites.add(trackId);
+      notifyListeners();
+    }
+  }
+
   /// Hält an, falls gerade etwas läuft (ein Film beginnt).
   void silence() {
     if (playing) _engine?.pause();
@@ -272,6 +336,8 @@ class MusicPlayer extends ChangeNotifier {
     _api = null;
     _queue = const [];
     _index = 0;
+    favorites = {};
+    _favoritesLoaded = false;
     playing = false;
     position = duration = Duration.zero;
     error = null;

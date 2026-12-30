@@ -69,6 +69,7 @@ class TitleSummary {
       hasPlot = j['has_plot'] as bool? ?? false,
       seen = j['seen'] as bool? ?? false,
       watchlist = j['watchlist'] as bool? ?? false,
+      favorite = j['favorite'] as bool? ?? false,
       _videoWidth = j['video_width'] as int?,
       _videoHeight = j['video_height'] as int?;
 
@@ -97,6 +98,7 @@ class TitleSummary {
   /// Für das angemeldete Konto: Film gesehen, bei Serien alle Folgen
   final bool seen;
   final bool watchlist;
+  final bool favorite;
   final int? _videoWidth;
   final int? _videoHeight;
 
@@ -502,6 +504,12 @@ class MediaInfo {
       _codecChannels(a),
     ].join(' · '),
   };
+
+  /// je Spur z. B. „Deutsch · AC3 5.1“, so wie [mainAudio]
+  List<String> get audioLines => [
+    for (final a in _audio)
+      [?languageName(a['language'] as String?), _codecChannels(a)].join(' · '),
+  ];
 
   /// je Spur z. B. „Deutsch AC3 5.1“
   List<String> get audio => [

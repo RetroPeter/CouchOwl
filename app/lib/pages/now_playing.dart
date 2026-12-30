@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/scope.dart';
 import '../core/api.dart';
 import '../core/music.dart';
 import '../core/texts.dart';
@@ -7,6 +8,7 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import 'album_page.dart';
 import 'now_playing_wide.dart';
+import 'lyrics_sheet.dart';
 
 /// Über diesen Schlüssel öffnet die schwebende Musikleiste ihr Blatt; sie selbst sitzt
 /// über dem Navigator.
@@ -169,14 +171,19 @@ class NowPlaying extends StatelessWidget {
                     ],
                   ),
                 ),
-                // Favoriten kommen später
-                NotYet(
-                  child: GhostCircle(
-                    icon: Icons.favorite_border,
+                if (item != null)
+                  GhostCircle(
+                    icon: player.favorites.contains(item.track.id)
+                        ? Icons.favorite
+                        : Icons.favorite_border,
                     label: l.musicFavorite,
                     size: 44,
+                    active: player.favorites.contains(item.track.id),
+                    onTap: () => player.toggleFavorite(
+                      context.app.session.api,
+                      item.track.id,
+                    ),
                   ),
-                ),
               ],
             ),
             if (player.error case final error?)
@@ -256,13 +263,12 @@ class NowPlaying extends StatelessWidget {
                   onPressed: player.upNext.isEmpty ? null : player.next,
                   icon: const Icon(Icons.skip_next),
                 ),
-                // Songtexte kommen später
-                NotYet(
-                  child: IconButton(
-                    tooltip: l.musicLyrics,
-                    onPressed: () {},
-                    icon: const Icon(Icons.lyrics_outlined),
-                  ),
+                IconButton(
+                  tooltip: l.musicLyrics,
+                  onPressed: item == null
+                      ? null
+                      : () => showLyrics(context, item.track),
+                  icon: const Icon(Icons.lyrics_outlined),
                 ),
               ],
             ),

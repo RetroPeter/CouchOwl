@@ -264,8 +264,8 @@ pub async fn apply(
         for (person, image) in d.people.iter().zip(people_images) {
             let ord = order.entry(person.kind.as_str()).or_default();
             sqlx::query(
-                "INSERT INTO people (title_id, kind, ord, name, role, image_dl, episodes)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO people (title_id, kind, ord, name, role, image_dl, episodes, tmdb_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(title_id)
             .bind(&person.kind)
@@ -274,6 +274,7 @@ pub async fn apply(
             .bind(&person.role)
             .bind(image)
             .bind(person.episodes)
+            .bind(&person.tmdb_id)
             .execute(&mut *tx)
             .await?;
             *ord += 1;
