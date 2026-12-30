@@ -2,7 +2,7 @@ name: couchowl
 description: App und Weboberfläche für CouchOwl.
 publish_to: 'none'
 # Version (Major.Minor.Patch) + Build-Nummer
-version: 0.0.4+4
+version: 0.0.5+5
 
 environment:
   sdk: ">=3.9.0 <4.0.0"

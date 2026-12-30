@@ -74,18 +74,20 @@ class Skin extends ThemeExtension<Skin> {
   /// Bei der Vorgabe 0,7 ist der Schein so stark wie im Entwurf.
   Skin themed(Accent accent, double strength) {
     final light = brightness == Brightness.light;
-    // Im Hellen und bei OLED ist der Schein von Haus aus schwächer
+    // Im Hellen und bei OLED ist der Schein von Haus aus schwächer; im Dunkeln ergibt
+    // die Vorgabe 0,7 die Deckkraft 0,22 des Entwurfs „Graphit“
+    final oled = background == const Color(0xFF000000);
     final full = light
         ? .43
-        : background == const Color(0xFF000000)
+        : oled
         ? .23
-        : .6;
+        : .31;
     return Skin(
       brightness: brightness,
       background: background,
       panel: panel,
       line: line,
-      glow: (light ? accent.color : accent.glow).withValues(
+      glow: (oled ? accent.glow : accent.color).withValues(
         alpha: full * strength,
       ),
       accent: light ? accent.lightText : accent.color,
@@ -140,6 +142,8 @@ class Skin extends ThemeExtension<Skin> {
     if (background == const Color(0xFF000000)) return base;
     return base.copyWith(
       background: ground,
+      // Titelseiten behalten ihren kräftigeren Schein in der Farbe des Plakats
+      glow: tone(.65, .52).withValues(alpha: .6 * strength),
       panel: tone(.2, .125),
       line: tone(.22, .19),
       text: tone(.6, .955),
@@ -150,16 +154,16 @@ class Skin extends ThemeExtension<Skin> {
 
   static const dark = Skin(
     brightness: Brightness.dark,
-    background: Color(0xFF160C09),
-    panel: Color(0xFF261D1A),
-    line: Color(0xFF3A2B25),
-    glow: Color(0x6BC9641F),
+    background: Color(0xFF111214),
+    panel: Color(0xFF1C1D21),
+    line: Color(0xFF2A2C31),
+    glow: Color(0x38EE8A3C),
     accent: Color(0xFFEE8A3C),
     fill: Color(0xFFEE8A3C),
-    onFill: Color(0xFF160C09),
-    text: Color(0xFFFFF4EC),
-    body: Color(0xFFE5D3C8),
-    muted: Color(0xFFB9A79C),
+    onFill: Color(0xFF111214),
+    text: Color(0xFFF3F4F6),
+    body: Color(0xFFD4D6DB),
+    muted: Color(0xFF9A9EA8),
   );
 
   /// Echtes Schwarz, nur ein schwacher Schein

@@ -118,6 +118,14 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   gelieferte Menge, wie `ffmpeg` endete) und bei jeder Ablehnung.
 - **Puffer im Player:** 256 MB voraus, 64 MB zurück.
 
+## Seit 0.0.5
+
+- **Dunkelmodus Graphit:** Neutrales Grau statt Braun (`Skin.dark`), der Schein in der
+  Akzentfarbe ist schwächer. OLED übernimmt die grauen Schriftfarben, Grund, Flächen und Schein
+  bleiben dort, wie sie waren; ebenso die nach dem Plakat gefärbten Titelseiten.
+- **Puffer nur in den Apps:** `core/player_tuning.dart` setzt die mpv-Einstellung fürs
+  Zurückspulen nur in den Apps; im Browser gibt es sie nicht.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

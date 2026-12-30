@@ -84,7 +84,7 @@ class AccountTiles extends StatelessWidget {
                     height: 1,
                     shadows: const [
                       Shadow(
-                        color: Color(0x47160C09),
+                        color: Color(0x47111214),
                         blurRadius: 10,
                         offset: Offset(0, 2),
                       ),

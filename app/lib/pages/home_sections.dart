@@ -368,7 +368,9 @@ class _Stage extends StatelessWidget {
       button: true,
       label: title.title,
       child: Material(
-        color: const Color(0xFF2A140E),
+        color: skin.brightness == Brightness.dark
+            ? const Color(0xFF1A1B1F)
+            : const Color(0xFF2A140E),
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

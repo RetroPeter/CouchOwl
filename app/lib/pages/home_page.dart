@@ -562,16 +562,21 @@ class _ProfileMenu extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: Color(0xFF7A3B2A),
+        decoration: BoxDecoration(
+          // Im Dunkeln grau wie im Entwurf „Graphit“, im Hellen das bisherige Rotbraun
+          color: skin.brightness == Brightness.dark
+              ? const Color(0xFF3A3D44)
+              : const Color(0xFF7A3B2A),
           shape: BoxShape.circle,
         ),
         child: Text(
           initial,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: Color(0xFFFFF4EC),
+            color: skin.brightness == Brightness.dark
+                ? const Color(0xFFF3F4F6)
+                : const Color(0xFFFFF4EC),
           ),
         ),
       ),
