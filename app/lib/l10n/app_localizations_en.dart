@@ -1570,4 +1570,28 @@ class LEn extends L {
 
   @override
   String get musicCast => 'Cast';
+
+  @override
+  String get picturesDone => 'Done';
+
+  @override
+  String get playerConvertStopped =>
+      'The server stopped the conversion. Choose the quality \"Original\", or try again.';
+
+  @override
+  String get playerConvertedShort => 'converted';
+
+  @override
+  String get playerQualityDirect => 'played directly';
+
+  @override
+  String get playerQualityConverted => 'converted by the server';
+
+  @override
+  String get playerQualityNote =>
+      'Converting takes computing power on the server. The choice applies to all titles on this device.';
+
+  @override
+  String get playbackQualityHint =>
+      'Converted by the server during playback. \"Original\" plays the file directly.';
 }

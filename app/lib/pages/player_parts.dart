@@ -43,9 +43,17 @@ class PlayerCircle extends StatelessWidget {
 
 /// Die Datei lässt sich nicht abspielen: Meldung mit Weg zurück.
 class PlayerFailed extends StatelessWidget {
-  const PlayerFailed({super.key, required this.detail, required this.onBack});
+  const PlayerFailed({
+    super.key,
+    required this.detail,
+    required this.onBack,
+    this.readable = false,
+  });
 
   final String detail;
+
+  /// Die Meldung ist für Menschen geschrieben und gilt auch im Browser
+  final bool readable;
   final VoidCallback onBack;
 
   @override
@@ -73,7 +81,7 @@ class PlayerFailed extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    kIsWeb ? l.playerErrorWeb : detail,
+                    kIsWeb && !readable ? l.playerErrorWeb : detail,
                     textAlign: TextAlign.center,
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,

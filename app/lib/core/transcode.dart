@@ -96,6 +96,13 @@ class StreamPlan {
   ].join('&');
 }
 
+/// Endet ein umgewandelter Datenstrom deutlich vor dem Ende des Films, hat der Server die
+/// Umwandlung abgebrochen; ein direkt abgespielter Film endet nur, wenn er zu Ende ist.
+bool endedEarly(StreamPlan plan, Duration position, Duration duration) =>
+    !plan.direct &&
+    duration > Duration.zero &&
+    duration - position > const Duration(seconds: 30);
+
 /// Diese Tonformate reicht der Server in MP4 unverändert durch
 const _mp4Audio = {'aac', 'mp3', 'ac3', 'eac3', 'opus'};
 

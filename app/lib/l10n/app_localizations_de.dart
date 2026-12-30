@@ -1573,4 +1573,28 @@ class LDe extends L {
 
   @override
   String get musicCast => 'Übertragen';
+
+  @override
+  String get picturesDone => 'Fertig';
+
+  @override
+  String get playerConvertStopped =>
+      'Der Server hat die Umwandlung abgebrochen. Wähle bei Qualität „Original“ oder versuche es noch einmal.';
+
+  @override
+  String get playerConvertedShort => 'umgewandelt';
+
+  @override
+  String get playerQualityDirect => 'direkt abgespielt';
+
+  @override
+  String get playerQualityConverted => 'wird vom Server umgewandelt';
+
+  @override
+  String get playerQualityNote =>
+      'Umwandeln braucht Rechenleistung auf dem Server. Die Wahl gilt auf diesem Gerät für alle Titel.';
+
+  @override
+  String get playbackQualityHint =>
+      'Wird beim Abspielen vom Server umgewandelt. „Original“ spielt die Datei direkt.';
 }

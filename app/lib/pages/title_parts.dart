@@ -6,7 +6,9 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import '../core/scope.dart';
 import 'play_actions.dart';
+import 'player_quality.dart';
 import 'season_row.dart';
 import 'title_tabs.dart';
 
@@ -130,7 +132,8 @@ class _Card extends StatelessWidget {
 }
 
 /// Karte „Wiedergabe“: Fassung, Ton und Untertitel der Datei. Die Auswahl selbst kommt
-/// mit dem Abspielen; bis dahin zeigen die Felder, was die Datei enthält.
+/// mit dem Abspielen; bis dahin zeigen die Felder, was die Datei enthält. Die Qualität
+/// lässt sich schon hier wählen, wenn der Server umwandeln kann.
 class PlaybackCard extends StatelessWidget {
   const PlaybackCard(this.file, {super.key});
 
@@ -158,7 +161,108 @@ class PlaybackCard extends StatelessWidget {
         ),
         _Field(l.mediaAudio, media?.mainAudio ?? ''),
         _Field(l.mediaSubtitles, l.subtitlesOff),
+        if (media != null &&
+            context.app.session.system?.transcode == true &&
+            qualitiesFor(media).length > 1)
+          _QualityField(media),
       ],
+    );
+  }
+}
+
+/// Feld „Qualität“ der Wiedergabe-Karte: wählt die Bildhöhe für dieses Gerät. Unter einer
+/// kleineren als der Datei steht, dass der Server dann umwandelt.
+class _QualityField extends StatelessWidget {
+  const _QualityField(this.media);
+
+  final MediaInfo media;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final settings = context.app.settings;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final chosen = settings.maxHeight ?? 0;
+        final converts = chosen > 0 && chosen < media.videoHeight;
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.l.playerQuality,
+                style: TextStyle(fontSize: 12, color: skin.muted),
+              ),
+              const SizedBox(height: 6),
+              PopupMenuButton<int>(
+                tooltip: context.l.playerQuality,
+                position: PopupMenuPosition.under,
+                onSelected: (height) =>
+                    settings.setMaxHeight(height == 0 ? null : height),
+                itemBuilder: (context) => [
+                  for (final height in qualitiesFor(media))
+                    CheckedPopupMenuItem(
+                      value: height,
+                      checked: height == (converts ? chosen : 0),
+                      child: Text(qualityName(context, height)),
+                    ),
+                ],
+                child: Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: skin.text.withValues(alpha: .07),
+                    borderRadius: BorderRadius.circular(12),
+                    border: converts ? Border.all(color: skin.accent) : null,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          qualityName(context, converts ? chosen : 0),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.arrow_drop_down, size: 20, color: skin.text),
+                    ],
+                  ),
+                ),
+              ),
+              if (converts)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, right: 8),
+                        child: CircleAvatar(
+                          radius: 4,
+                          backgroundColor: skin.accent,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          context.l.playbackQualityHint,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.45,
+                            color: skin.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -85,9 +85,11 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final skin = context.skin;
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final under = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       body: GlowBackground(
         child: SafeArea(
+          bottom: false,
           child: wide
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,10 +104,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                       ),
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 28,
-                        ),
+                        padding: EdgeInsets.fromLTRB(18, 28, 18, 28 + under),
                         child: _Areas(
                           selected: _area,
                           onSelect: (a) => _select(a, wide: true),
@@ -116,10 +115,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: SingleChildScrollView(
                         // Ein neuer Bereich beginnt oben und mit frischem Zustand
                         key: ValueKey(_area),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 56,
-                          vertical: 40,
-                        ),
+                        padding: EdgeInsets.fromLTRB(56, 40, 56, 40 + under),
                         child: _area.panel,
                       ),
                     ),
@@ -127,7 +123,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 )
               // Schmal: erst die Darstellung, darunter die Bereiche
               : SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                  padding: EdgeInsets.fromLTRB(20, 12, 20, 32 + under),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -159,8 +155,14 @@ class _AreaPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: GlowBackground(
       child: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            32 + MediaQuery.paddingOf(context).bottom,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [const _Back(), const SizedBox(height: 8), area.panel],

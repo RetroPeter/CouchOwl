@@ -13,8 +13,9 @@ use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt;
+use tokio::sync::OwnedSemaphorePermit;
 use tokio_util::io::ReaderStream;
 
 /// So lange darf `ffmpeg` bis zum ersten Stück brauchen (4K ohne Grafikeinheit ist zäh)
@@ -45,24 +46,41 @@ pub async fn stream(
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::not_found("not_found"))?;
-    let info: MediaInfo = probe
-        .and_then(|p| serde_json::from_str(&p).ok())
-        .ok_or(ApiError::new(StatusCode::CONFLICT, "not_probed"))?;
+    let summary = plan.summary();
+    // Jede Ablehnung kommt ins Protokoll; der Player zeigt nur, dass es nicht ging
+    let refuse = |why: &str, error: ApiError| {
+        tracing::warn!("Umwandlung Datei {id} abgelehnt: {why} ({summary})");
+        error
+    };
+    let Some(info) = probe.and_then(|p| serde_json::from_str::<MediaInfo>(&p).ok()) else {
+        return Err(refuse(
+            "Datei noch nicht gelesen",
+            ApiError::new(StatusCode::CONFLICT, "not_probed"),
+        ));
+    };
     let transcoder = &state.transcoder;
-    let encoder = transcoder.encoder.ok_or(UNAVAILABLE)?;
+    let Some(encoder) = transcoder.encoder else {
+        return Err(refuse("ffmpeg fehlt", UNAVAILABLE));
+    };
     let file = state.cfg.media_dir.join(library).join(path);
-    let args = args(&file, &info, &plan, encoder, &transcoder.vaapi_device)
-        .map_err(ApiError::bad_request)?;
+    let args = args(&file, &info, &plan, encoder, &transcoder.vaapi_device).map_err(|code| {
+        refuse(
+            "Bestellung passt nicht zur Datei",
+            ApiError::bad_request(code),
+        )
+    })?;
 
     let slots = if plan.heavy() {
         &transcoder.heavy
     } else {
         &transcoder.light
     };
-    let permit = tokio::time::timeout(WAIT_FOR_SLOT, slots.clone().acquire_owned())
-        .await
-        .map_err(|_| BUSY)?
-        .map_err(|_| ApiError::INTERNAL)?;
+    let Ok(Ok(permit)) = tokio::time::timeout(WAIT_FOR_SLOT, slots.clone().acquire_owned()).await
+    else {
+        return Err(refuse("alle Plätze belegt", BUSY));
+    };
+    tracing::info!("Umwandlung Datei {id} beginnt: {summary}");
+    let started = Instant::now();
 
     let mut child = tokio::process::Command::new("ffmpeg")
         .args(args)
@@ -72,7 +90,10 @@ pub async fn stream(
         // Schließt der Player die Verbindung, endet auch ffmpeg
         .kill_on_drop(true)
         .spawn()
-        .map_err(|_| UNAVAILABLE)?;
+        .map_err(|e| {
+            tracing::warn!("Umwandlung Datei {id}: ffmpeg startet nicht ({e})");
+            UNAVAILABLE
+        })?;
     let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
         return Err(ApiError::INTERNAL);
     };
@@ -91,17 +112,35 @@ pub async fn stream(
             .ok();
     });
 
+    let mut run = Run {
+        id,
+        started,
+        bytes: 0,
+        child,
+        _permit: permit,
+    };
     let mut chunks = ReaderStream::with_capacity(stdout, 64 * 1024);
     // Erst antworten, wenn wirklich etwas kommt: sonst sähe ein Fehler wie ein leeres Video aus
     let first = match tokio::time::timeout(FIRST_CHUNK, chunks.next()).await {
         Ok(Some(Ok(bytes))) => bytes,
-        _ => return Err(FAILED),
+        Ok(_) => {
+            run.note("lieferte nichts");
+            return Err(FAILED);
+        }
+        Err(_) => {
+            run.note("lieferte nach 90 s noch nichts");
+            return Err(FAILED);
+        }
     };
+    run.bytes = first.len() as u64;
     let body = futures_util::stream::once(std::future::ready(Ok(first)))
         .chain(chunks)
         .map(move |chunk| {
-            // Prozess und Platz leben so lange wie die Antwort
-            let _alive = (&child, &permit);
+            // Prozess, Platz und Protokoll leben so lange wie die Antwort
+            // Über eine Methode: so nimmt die Antwort den ganzen Lauf mit, nicht nur den Zähler
+            if let Ok(bytes) = &chunk {
+                run.count(bytes.len());
+            }
             chunk
         });
     Ok((
@@ -113,4 +152,52 @@ pub async fn stream(
         Body::from_stream(body),
     )
         .into_response())
+}
+
+/// Eine laufende Umwandlung. Endet sie, schreibt sie ins Protokoll, wie lange sie lief,
+/// wie viel sie geliefert hat und wie ffmpeg endete.
+struct Run {
+    id: i64,
+    started: Instant,
+    bytes: u64,
+    child: tokio::process::Child,
+    _permit: OwnedSemaphorePermit,
+}
+
+impl Run {
+    /// Schreibt das Ende ins Protokoll; `why` sagt, warum die Antwort ausblieb.
+    fn count(&mut self, bytes: usize) {
+        self.bytes += bytes as u64;
+    }
+
+    fn note(&mut self, why: &str) {
+        let ending = self.ending();
+        tracing::warn!("Umwandlung Datei {} {why}: {ending}", self.id);
+        // Drop schreibt dann nicht noch einmal
+        self.bytes = u64::MAX;
+    }
+
+    fn ending(&mut self) -> String {
+        let how = match self.child.try_wait() {
+            Ok(Some(status)) if status.success() => "ffmpeg fertig".to_owned(),
+            Ok(Some(status)) => format!("ffmpeg beendet mit {status}"),
+            // Läuft noch: Der Player hat die Verbindung geschlossen (Spulen, Zurück, Abbruch)
+            Ok(None) => "Player hat die Verbindung geschlossen".to_owned(),
+            Err(e) => format!("Zustand unbekannt ({e})"),
+        };
+        let mb = self.bytes as f64 / (1024.0 * 1024.0);
+        format!(
+            "{how}, nach {:.1} s, {mb:.1} MB geliefert",
+            self.started.elapsed().as_secs_f64()
+        )
+    }
+}
+
+impl Drop for Run {
+    fn drop(&mut self) {
+        if self.bytes != u64::MAX {
+            let ending = self.ending();
+            tracing::info!("Umwandlung Datei {} endet: {ending}", self.id);
+        }
+    }
 }

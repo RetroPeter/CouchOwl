@@ -85,6 +85,20 @@ void main() {
     );
   });
 
+  test('Abgebrochene Umwandlung gilt nicht als Ende des Films', () {
+    const film = Duration(minutes: 112);
+    const converted = StreamPlan.converted(video: 'h264', height: 1080);
+    expect(endedEarly(converted, const Duration(seconds: 57), film), isTrue);
+    expect(endedEarly(converted, film, film), isFalse);
+    // Unverändert abgespielt endet der Film nur, wenn er zu Ende ist
+    expect(
+      endedEarly(const StreamPlan.direct(), const Duration(seconds: 57), film),
+      isFalse,
+    );
+    // Ohne bekannte Länge lässt sich nichts sagen
+    expect(endedEarly(converted, Duration.zero, Duration.zero), isFalse);
+  });
+
   test(
     'Browser: unbekanntes Bild und eingebrannte Untertitel kodieren neu',
     () {

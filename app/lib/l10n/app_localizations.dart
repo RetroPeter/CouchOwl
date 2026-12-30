@@ -2661,6 +2661,48 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Übertragen'**
   String get musicCast;
+
+  /// No description provided for @picturesDone.
+  ///
+  /// In de, this message translates to:
+  /// **'Fertig'**
+  String get picturesDone;
+
+  /// No description provided for @playerConvertStopped.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Server hat die Umwandlung abgebrochen. Wähle bei Qualität „Original“ oder versuche es noch einmal.'**
+  String get playerConvertStopped;
+
+  /// No description provided for @playerConvertedShort.
+  ///
+  /// In de, this message translates to:
+  /// **'umgewandelt'**
+  String get playerConvertedShort;
+
+  /// No description provided for @playerQualityDirect.
+  ///
+  /// In de, this message translates to:
+  /// **'direkt abgespielt'**
+  String get playerQualityDirect;
+
+  /// No description provided for @playerQualityConverted.
+  ///
+  /// In de, this message translates to:
+  /// **'wird vom Server umgewandelt'**
+  String get playerQualityConverted;
+
+  /// No description provided for @playerQualityNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Umwandeln braucht Rechenleistung auf dem Server. Die Wahl gilt auf diesem Gerät für alle Titel.'**
+  String get playerQualityNote;
+
+  /// No description provided for @playbackQualityHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird beim Abspielen vom Server umgewandelt. „Original“ spielt die Datei direkt.'**
+  String get playbackQualityHint;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

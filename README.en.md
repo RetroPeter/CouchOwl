@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.0.3). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.0.4). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -46,7 +46,9 @@
   it again when scanning. The old NFO files can then be removed at the push of a button, with
   a preview.
 - **Music:** its own library, albums and artists from the tags in the files (for example
-  written by MusicBrainz Picard), queue, shuffle.
+  written by MusicBrainz Picard), queue, shuffle. In the apps it keeps playing in the
+  background, with controls on the lock screen and in the control centre (on iPhone and iPad
+  without OGG and Opus).
 - **Search across everything:** movies, shows, episodes, people, albums and tracks.
 - **Trailers, chapters and extras:** trailer next to the movie or from the internet, jump to a
   chapter, bonus material from the usual folders (`Trailers`, `Featurettes` …).
@@ -69,7 +71,6 @@
 
 - Text subtitles in the browser (the apps have them)
 - TV app
-- Music in the background with lock-screen controls
 - Online metadata for music (covers come from the folder or from the music file)
 - Playlists, favourites and mixes for music
 - Restoring a backup from the app (by hand: stop the server, put the backup into the `config`

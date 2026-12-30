@@ -229,9 +229,13 @@ class _HomePageState extends State<HomePage> {
       selected: _tab,
       onSelect: select,
     );
+    // Breit läuft der Inhalt bis zum unteren Rand und hinter der schwebenden Musikleiste
+    // weiter; am Handy sitzt die eigene Leiste über ihr
+    final under = phone ? 0.0 : MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       body: GlowBackground(
         child: SafeArea(
+          bottom: phone,
           child: RefreshIndicator(
             onRefresh: _reload,
             child: FutureBuilder(
@@ -451,7 +455,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                         ],
                         // Auf dem Handy endet der Inhalt über der schwebenden Leiste
-                        box(SizedBox(height: phone ? 116 : 48)),
+                        box(SizedBox(height: phone ? 116 : 48 + under)),
                       ],
                     ),
                     // Bleibt beim Blättern stehen, sonst wäre sie nach der ersten Reihe weg

@@ -105,6 +105,19 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - **Cover aus dem Stück:** Alben ohne Bild im Ordner bekommen beim Einlesen das Bild aus ihrem
   ersten Stück (`albums.cover_dl`).
 
+## Seit 0.0.4
+
+- **Musik im Hintergrund:** `app/lib/core/music.dart` spielt über `just_audio`, Filme bleiben bei
+  `media_kit`. `music_controls.dart` verbindet den Musik-Player mit `audio_service`
+  (Benachrichtigung, Sperrbildschirm, Kontrollzentrum, Kopfhörertasten); das Cover lädt die App
+  in den Zwischenspeicher, weil der Server es nur mit Anmeldung herausgibt. Unter Android fragt
+  die App beim ersten Stück nach Benachrichtigungen und einmal nach der Akku-Ausnahme
+  (Kanal `couchowl/system` in `MainActivity.kt`). iOS spielt mit `just_audio` kein OGG und
+  kein Opus.
+- **Protokoll der Umwandlung:** Je Umwandlung eine Zeile beim Beginn, beim Ende (Dauer,
+  gelieferte Menge, wie `ffmpeg` endete) und bei jeder Ablehnung.
+- **Puffer im Player:** 256 MB voraus, 64 MB zurück.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

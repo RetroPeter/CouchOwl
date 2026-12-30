@@ -19,6 +19,7 @@ import '../core/music.dart' show MusicPlayer;
 import '../widgets/ambient.dart';
 import 'now_playing.dart';
 import 'player_parts.dart';
+import 'player_quality.dart';
 import 'player_tracks.dart';
 
 /// Baut die Seite, die einen Auftrag abspielt. Tests setzen hier eine Attrappe ein: Der
@@ -61,7 +62,10 @@ class _PlayerPageState extends State<PlayerPage> {
   /// Erst ab hier lohnt Fortsetzen; davor beginnt die Datei von vorn
   static const _resumeFrom = 5.0;
 
-  final _player = Player();
+  // 256 MB voraus: Ein 4K-Film mit 60 Mbit/s übersteht so eine halbe Minute ohne Netz
+  final _player = Player(
+    configuration: const PlayerConfiguration(bufferSize: 256 * 1024 * 1024),
+  );
   late final _video = VideoController(_player);
   late final Api _api = context.app.session.api;
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -74,6 +78,9 @@ class _PlayerPageState extends State<PlayerPage> {
   bool _buffering = true;
   Tracks _tracks = const Tracks();
   String? _error;
+
+  /// Die Meldung stammt von uns, nicht vom Abspielkern, und ist für Menschen geschrieben
+  bool _ours = false;
 
   /// Stelle unter dem Finger, solange an der Leiste gezogen wird
   double? _dragging;
@@ -169,6 +176,11 @@ class _PlayerPageState extends State<PlayerPage> {
     on(stream.completed, (done) {
       if (done) _finished();
     });
+    // Der Abspielkern hielte fürs Zurückspulen noch einmal so viel vor wie voraus; 64 MB
+    // reichen dafür und schonen den Arbeitsspeicher
+    if (_player.platform case final NativePlayer native) {
+      native.setProperty('demuxer-max-back-bytes', '${64 * 1024 * 1024}');
+    }
     _saver = Timer.periodic(const Duration(seconds: 10), (_) {
       if (_playing) _save();
     });
@@ -210,6 +222,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final play = !resume || _playing;
     setState(() {
       _error = null;
+      _ours = false;
       _buffering = true;
       _started = false;
       if (!resume) {
@@ -362,6 +375,16 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Future<void> _finished() async {
+    // Bricht die Umwandlung auf dem Server ab, sieht das für den Abspielkern wie das Ende
+    // des Films aus. Dann bleibt der Player offen und sagt, was los ist.
+    if (endedEarly(_plan, _position, _duration)) {
+      if (!mounted) return;
+      setState(() {
+        _error = context.l.playerConvertStopped;
+        _ours = true;
+      });
+      return;
+    }
     await _save();
     if (!mounted) return;
     if (_next == null || !context.app.settings.autoplayNext) return _leave();
@@ -436,8 +459,13 @@ class _PlayerPageState extends State<PlayerPage> {
         _burn = index;
         _reopen();
       },
-      onQuality: _reopen,
     );
+    _armHide();
+  }
+
+  Future<void> _pickQuality(MediaInfo media) async {
+    _hide?.cancel();
+    await showQualityPanel(context, media: media, onPick: _reopen);
     _armHide();
   }
 
@@ -485,6 +513,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   PlayerFailed(
                     // Die Meldung des Abspielkerns hilft nur bei der Fehlersuche
                     detail: error,
+                    readable: _ours,
                     onBack: _leave,
                   )
                 else
@@ -799,6 +828,14 @@ class _PlayerPageState extends State<PlayerPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
+                          if (_serverConverts == true && !_item.file.isExtra)
+                            if (_item.file.media case final media?) ...[
+                              QualityButton(
+                                plan: _plan,
+                                onTap: () => _pickQuality(media),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                           PlayerCircle(
                             icon: Icons.subtitles_outlined,
                             label: l.audioAndSubs,

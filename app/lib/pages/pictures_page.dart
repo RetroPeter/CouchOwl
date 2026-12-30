@@ -13,32 +13,48 @@ import '../widgets/api_image.dart';
 import 'pictures_parts.dart';
 
 /// Öffnet die Bildauswahl eines Titels. `true`: Ein Bild wurde übernommen.
+/// Meldet, ob etwas gespeichert wurde, gleich wie das Blatt geschlossen wird: mit
+/// „Fertig“, mit Zurück oder mit einem Tipp daneben.
 Future<bool> openPictures(
   BuildContext context,
   TitleDetail title, {
   bool backdrop = false,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => Dialog(
-        backgroundColor: context.skin.panel,
-        insetPadding: const EdgeInsets.all(20),
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1300, maxHeight: 800),
-          child: PicturesDialog(title, backdrop: backdrop),
+}) async {
+  var saved = false;
+  await showDialog<void>(
+    context: context,
+    builder: (_) => Dialog(
+      backgroundColor: context.skin.panel,
+      insetPadding: const EdgeInsets.all(20),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1300, maxHeight: 800),
+        child: PicturesDialog(
+          title,
+          backdrop: backdrop,
+          onSaved: () => saved = true,
         ),
       ),
-    ) ??
-    false;
+    ),
+  );
+  return saved;
+}
 
 /// Cover, Hintergrundbild und die Cover der Staffeln von Hand wählen: was die Quellen
 /// haben, oder eine eigene Datei. Das gewählte Bild sperrt sich gegen den nächsten Abgleich.
 class PicturesDialog extends StatefulWidget {
-  const PicturesDialog(this.title, {super.key, this.backdrop = false});
+  const PicturesDialog(
+    this.title, {
+    super.key,
+    this.backdrop = false,
+    required this.onSaved,
+  });
 
   final TitleDetail title;
+
+  /// Ein Bild ist gespeichert; die Seite dahinter lädt nach dem Schließen neu
+  final VoidCallback onSaved;
 
   /// Öffnet gleich beim Hintergrundbild (Klick im Abgleich)
   final bool backdrop;
@@ -82,6 +98,10 @@ class _PicturesDialogState extends State<PicturesDialog> {
   Json? _picked;
   bool _busy = false;
   bool _changed = false;
+
+  /// In dieser Sitzung gesetzte Bilder (Art und Staffel): Dafür gilt nicht mehr, was der
+  /// Titel beim Öffnen gemeldet hat
+  final _saved = <String>{};
   String? _error;
 
   bool get _backdrop => _kind == 'backdrop';
@@ -104,8 +124,16 @@ class _PicturesDialogState extends State<PicturesDialog> {
       await work();
       // Die App hält Bilder im Arbeitsspeicher; das alte soll nicht stehen bleiben
       ApiImage.clear();
-      _changed = true;
-      if (mounted) Navigator.of(context).pop(true);
+      widget.onSaved();
+      // Das Blatt bleibt offen: So lassen sich mehrere Bilder nacheinander setzen
+      if (mounted) {
+        setState(() {
+          _changed = true;
+          _saved.add(_slot(_kind).values.join(' '));
+          _picked = null;
+          _busy = false;
+        });
+      }
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -159,17 +187,19 @@ class _PicturesDialogState extends State<PicturesDialog> {
     String seasonName(Season s) =>
         s.number == 0 ? l.specials : l.seasonNumber(s.number);
     // Das Bild, das gerade gilt, und bei einer Datei neben dem Titel deren Name
-    final (String? current, String? currentFile) = switch (_kind) {
+    final fresh = _saved.contains(_slot(_kind).values.join(' '));
+    final (bool has, String path, String? file) = switch (_kind) {
       'season' => (
-        season!.hasCover ? season.coverPath(title.id) : null,
+        season!.hasCover,
+        season.coverPath(title.id),
         season.coverFile,
       ),
-      'backdrop' => (
-        title.hasBackdrop ? title.backdropPath : null,
-        title.backdropFile,
-      ),
-      _ => (title.hasPoster ? title.posterPath : null, title.posterFile),
+      'backdrop' => (title.hasBackdrop, title.backdropPath, title.backdropFile),
+      _ => (title.hasPoster, title.posterPath, title.posterFile),
     };
+    // Ein eben gesetztes Bild gilt vor dem neben der Datei
+    final current = has || fresh ? path : null;
+    final currentFile = fresh ? null : file;
 
     Widget tab(String kind, String label) => InkWell(
       onTap: _busy
@@ -396,7 +426,8 @@ class _PicturesDialogState extends State<PicturesDialog> {
       backdrop: _backdrop,
       error: _error,
       onApply: _picked == null || _busy ? null : _apply,
-      onCancel: _busy ? null : () => Navigator.of(context).pop(_changed),
+      saved: _changed,
+      onCancel: _busy ? null : () => Navigator.of(context).pop(),
     );
 
     return Column(
@@ -446,7 +477,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
               ),
               IconButton(
                 tooltip: l.close,
-                onPressed: () => Navigator.of(context).pop(_changed),
+                onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close),
               ),
             ],

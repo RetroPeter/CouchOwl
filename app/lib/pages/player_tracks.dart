@@ -3,9 +3,7 @@ import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
-import '../core/app_settings.dart';
 import '../core/media.dart';
-import '../core/scope.dart';
 import '../core/texts.dart';
 import '../core/transcode.dart';
 import '../theme/skin.dart';
@@ -28,10 +26,10 @@ String _trackName(
   };
 }
 
-/// Das Blatt „Ton und Untertitel“ des Players, dazu die Qualität. In den Apps schaltet der
+/// Das Blatt „Ton und Untertitel“ des Players. In den Apps schaltet der
 /// Abspielkern die Spuren selbst um. Im Browser ([fromFile]) stehen sie in den Daten der
-/// Datei, und eine Wahl bestellt beim Server einen neuen Datenstrom: [onAudio], [onBurn]
-/// und [onQuality] melden sie.
+/// Datei, und eine Wahl bestellt beim Server einen neuen Datenstrom: [onAudio] und [onBurn]
+/// melden sie.
 Future<void> showTrackSheet(
   BuildContext context, {
   required Player player,
@@ -43,7 +41,6 @@ Future<void> showTrackSheet(
   required int? burn,
   required void Function(int index) onAudio,
   required void Function(int? index) onBurn,
-  required VoidCallback onQuality,
 }) {
   final l = context.l;
   return showModalBottomSheet<void>(
@@ -89,7 +86,6 @@ Future<void> showTrackSheet(
           change();
         }
 
-        final settings = context.app.settings;
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -142,19 +138,6 @@ Future<void> showTrackSheet(
                       current.subtitle.id == t.id,
                       () => player.setSubtitleTrack(t),
                     ),
-                if (converts && media != null) ...[
-                  heading(l.playerQuality),
-                  for (final height in AppSettings.qualities)
-                    if (height == 0 || height < media.videoHeight)
-                      choice(
-                        height == 0 ? l.playerQualityOriginal : '${height}p',
-                        (settings.maxHeight ?? 0) == height,
-                        () {
-                          settings.setMaxHeight(height == 0 ? null : height);
-                          pick(onQuality);
-                        },
-                      ),
-                ],
               ],
             ),
           ),

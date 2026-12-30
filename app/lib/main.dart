@@ -4,6 +4,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'core/app_info.dart';
 import 'core/app_settings.dart';
+import 'core/music_controls.dart';
 import 'core/scope.dart';
 import 'core/session.dart';
 import 'l10n/app_localizations.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
     AppSettings.load(),
     loadAppInfo(),
   ).wait;
+  await MusicControls.init();
   runApp(MediaApp(session: session, settings: settings));
 }
 

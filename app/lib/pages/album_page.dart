@@ -64,9 +64,11 @@ class _AlbumPageState extends State<AlbumPage> {
     final l = context.l;
     final skin = context.skin;
     final phone = Layout.of(context) == Layout.phone;
+    final under = MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       body: GlowBackground(
         child: SafeArea(
+          bottom: false,
           child: FutureBuilder(
             future: _album,
             builder: (context, snapshot) {
@@ -122,7 +124,7 @@ class _AlbumPageState extends State<AlbumPage> {
                     phone ? 20 : 48,
                     16,
                     phone ? 20 : 48,
-                    24,
+                    24 + under,
                   ),
                   children: [
                     Align(

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:media_kit/media_kit.dart';
+import 'package:just_audio/just_audio.dart';
 
 import 'api.dart';
 import 'models.dart';
@@ -77,22 +77,30 @@ abstract class AudioEngine {
   Future<void> dispose();
 }
 
-class _MediaKitEngine implements AudioEngine {
-  final _player = Player();
+/// Musik läuft über just_audio wie die Hörbücher in Cartarium: Damit spielt sie auch bei
+/// gesperrtem Bildschirm weiter. Filme bleiben bei media_kit.
+// shortcut: iOS spielt mit just_audio kein OGG und kein Opus; solche Stücke bleiben dort
+// stumm, bis der Server sie umwandelt
+class _JustAudioEngine implements AudioEngine {
+  final _player = AudioPlayer();
 
   @override
-  Stream<Duration> get position => _player.stream.position;
+  Stream<Duration> get position => _player.positionStream;
   @override
-  Stream<Duration> get duration => _player.stream.duration;
+  Stream<Duration> get duration =>
+      _player.durationStream.map((d) => d ?? Duration.zero);
   @override
-  Stream<bool> get playing => _player.stream.playing;
+  Stream<bool> get playing => _player.playingStream;
   @override
-  Stream<bool> get completed => _player.stream.completed;
+  Stream<bool> get completed => _player.processingStateStream.map(
+    (state) => state == ProcessingState.completed,
+  );
   @override
   Future<void> open(String url, Map<String, String>? headers) =>
-      _player.open(Media(url, httpHeaders: headers));
+      _player.setAudioSource(AudioSource.uri(Uri.parse(url), headers: headers));
+  // play() von just_audio endet erst mit dem Anhalten; der Player wartet nicht darauf
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async => unawaited(_player.play());
   @override
   Future<void> pause() => _player.pause();
   @override
@@ -101,11 +109,10 @@ class _MediaKitEngine implements AudioEngine {
   Future<void> dispose() => _player.dispose();
 }
 
-AudioEngine Function() audioEngineBuilder = _MediaKitEngine.new;
+AudioEngine Function() audioEngineBuilder = _JustAudioEngine.new;
 
 /// Der Musik-Player der App: eine Warteschlange, die über alle Seiten hinweg weiterläuft.
-// shortcut: spielt nur, solange die App offen ist; Wiedergabe im Hintergrund mit
-// Bedienung auf dem Sperrbildschirm braucht einen eigenen Dienst je Plattform.
+/// Benachrichtigung, Sperrbildschirm und Kontrollzentrum bedient [MusicControls].
 class MusicPlayer extends ChangeNotifier {
   MusicPlayer._();
 
@@ -122,6 +129,9 @@ class MusicPlayer extends ChangeNotifier {
   Duration position = Duration.zero;
   Duration duration = Duration.zero;
   String? error;
+
+  /// Vor jedem Stück: Die Steuerung außerhalb der App bereitet sich vor (Freigaben, Cover)
+  Future<void> Function(Api api)? onOpen;
 
   List<QueueItem> get queue => _queue;
   QueueItem? get current => _index < _queue.length ? _queue[_index] : null;
@@ -179,6 +189,7 @@ class MusicPlayer extends ChangeNotifier {
     position = duration = Duration.zero;
     notifyListeners();
     try {
+      await onOpen?.call(api);
       // Eine Karte nur für dieses Stück, wie beim Film
       final ticket =
           (await api.post<Json>('/tracks/${item.track.id}/ticket'))['ticket']

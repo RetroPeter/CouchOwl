@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:couchowl/core/app_info.dart';
 import 'package:couchowl/core/app_settings.dart';
 import 'package:couchowl/core/music.dart';
+import 'package:couchowl/core/music_controls.dart';
 import 'package:couchowl/core/playback.dart';
 import 'package:couchowl/core/session.dart';
 import 'package:couchowl/main.dart';
@@ -28,6 +29,9 @@ class _Server {
   final sent = <(String, String, Object?)>[];
   Map<String, Object?> preferences = {};
   Set<String> locked = {'title'};
+
+  /// Wie oft die Serie geladen wurde
+  int showLoads = 0;
 
   /// Der Film hat ein Hintergrundbild: Dann sitzt sein Text auf Milchglas
   bool backdrop = false;
@@ -61,6 +65,7 @@ class _Server {
           'id': 'x',
           'version': '0.0.2',
           'setup_required': false,
+          'transcode': true,
         });
       case ('GET', '/system/login-page'):
         json({'accounts': <Object>[], 'wall': <Object>[]});
@@ -127,6 +132,7 @@ class _Server {
           ],
         });
       case ('GET', '/titles/9'):
+        showLoads++;
         Map<String, Object?> episode(int id, {required bool seen}) => {
           'id': id,
           'episode': id % 10,
@@ -658,7 +664,33 @@ void main() {
       'kind': 'poster',
       'url': 'https://img/a.jpg',
     });
+    // Das Blatt bleibt offen, zeigt das neue Bild als „Aktuell“ und wartet auf die nächste Wahl
+    expect(find.text('Deine Auswahl'), findsOneWidget);
+    expect(find.text('Aktuell'), findsOneWidget);
+    expect(find.text('Wähle links ein Bild.'), findsOneWidget);
+    await tester.tap(find.text('Fertig'));
+    await settle(tester);
+    await settle(tester);
     expect(find.text('Deine Auswahl'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Filmseite: Qualität wählen zeigt den Hinweis auf die Umwandlung', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await openFilm(tester);
+    await tester.ensureVisible(find.text('Qualität'));
+    expect(find.text('Original'), findsOneWidget);
+    expect(find.textContaining('vom Server umgewandelt'), findsNothing);
+    await tester.tap(find.text('Original'));
+    await settle(tester);
+    // Die Datei ist 1600 Zeilen hoch: 1080p, 720p und 480p stehen zur Wahl
+    await tester.tap(find.text('1080p').last);
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('1080p'), findsOneWidget);
+    expect(find.textContaining('vom Server umgewandelt'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -715,6 +747,26 @@ void main() {
       'season': 2,
       'url': 'https://img/s2.jpg',
     });
+    // Ohne das Blatt neu zu öffnen geht es mit der nächsten Staffel weiter
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Staffel 1'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('https://img/s1.jpg')));
+    await settle(tester);
+    await tester.tap(find.text('Cover übernehmen'));
+    await settle(tester);
+    await settle(tester);
+    expect(server.body('POST', '/titles/9/images'), {
+      'kind': 'season',
+      'season': 1,
+      'url': 'https://img/s1.jpg',
+    });
+    // Auch mit einem Tipp neben das Blatt geschlossen lädt die Serie neu
+    final loads = server.showLoads;
+    await tester.tapAt(const Offset(4, 4));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Für'), findsNothing);
+    expect(server.showLoads, greaterThan(loads));
     expect(tester.takeException(), isNull);
   });
 
@@ -809,6 +861,8 @@ void main() {
       tester,
     ) async {
       _FakeEngine.opened.clear();
+      final controls = MusicControls.following(MusicPlayer.instance);
+      addTearDown(controls.detach);
       await open(tester, size);
       await tester.tap(
         size.width > 600
@@ -835,8 +889,27 @@ void main() {
         ('Spiegelsee', true),
       );
       expect(player.upNext.single.track.title, 'Neonfluss');
+      // Sperrbildschirm und Kontrollzentrum zeigen das Stück und seinen Zustand
+      expect(controls.mediaItem.value?.title, 'Spiegelsee');
+      expect(controls.mediaItem.value?.artist, 'Vektor 84');
+      expect(controls.playbackState.value.playing, isTrue);
+      await tester.runAsync(controls.pause);
+      await settle(tester);
+      expect(player.playing, isFalse);
+      expect(controls.playbackState.value.playing, isFalse);
+      await tester.runAsync(controls.play);
+      await settle(tester);
+      expect(player.playing, isTrue);
       // Am Ende des Stücks läuft das nächste
       _FakeEngine.last!.finish();
+      await settle(tester);
+      expect(player.current!.track.title, 'Neonfluss');
+      expect(controls.mediaItem.value?.title, 'Neonfluss');
+      // Die Taste „Zurück“ am Sperrbildschirm geht zum Stück davor
+      await tester.runAsync(controls.skipToPrevious);
+      await settle(tester);
+      expect(player.current!.track.title, 'Spiegelsee');
+      await tester.runAsync(controls.skipToNext);
       await settle(tester);
       expect(player.current!.track.title, 'Neonfluss');
       expect(_FakeEngine.opened.last, contains('/tracks/12/stream'));
@@ -850,10 +923,13 @@ void main() {
         find.byType(NowPlayingWide),
         size.width > size.height ? findsOneWidget : findsNothing,
       );
+      // Solange „Jetzt läuft“ offen ist, liegt die Leiste nicht darüber
+      expect(find.byType(MiniPlayer), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.tapAt(const Offset(10, 10));
       await settle(tester);
       await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(MiniPlayer), findsOneWidget);
     });
   }
 

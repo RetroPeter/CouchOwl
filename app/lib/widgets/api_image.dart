@@ -28,8 +28,15 @@ class ApiImage extends StatefulWidget {
   static final _cache = <String, Future<Uint8List?>>{};
   static const _maxEntries = 300;
 
-  /// Nach dem Abmelden: Bilder des vorigen Kontos nicht behalten
-  static void clear() => _cache.clear();
+  /// Zählt hoch, wenn die gemerkten Bilder nicht mehr gelten
+  static final _revision = ValueNotifier<int>(0);
+
+  /// Vergisst alle Bilder: nach dem Abmelden und wenn ein Bild ersetzt wurde. Bilder, die
+  /// gerade zu sehen sind, laden neu; ihre Adresse bleibt ja dieselbe.
+  static void clear() {
+    _cache.clear();
+    _revision.value++;
+  }
 
   @override
   State<ApiImage> createState() => _ApiImageState();
@@ -37,6 +44,23 @@ class ApiImage extends StatefulWidget {
 
 class _ApiImageState extends State<ApiImage> {
   late Future<Uint8List?> _bytes = _load();
+
+  @override
+  void initState() {
+    super.initState();
+    ApiImage._revision.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    ApiImage._revision.removeListener(_reload);
+    super.dispose();
+  }
+
+  // Bis das neue Bild da ist, bleibt das bisherige stehen
+  void _reload() => setState(() {
+    _bytes = _load();
+  });
 
   @override
   void didUpdateWidget(ApiImage old) {

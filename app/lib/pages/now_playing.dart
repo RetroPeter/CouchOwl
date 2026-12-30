@@ -59,26 +59,33 @@ class MusicBarHost extends StatelessWidget {
 
 /// Öffnet „Jetzt läuft“ als Blatt: quer das Bild links und die Bedienung rechts, hochkant
 /// das Bild oben und die Bedienung darunter.
-void showNowPlaying(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  backgroundColor: context.skin.panel,
-  clipBehavior: Clip.antiAlias,
-  constraints: const BoxConstraints(maxWidth: 900),
-  builder: (context) {
-    final size = MediaQuery.sizeOf(context);
-    final wide = size.width > size.height && size.width >= 640;
-    return wide
-        ? NowPlayingWide(height: size.height)
-        : Padding(
-            padding: const EdgeInsets.all(24),
-            child: SingleChildScrollView(
-              child: NowPlaying(coverMax: size.height * .42),
-            ),
-          );
-  },
-);
+void showNowPlaying(BuildContext context) {
+  // Die schwebende Leiste läge sonst über der Bedienung des Blatts
+  MusicBarHost.hidden.value++;
+  _nowPlayingSheet(context).whenComplete(() => MusicBarHost.hidden.value--);
+}
+
+Future<void> _nowPlayingSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: context.skin.panel,
+      clipBehavior: Clip.antiAlias,
+      constraints: const BoxConstraints(maxWidth: 900),
+      builder: (context) {
+        final size = MediaQuery.sizeOf(context);
+        final wide = size.width > size.height && size.width >= 640;
+        return wide
+            ? NowPlayingWide(height: size.height)
+            : Padding(
+                padding: const EdgeInsets.all(24),
+                child: SingleChildScrollView(
+                  child: NowPlaying(coverMax: size.height * .42),
+                ),
+              );
+      },
+    );
 
 class _NowCover extends StatelessWidget {
   const _NowCover();

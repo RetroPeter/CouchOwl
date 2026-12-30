@@ -70,6 +70,30 @@ impl Plan {
         self.video == VideoMode::H264
     }
 
+    /// Kurz fürs Protokoll: „Bild h264 1080, Ton aac Spur 0, ab 57 s, mkv“
+    pub fn summary(&self) -> String {
+        let video = match (self.video, self.height) {
+            (VideoMode::H264, Some(h)) => format!("h264 {h}"),
+            (VideoMode::H264, None) => "h264 volle Höhe".to_owned(),
+            (VideoMode::Copy, _) => "kopiert".to_owned(),
+        };
+        // Matroska trägt alle Tonspuren unverändert; gewählt wird erst im Player
+        let audio = match (self.container, self.audio) {
+            (Container::Mkv, _) => "alle Spuren kopiert".to_owned(),
+            (Container::Mp4, Some(n)) => format!("{:?} Spur {n}", self.acodec),
+            (Container::Mp4, None) => format!("{:?} Hauptspur", self.acodec),
+        };
+        let burn = self
+            .burn
+            .map(|n| format!(", Untertitel {n} eingebrannt"))
+            .unwrap_or_default();
+        format!(
+            "Bild {video}, Ton {audio}{burn}, ab {:.0} s, {:?}",
+            self.start, self.container
+        )
+        .to_lowercase()
+    }
+
     pub fn mime(&self) -> &'static str {
         match self.container {
             Container::Mp4 => "video/mp4",
@@ -387,6 +411,31 @@ mod tests {
             ],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn summary_names_picture_sound_and_start() {
+        let plan = Plan {
+            start: 57.4,
+            video: VideoMode::H264,
+            height: Some(1080),
+            container: Container::Mkv,
+            ..Default::default()
+        };
+        assert_eq!(
+            plan.summary(),
+            "bild h264 1080, ton alle spuren kopiert, ab 57 s, mkv"
+        );
+        let copy = Plan {
+            audio: Some(1),
+            acodec: AudioMode::Copy,
+            burn: Some(0),
+            ..Default::default()
+        };
+        assert!(
+            copy.summary()
+                .starts_with("bild kopiert, ton copy spur 1, untertitel 0")
+        );
     }
 
     fn line(info: &MediaInfo, plan: &Plan, encoder: Encoder) -> String {

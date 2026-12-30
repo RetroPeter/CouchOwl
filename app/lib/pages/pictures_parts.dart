@@ -126,7 +126,11 @@ class PictureChoice extends StatelessWidget {
     required this.error,
     required this.onApply,
     required this.onCancel,
+    this.saved = false,
   });
+
+  /// Es ist schon etwas gespeichert: Der zweite Knopf schließt dann nur noch
+  final bool saved;
 
   final Json? picked;
   final bool wide;
@@ -226,7 +230,10 @@ class PictureChoice extends StatelessWidget {
           child: Text(backdrop ? l.picturesApplyBackdrop : l.picturesApply),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: onCancel, child: Text(l.cancel)),
+        OutlinedButton(
+          onPressed: onCancel,
+          child: Text(saved ? l.picturesDone : l.cancel),
+        ),
       ],
     );
   }
