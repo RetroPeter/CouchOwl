@@ -122,16 +122,12 @@ class _TitleTabsState extends State<TitleTabs> {
           child: PillTabs(
             labels: [for (final i in tabs) labels[i]],
             selected: tabs.indexOf(_tab),
-            // Ohne Besetzung bleibt der Reiter blass
-            enabled: {
-              for (final (n, i) in tabs.indexed)
-                if (i != 1 || title.people.isNotEmpty) n,
-            },
             onSelect: (n) => setState(() => _tab = tabs[n]),
           ),
         ),
         const SizedBox(height: 28),
         ...switch (_tab) {
+          1 when title.people.isEmpty => [const NoCast()],
           1 => [
             _People(
               title,
@@ -300,38 +296,44 @@ class _People extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l;
     final skin = context.skin;
+    // Regie, Buch und Erfinder: ein Tipp auf den Namen zeigt Lebensdaten und Biografie
     final crew = [
       for (final (kind, label) in [
         ('creator', l.creator),
         ('director', l.director),
         ('writer', l.writer),
       ])
-        if (title.people
-                .where((p) => p.kind == kind)
-                .map((p) => p.name)
-                .join(', ')
-            case final names when names.isNotEmpty)
-          (label, names),
+        if (title.people.where((p) => p.kind == kind).toList() case final people
+            when people.isNotEmpty)
+          (label, people),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (label, names) in crew)
+        for (final (label, people) in crew)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$label  ',
-                    style: TextStyle(color: skin.muted),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: [
+                Text('$label  ', style: TextStyle(color: skin.muted)),
+                for (final (i, person) in people.indexed)
+                  InkWell(
+                    key: person == selected ? selectedKey : null,
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => onTap(person),
+                    child: Text(
+                      '${person.name}${i < people.length - 1 ? ',' : ''}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: person == selected ? skin.accent : null,
+                        decoration: TextDecoration.underline,
+                        decorationColor: skin.muted,
+                      ),
+                    ),
                   ),
-                  TextSpan(
-                    text: names,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         const SizedBox(height: 12),
@@ -456,31 +458,7 @@ class _CastSectionState extends State<CastSection> {
   @override
   Widget build(BuildContext context) {
     final cast = widget.title.cast;
-    if (cast.isEmpty) {
-      return NotYet(
-        child: SizedBox(
-          height: 130,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: 6,
-            separatorBuilder: (_, _) => const SizedBox(width: 18),
-            itemBuilder: (_, _) => const SizedBox(
-              width: 96,
-              child: Column(
-                children: [
-                  Blank(width: 84, height: 84, circle: true),
-                  SizedBox(height: 10),
-                  Blank(width: 70, height: 10, radius: 5),
-                  SizedBox(height: 6),
-                  Blank(width: 48, height: 8, radius: 4),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    if (cast.isEmpty) return const NoCast();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -651,4 +629,15 @@ class _Entry extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Ohne Besetzung: ein kurzer Hinweis statt leerer Köpfe
+class NoCast extends StatelessWidget {
+  const NoCast({super.key});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    context.l.castNone,
+    style: TextStyle(fontSize: 15, color: context.skin.muted),
+  );
 }

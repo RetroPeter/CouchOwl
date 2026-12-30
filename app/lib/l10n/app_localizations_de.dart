@@ -495,6 +495,369 @@ class LDe extends L {
   String get tabEpisodes => 'Folgen';
 
   @override
+  String episodeLong(int season, int episode) {
+    return 'Staffel $season · Folge $episode';
+  }
+
+  @override
+  String get episodeNoPlot => 'Keine Beschreibung vorhanden';
+
+  @override
+  String get fromStart => 'Von vorn';
+
+  @override
+  String get parentalHeading => 'Jugendschutz';
+
+  @override
+  String get parentalMaxAge => 'Höchste Altersfreigabe';
+
+  @override
+  String get parentalMaxAgeHint =>
+      'Titel darüber sieht das Konto nicht: in Listen, Suche und Startseite';
+
+  @override
+  String get parentalUnrated => 'Titel ohne Freigabe';
+
+  @override
+  String get parentalUnratedHint => 'Wenn keine FSK bekannt ist';
+
+  @override
+  String get parentalUnratedShow => 'Zeigen';
+
+  @override
+  String get parentalUnratedHide => 'Ausblenden';
+
+  @override
+  String get skipIntro => 'Intro überspringen';
+
+  @override
+  String get skipCredits => 'Abspann überspringen';
+
+  @override
+  String nextEpisodeIn(int seconds) {
+    return 'Nächste Folge in $seconds s';
+  }
+
+  @override
+  String get playNow => 'Jetzt abspielen';
+
+  @override
+  String get skipHeading => 'Intro und Abspann';
+
+  @override
+  String get skipIntroHint => 'Knopf zeigen, automatisch springen oder aus';
+
+  @override
+  String get skipCreditsHint => 'Bei Filmen und der letzten Folge';
+
+  @override
+  String get skipButton => 'Knopf zeigen';
+
+  @override
+  String get skipAuto => 'Automatisch springen';
+
+  @override
+  String get skipOff => 'Aus';
+
+  @override
+  String get nextHeading => 'Nächste Folge';
+
+  @override
+  String get nextCountdown => 'Countdown';
+
+  @override
+  String get nextCountdownHint => 'So lange wartet die Karte im Abspann';
+
+  @override
+  String secondsShort(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get segmentsHeading => 'Intro-Erkennung';
+
+  @override
+  String get segmentsSchedule => 'Serien prüfen';
+
+  @override
+  String get segmentsScheduleHint =>
+      'Läuft nachts im Hintergrund; zuerst Kapitel, dann Vergleich der Titelmelodie';
+
+  @override
+  String dailyAt(int hour) {
+    return 'Täglich $hour:00';
+  }
+
+  @override
+  String get taskSegments => 'Intro und Abspann suchen';
+
+  @override
+  String recBecause(String title) {
+    return 'Weil du „$title“ geschaut hast';
+  }
+
+  @override
+  String get recBecauseHint => 'Genre, Besetzung und Regie ähnlich';
+
+  @override
+  String recWith(String name) {
+    return 'Mehr mit $name';
+  }
+
+  @override
+  String get recWithHint => 'aus deiner Sammlung';
+
+  @override
+  String get recStale => 'Lange nicht geschaut';
+
+  @override
+  String get recStaleHint => 'angefangen, seit Wochen liegen geblieben';
+
+  @override
+  String get navMore => 'Weitere Einstellungen';
+
+  @override
+  String get moreIntro => 'Gesehen-Grenze, Downloads, App und Musik.';
+
+  @override
+  String get seenAt => 'Als gesehen markieren ab';
+
+  @override
+  String get seenAtHint =>
+      'Danach erscheint der Titel nicht mehr in „Weiterschauen“';
+
+  @override
+  String get downloadsAppOnly => 'Downloads (nur App)';
+
+  @override
+  String get downloadsWifiOnly => 'Nur im WLAN laden';
+
+  @override
+  String get downloadsWifiOnlyHint =>
+      'Im Mobilfunk werden Downloads angehalten';
+
+  @override
+  String get downloadsLimit => 'Höchstens belegen';
+
+  @override
+  String get downloadsLimitHint =>
+      'Neue Downloads warten, wenn die Grenze erreicht ist';
+
+  @override
+  String get appHeading => 'App';
+
+  @override
+  String get language => 'Sprache';
+
+  @override
+  String get textSize => 'Textgröße';
+
+  @override
+  String get reduceMotion => 'Bewegungen reduzieren';
+
+  @override
+  String get reduceMotionHint => 'Keine Übergänge und Einblendungen';
+
+  @override
+  String get normalize => 'Lautstärke angleichen';
+
+  @override
+  String get normalizeHint => 'Nutzt ReplayGain aus den Picard-Tags';
+
+  @override
+  String get normalizeTrack => 'Pro Lied';
+
+  @override
+  String get normalizeAlbum => 'Pro Album';
+
+  @override
+  String get navUserDefaults => 'Vorgaben für neue Benutzer';
+
+  @override
+  String get userDefaultsIntro =>
+      'Gilt beim Anlegen eines Kontos. Jedes Konto kann danach einzeln geändert werden.';
+
+  @override
+  String get rightsHeading => 'Rechte';
+
+  @override
+  String get userMayDownload => 'Darf herunterladen';
+
+  @override
+  String get upNext => 'Als Nächstes';
+
+  @override
+  String get upNextHint => 'nächste Folgen angefangener Serien';
+
+  @override
+  String get recommendations => 'Empfehlungen';
+
+  @override
+  String get recommendationsHint => 'Weil du … geschaut hast';
+
+  @override
+  String newIn(String kind) {
+    return 'Neu in $kind';
+  }
+
+  @override
+  String get homeBackground => 'Hintergrund';
+
+  @override
+  String get backgroundPlain => 'Schlicht';
+
+  @override
+  String get backgroundWall => 'Plakatwand';
+
+  @override
+  String get backgroundTitle => 'Aus dem Titel';
+
+  @override
+  String get backgroundCustom => 'Eigenes Bild';
+
+  @override
+  String get backgroundCustomHint =>
+      'JPG, PNG oder WebP, wird auf 2560 px verkleinert';
+
+  @override
+  String get chooseImage => 'Bild wählen';
+
+  @override
+  String get backgroundDim => 'Abdunkeln';
+
+  @override
+  String get backgroundDimHint => 'Damit Schrift und Kacheln lesbar bleiben';
+
+  @override
+  String get backgroundBlur => 'Unschärfe';
+
+  @override
+  String get backgroundTitleHint =>
+      '„Aus dem Titel“ nimmt das Hintergrundbild des Titels oben in „Weiterschauen“.';
+
+  @override
+  String get homeRowsHeading => 'Reihen · Ziehen zum Sortieren';
+
+  @override
+  String get serverHeading => 'Server';
+
+  @override
+  String get serverName => 'Servername';
+
+  @override
+  String get serverNameHint =>
+      'In der App, im Browser-Tab und auf der Anmeldeseite';
+
+  @override
+  String get loginBackgroundHint => 'Plakatwand, eigenes Bild oder schlicht';
+
+  @override
+  String get greetingHeading => 'Begrüßung';
+
+  @override
+  String get greeting => 'Text';
+
+  @override
+  String get greetingHint => 'Leer lassen für „Wer schaut heute?“';
+
+  @override
+  String get asBefore => 'Wie bisher';
+
+  @override
+  String get avatarHeading => 'Kontobild';
+
+  @override
+  String get avatarHint => 'Erscheint auf der Anmeldeseite und oben rechts.';
+
+  @override
+  String get avatarPhoto => 'Foto wählen';
+
+  @override
+  String get avatarChoose => 'Oder ein Bild aus der Auswahl';
+
+  @override
+  String get avatarInitials => 'Initialen';
+
+  @override
+  String get avatarInitialsHint => 'Das letzte Feld zeigt die Initialen.';
+
+  @override
+  String get avatarCrop => 'Bild zuschneiden';
+
+  @override
+  String get avatarCropHint =>
+      'Ziehen zum Verschieben, Spreizen oder Regler zum Zoomen';
+
+  @override
+  String get avatarZoom => 'Zoom';
+
+  @override
+  String get avatarApply => 'Übernehmen';
+
+  @override
+  String get download => 'Herunterladen';
+
+  @override
+  String get downloaded => 'Geladen';
+
+  @override
+  String get downloadFailed => 'Fehler';
+
+  @override
+  String downloadSeason(int season, String size) {
+    return 'Staffel $season herunterladen · $size';
+  }
+
+  @override
+  String get downloads => 'Downloads';
+
+  @override
+  String downloadsUsed(String size) {
+    return '$size belegt';
+  }
+
+  @override
+  String downloadsFree(String size) {
+    return '$size frei auf dem Gerät';
+  }
+
+  @override
+  String get downloadsRemoveAll => 'Alle löschen';
+
+  @override
+  String get downloadsRemoveAllText =>
+      'Alle Downloads werden vom Gerät gelöscht. Auf dem Server bleibt alles.';
+
+  @override
+  String get downloadsOffline =>
+      'Kein Server erreichbar: Du siehst nur, was auf dem Gerät liegt. Gesehen-Stand wird nachgetragen, sobald der Server wieder da ist.';
+
+  @override
+  String get downloadsEmpty =>
+      'Noch nichts heruntergeladen. Filme und Folgen lädst du auf ihrer Seite herunter.';
+
+  @override
+  String get downloadWaiting => 'Wartet';
+
+  @override
+  String get downloadPaused => 'Angehalten';
+
+  @override
+  String downloadOf(String done, String total) {
+    return '$done von $total';
+  }
+
+  @override
+  String get segmentsRunNow => 'Jetzt prüfen';
+
+  @override
+  String get segmentsRunNowHint =>
+      'Sucht sofort in neuen und geänderten Folgen; dauert auf der NAS eine Weile';
+
+  @override
+  String get castNone => 'Keine Besetzung vorhanden';
+
+  @override
   String get libraryAdd => 'Bibliothek anlegen';
 
   @override
@@ -795,9 +1158,6 @@ class LDe extends L {
   String get sameOnAllDevicesHint => 'Wird über den Server abgeglichen';
 
   @override
-  String get languageHint => 'Sprache der App auf diesem Gerät';
-
-  @override
   String accentName(int number) {
     return 'Akzentfarbe $number';
   }
@@ -873,11 +1233,6 @@ class LDe extends L {
 
   @override
   String get navSearch => 'Suche';
-
-  @override
-  String newIn(String kind) {
-    return 'Neu in $kind';
-  }
 
   @override
   String countMovies(int count) {

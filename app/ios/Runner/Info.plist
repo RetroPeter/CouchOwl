@@ -33,6 +33,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CouchOwl nutzt ein Foto als Kontobild oder Hintergrund.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>CouchOwl verbindet sich mit deinem Server im eigenen Netz.</string>
 	<key>LSRequiresIPhoneOS</key>

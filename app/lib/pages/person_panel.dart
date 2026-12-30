@@ -426,6 +426,9 @@ class _PhoneCastState extends State<PhoneCast> {
   Widget build(BuildContext context) {
     final cast = widget.title.cast;
     const side = EdgeInsets.symmetric(horizontal: 20);
+    if (cast.isEmpty) {
+      return const Padding(padding: side, child: NoCast());
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

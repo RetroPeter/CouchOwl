@@ -6,6 +6,39 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'models.dart';
 
+/// Intro oder Abspann: Knopf zeigen, von selbst springen oder nichts tun.
+enum SkipMode { button, auto, off }
+
+/// Lautstärke angleichen über ReplayGain-Werte aus den Tags
+enum Normalize { off, track, album }
+
+/// Hintergrund der Startseite
+enum HomeBackground { plain, wall, title, custom }
+
+/// Reihen der Startseite, die sich ein- und ausblenden und sortieren lassen
+enum HomeRow {
+  continueWatching,
+  upNext,
+  recommendations,
+  newMovies,
+  newShows,
+  favorites,
+  watchlist,
+  stale,
+  music;
+
+  /// Wie bisher: alles an außer den neuen Reihen, die es vorher nicht gab
+  static const defaults = [
+    continueWatching,
+    upNext,
+    recommendations,
+    newMovies,
+    newShows,
+    watchlist,
+    music,
+  ];
+}
+
 /// Darstellung: System folgt Hell/Dunkel des Geräts; OLED ist Dunkel mit echtem Schwarz.
 enum Appearance { system, light, dark, oled }
 
@@ -28,6 +61,28 @@ class AppSettings extends ChangeNotifier {
   static const _maxHeightKey = 'max_height';
   static const _bufferKey = 'buffer_mb';
   static const _waitKey = 'server_wait_min';
+  static const _introKey = 'skip_intro';
+  static const _creditsKey = 'skip_credits';
+  static const _countdownKey = 'next_countdown';
+  static const _seenAtKey = 'seen_at';
+  static const _wifiKey = 'downloads_wifi_only';
+  static const _downloadLimitKey = 'downloads_limit_gb';
+  static const _textScaleKey = 'text_scale';
+  static const _motionKey = 'reduce_motion';
+  static const _normalizeKey = 'normalize';
+  static const _homeRowsKey = 'home_rows';
+  static const _homeBackgroundKey = 'home_background';
+  static const _homeDimKey = 'home_dim';
+  static const _homeBlurKey = 'home_blur';
+
+  /// Wählbare Grenzen für „Als gesehen markieren ab“ in Prozent; Vorgabe 90
+  static const seenAts = [80, 85, 90, 95, 100];
+
+  /// Höchstens so viele GB Downloads auf dem Gerät; 0 = keine Grenze
+  static const downloadLimits = [0, 16, 32, 64, 128, 256];
+
+  /// Wählbare Längen des Countdowns zur nächsten Folge in Sekunden; Vorgabe 10
+  static const countdowns = [5, 10, 15, 20, 30];
 
   /// Wählbare Bildhöhen für „Qualität“; 0 = Original
   static const qualities = [0, 1080, 720, 480];
@@ -51,10 +106,19 @@ class AppSettings extends ChangeNotifier {
     _accentKey,
     _titleColorKey,
     _autoplayKey,
+    _introKey,
+    _creditsKey,
+    _countdownKey,
+    _seenAtKey,
+    _textScaleKey,
+    _motionKey,
+    _normalizeKey,
+    _homeRowsKey,
+    _homeBackgroundKey,
+    _homeDimKey,
+    _homeBlurKey,
     _audioKey,
     _subtitleKey,
-    _homeContinueKey,
-    _homeMusicKey,
   ];
 
   /// Stärke des Farbscheins, wenn nichts eingestellt ist (so wie im Entwurf)
@@ -77,7 +141,7 @@ class AppSettings extends ChangeNotifier {
   /// `null` = Sprache des Geräts
   Locale? get locale {
     final code = _prefs.getString(_localeKey);
-    return code == null ? null : Locale(code);
+    return code == null || code.isEmpty ? null : Locale(code);
   }
 
   /// Stärke des Farbscheins von 0 (aus) bis 1
@@ -91,6 +155,91 @@ class AppSettings extends ChangeNotifier {
 
   /// Nach einer Folge läuft die nächste von selbst
   bool get autoplayNext => _prefs.getBool(_autoplayKey) ?? true;
+
+  SkipMode get skipIntro =>
+      SkipMode.values.asNameMap()[_prefs.getString(_introKey)] ??
+      SkipMode.button;
+  SkipMode get skipCredits =>
+      SkipMode.values.asNameMap()[_prefs.getString(_creditsKey)] ??
+      SkipMode.button;
+
+  /// So lange zählt die Karte „Nächste Folge“ herunter
+  int get nextCountdown => switch (_prefs.getInt(_countdownKey)) {
+    final s? when countdowns.contains(s) => s,
+    _ => 10,
+  };
+
+  /// Ab so viel Prozent gilt eine Datei als gesehen
+  int get seenAt => switch (_prefs.getInt(_seenAtKey)) {
+    final p? when seenAts.contains(p) => p,
+    _ => 90,
+  };
+
+  /// Downloads nur im WLAN; gilt je Gerät
+  bool get downloadsWifiOnly => _prefs.getBool(_wifiKey) ?? true;
+
+  /// Höchstens so viele GB Downloads; 0 = keine Grenze. Gilt je Gerät.
+  int get downloadLimitGb => switch (_prefs.getInt(_downloadLimitKey)) {
+    final gb? when downloadLimits.contains(gb) => gb,
+    _ => 0,
+  };
+
+  /// Textgröße der App als Faktor, 0,8 bis 1,4
+  double get textScale =>
+      (_prefs.getDouble(_textScaleKey) ?? 1).clamp(.8, 1.4).toDouble();
+
+  /// Keine Übergänge und Einblendungen
+  bool get reduceMotion => _prefs.getBool(_motionKey) ?? false;
+
+  /// Lautstärke angleichen über ReplayGain: aus, je Lied oder je Album
+  Normalize get normalize =>
+      Normalize.values.asNameMap()[_prefs.getString(_normalizeKey)] ??
+      Normalize.album;
+
+  /// Reihen der Startseite, die zu sehen sind, in eigener Reihenfolge
+  List<HomeRow> get homeRows => [
+    for (final (row, on) in homeRowsAll)
+      if (on) row,
+  ];
+
+  /// Alle Reihen in Reihenfolge, ausgeblendete mit `false`. Reihen einer späteren Version
+  /// stehen hinten und sind an. Ohne gespeicherte Reihenfolge gelten die Vorgaben und die
+  /// beiden Schalter der Version davor (Weiterschauen, Musik).
+  List<(HomeRow, bool)> get homeRowsAll {
+    final saved = _prefs.getStringList(_homeRowsKey);
+    final rows = HomeRow.values.asNameMap();
+    final listed = <HomeRow, bool>{
+      for (final name in saved ?? const <String>[])
+        if (rows[name.replaceFirst('-', '')] case final row?)
+          row: !name.startsWith('-'),
+    };
+    bool before(HomeRow row) => switch (row) {
+      HomeRow.continueWatching => _prefs.getBool(_homeContinueKey) ?? true,
+      HomeRow.music => _prefs.getBool(_homeMusicKey) ?? true,
+      _ => HomeRow.defaults.contains(row),
+    };
+    for (final row in HomeRow.values) {
+      listed.putIfAbsent(row, () => saved == null ? before(row) : true);
+    }
+    return [for (final e in listed.entries) (e.key, e.value)];
+  }
+
+  /// Speichert Reihenfolge und Sichtbarkeit; ausgeblendete mit „-“ davor
+  Future<void> setHomeRows(List<(HomeRow, bool)> rows) => _set(_homeRowsKey, [
+    for (final (row, on) in rows) on ? row.name : '-${row.name}',
+  ]);
+
+  HomeBackground get homeBackground =>
+      HomeBackground.values.asNameMap()[_prefs.getString(_homeBackgroundKey)] ??
+      HomeBackground.plain;
+
+  /// Abdunkeln des Hintergrunds 0 bis 0,9
+  double get homeDim =>
+      (_prefs.getDouble(_homeDimKey) ?? .55).clamp(0, .9).toDouble();
+
+  /// Unschärfe des Hintergrunds 0 bis 1
+  double get homeBlur =>
+      (_prefs.getDouble(_homeBlurKey) ?? .3).clamp(0, 1).toDouble();
 
   /// Bevorzugte Sprache der Tonspur; leer: die der Datei
   String get audioLanguage => _prefs.getString(_audioKey) ?? '';
@@ -137,9 +286,6 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get homeContinue => _prefs.getBool(_homeContinueKey) ?? true;
-  bool get homeMusic => _prefs.getBool(_homeMusicKey) ?? true;
-
   bool get sameOnAllDevices => _prefs.getBool(_syncKey) ?? false;
 
   Future<void> setTitleColor(bool value) => _set(_titleColorKey, value);
@@ -150,15 +296,37 @@ class AppSettings extends ChangeNotifier {
   Future<void> setLanguage(String code) => _set(_localeKey, code);
   Future<void> setAutoplayNext(bool value) => _set(_autoplayKey, value);
   Future<void> setAudioLanguage(String code) => _set(_audioKey, code);
+  Future<void> setSkipIntro(SkipMode mode) => _set(_introKey, mode.name);
+  Future<void> setSkipCredits(SkipMode mode) => _set(_creditsKey, mode.name);
+  Future<void> setNextCountdown(int seconds) => _set(_countdownKey, seconds);
+  Future<void> setSeenAt(int percent) => _set(_seenAtKey, percent);
+  Future<void> setTextScale(double value) => _set(_textScaleKey, value);
+  Future<void> setReduceMotion(bool value) => _set(_motionKey, value);
+  Future<void> setNormalize(Normalize value) => _set(_normalizeKey, value.name);
+  Future<void> setHomeBackground(HomeBackground value) =>
+      _set(_homeBackgroundKey, value.name);
+  Future<void> setHomeDim(double value) => _set(_homeDimKey, value);
+  Future<void> setHomeBlur(double value) => _set(_homeBlurKey, value);
+
+  // Downloads gelten je Gerät und wandern nicht mit dem Konto
+  Future<void> setDownloadsWifiOnly(bool value) async {
+    await _prefs.setBool(_wifiKey, value);
+    notifyListeners();
+  }
+
+  Future<void> setDownloadLimitGb(int gb) async {
+    await _prefs.setInt(_downloadLimitKey, gb);
+    notifyListeners();
+  }
+
   Future<void> setSubtitleLanguage(String code) => _set(_subtitleKey, code);
-  Future<void> setHomeContinue(bool value) => _set(_homeContinueKey, value);
-  Future<void> setHomeMusic(bool value) => _set(_homeMusicKey, value);
 
   Future<bool> _store(String key, Object value) => switch (value) {
     final bool v => _prefs.setBool(key, v),
     final int v => _prefs.setInt(key, v),
     final double v => _prefs.setDouble(key, v),
     final String v => _prefs.setString(key, v),
+    final List<String> v => _prefs.setStringList(key, v),
     _ => Future.value(false),
   };
 
@@ -184,12 +352,32 @@ class AppSettings extends ChangeNotifier {
     _api = api;
     try {
       final remote = await api.get<Json>('/me/preferences');
-      if (remote[_syncKey] != true) return;
+      if (remote[_syncKey] != true) {
+        // Vorgaben des Verwalters für neue Konten: nur, wo dieses Gerät noch nichts hat
+        var changed = false;
+        for (final key in const [_audioKey, _subtitleKey]) {
+          if (remote[key] case final String value
+              when !_prefs.containsKey(key)) {
+            await _prefs.setString(key, value);
+            changed = true;
+          }
+        }
+        if (changed) notifyListeners();
+        return;
+      }
       for (final key in _shared) {
         final value = remote[key];
         // Der Farbschein kann als ganze Zahl ankommen
-        if (key == _glowKey && value is num) {
+        if (const [
+              _glowKey,
+              _textScaleKey,
+              _homeDimKey,
+              _homeBlurKey,
+            ].contains(key) &&
+            value is num) {
           await _prefs.setDouble(key, value.toDouble());
+        } else if (value is List) {
+          await _store(key, [for (final v in value) '$v']);
         } else if (value is bool || value is int || value is String) {
           await _store(key, value as Object);
         }

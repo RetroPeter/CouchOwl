@@ -7,7 +7,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
-import 'home_sections.dart' show ContinuePage, FavoritesRow, ResumeRow;
+import 'home_sections.dart' show ContinuePage, HomeRows, ResumeRow;
 
 /// Schwebende Leiste unten auf dem Handy. Der gewählte Reiter trägt seinen Namen, die
 /// anderen sind Symbole.
@@ -208,58 +208,65 @@ class _PhoneForYouState extends State<PhoneForYou> {
             ),
           ),
         ],
-        // „Weiterschauen“ erscheint, sobald etwas angefangen ist
-        if (widget.resume.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text(
-                    l.continueWatching,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ContinuePage(
-                        resume: widget.resume,
-                        titles: widget.titles,
-                        onPlay: widget.onPlay,
-                      ),
-                    ),
-                  ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: skin.accent,
-                    textStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  child: Text(l.filterAll),
-                ),
-              ],
-            ),
-          ),
-          ResumeRow(
-            resume: widget.resume,
-            titles: widget.titles,
-            edge: 20,
-            compact: true,
-            onPlay: widget.onPlay,
-          ),
-        ],
-        FavoritesRow(
+        HomeRows(
           titles: widget.titles,
           edge: 20,
           top: 24,
+          compact: true,
           onOpen: widget.onOpen,
+          onPlay: widget.onPlay,
+          // „Weiterschauen“ erscheint, sobald etwas angefangen ist
+          continueRow: widget.resume.isEmpty
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l.continueWatching,
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ContinuePage(
+                                  resume: widget.resume,
+                                  titles: widget.titles,
+                                  onPlay: widget.onPlay,
+                                ),
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: skin.accent,
+                              textStyle: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            child: Text(l.filterAll),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ResumeRow(
+                      resume: widget.resume,
+                      titles: widget.titles,
+                      edge: 20,
+                      compact: true,
+                      onPlay: widget.onPlay,
+                    ),
+                  ],
+                ),
         ),
       ],
     );

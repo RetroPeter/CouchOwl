@@ -89,7 +89,7 @@ fn pattern(query: &str) -> String {
 
 pub async fn search(
     State(state): State<AppState>,
-    _: CurrentUser,
+    user: CurrentUser,
     Query(q): Query<SearchQuery>,
 ) -> ApiResult<Json<Results>> {
     let query = q.q.trim();
@@ -109,59 +109,64 @@ pub async fn search(
     let start = format!("{}%", &like[1..like.len() - 1]);
     let db = &state.db;
     // Titel, die mit dem Suchtext beginnen, stehen vorn
-    let titles = sqlx::query_as(
+    let titles = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT id, kind, title, year, (poster IS NOT NULL OR poster_dl IS NOT NULL) AS has_poster,
                 color
          FROM titles
-         WHERE missing_since IS NULL
+         WHERE missing_since IS NULL AND {}
            AND (title LIKE ?1 ESCAPE '\\' OR original_title LIKE ?1 ESCAPE '\\')
          ORDER BY title NOT LIKE ?2 ESCAPE '\\', title COLLATE NOCASE LIMIT ?3",
-    )
+        user.sees_title("titles")
+    )))
     .bind(&like)
     .bind(&start)
     .bind(LIMIT)
     .fetch_all(db)
     .await?;
-    let episodes = sqlx::query_as(
+    let episodes = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT e.id, e.title_id, t.title AS show, e.season, e.episode, e.name,
                 (e.thumb IS NOT NULL OR e.thumb_dl IS NOT NULL) AS has_thumb
          FROM episodes e JOIN titles t ON t.id = e.title_id
-         WHERE t.missing_since IS NULL AND e.name LIKE ?1 ESCAPE '\\'
+         WHERE t.missing_since IS NULL AND {} AND e.name LIKE ?1 ESCAPE '\\'
          ORDER BY e.name NOT LIKE ?2 ESCAPE '\\', e.name COLLATE NOCASE LIMIT ?3",
-    )
+        user.sees_title("t")
+    )))
     .bind(&like)
     .bind(&start)
     .bind(LIMIT)
     .fetch_all(db)
     .await?;
-    let people = sqlx::query_as(
+    let people = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT p.name, MIN(p.kind) AS kind, COUNT(DISTINCT p.title_id) AS titles,
                 MIN(p.title_id) AS title_id, MAX(p.image_dl) AS image
          FROM people p JOIN titles t ON t.id = p.title_id
-         WHERE t.missing_since IS NULL AND p.name LIKE ?1 ESCAPE '\\'
+         WHERE t.missing_since IS NULL AND {} AND p.name LIKE ?1 ESCAPE '\\'
          GROUP BY p.name COLLATE NOCASE
          ORDER BY titles DESC, p.name COLLATE NOCASE LIMIT ?2",
-    )
+        user.sees_title("t")
+    )))
     .bind(&like)
     .bind(LIMIT)
     .fetch_all(db)
     .await?;
-    let albums = sqlx::query_as(
+    let albums = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT id, name, artist, cover IS NOT NULL AS has_cover FROM albums
-         WHERE name LIKE ?1 ESCAPE '\\' OR artist LIKE ?1 ESCAPE '\\'
+         WHERE {} AND (name LIKE ?1 ESCAPE '\\' OR artist LIKE ?1 ESCAPE '\\')
          ORDER BY name COLLATE NOCASE LIMIT ?2",
-    )
+        user.sees_library("library_id")
+    )))
     .bind(&like)
     .bind(LIMIT)
     .fetch_all(db)
     .await?;
-    let tracks = sqlx::query_as(
+    let tracks = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.album_id, t.title, t.artist, a.name AS album,
                 a.cover IS NOT NULL AS has_cover
          FROM tracks t JOIN albums a ON a.id = t.album_id
-         WHERE t.title LIKE ?1 ESCAPE '\\'
+         WHERE {} AND t.title LIKE ?1 ESCAPE '\\'
          ORDER BY t.title COLLATE NOCASE LIMIT ?2",
-    )
+        user.sees_library("t.library_id")
+    )))
     .bind(&like)
     .bind(LIMIT)
     .fetch_all(db)

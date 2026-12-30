@@ -29,10 +29,13 @@ pub struct ListTrack {
     album: String,
     duration_s: Option<f64>,
     codec: Option<String>,
+    track_gain: Option<f64>,
+    album_gain: Option<f64>,
 }
 
 const LIST_TRACK: &str = "SELECT t.id, t.title, t.artist, t.album_id, a.name AS album,
-    t.duration_s, t.codec FROM tracks t JOIN albums a ON a.id = t.album_id";
+    t.duration_s, t.codec, t.track_gain, t.album_gain
+    FROM tracks t JOIN albums a ON a.id = t.album_id";
 
 /// Setzt oder entfernt einen Favoriten. [column] ist `title_id` oder `track_id`, [table]
 /// die Tabelle, in der es den Eintrag geben muss.

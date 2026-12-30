@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
+import '../widgets/avatar.dart';
 
 /// „Wer schaut heute?“: eine Kachel je Konto, darunter das Passwort für das gewählte.
 class AccountTiles extends StatelessWidget {
@@ -17,7 +18,19 @@ class AccountTiles extends StatelessWidget {
     required this.error,
     required this.onSubmit,
     required this.onOtherAccount,
+    required this.origin,
+    this.greeting = '',
+    this.serverName = '',
   });
+
+  /// Name des Servers über der Begrüßung; leer: keiner
+  final String serverName;
+
+  /// Adresse des Servers für die Kontobilder (ohne Anmeldung)
+  final String origin;
+
+  /// Begrüßung des Verwalters; leer: „Wer schaut heute?“
+  final String greeting;
 
   final List<LoginAccount> accounts;
   final LoginAccount selected;
@@ -49,8 +62,22 @@ class AccountTiles extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (serverName.isNotEmpty) ...[
+          Text(
+            serverName.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 2,
+              color: skin.body,
+              shadows: [Shadow(color: skin.background, blurRadius: 12)],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
         Text(
-          l.loginWho,
+          greeting.isEmpty ? l.loginWho : greeting,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: wide ? 52 : 32,
@@ -75,20 +102,27 @@ class AccountTiles extends StatelessWidget {
                 selected: identical(account, selected),
                 onTap: busy ? null : () => onSelect(account),
                 colors: _colors[i % _colors.length],
-                child: Text(
-                  account.displayName.characters.first.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: size * .43,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    height: 1,
-                    shadows: const [
-                      Shadow(
-                        color: Color(0x47111214),
-                        blurRadius: 10,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
+                child: AvatarFace(
+                  avatar: account.avatar,
+                  size: size,
+                  photoUrl:
+                      '$origin/api/v1/system/login-page/avatars/'
+                      '${Uri.encodeComponent(account.username)}',
+                  initials: _Initial(
+                    account.displayName.characters.first.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: size * .43,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      height: 1,
+                      shadows: const [
+                        Shadow(
+                          color: Color(0x47111214),
+                          blurRadius: 10,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -98,7 +132,9 @@ class AccountTiles extends StatelessWidget {
                 label: l.loginOtherAccount,
                 selected: false,
                 onTap: busy ? null : onOtherAccount,
-                child: Icon(Icons.add, size: 52, color: skin.muted),
+                child: Center(
+                  child: Icon(Icons.add, size: 52, color: skin.muted),
+                ),
               ),
           ],
         ),
@@ -227,7 +263,10 @@ class _Tile extends StatelessWidget {
                           ? Border.all(width: 2, color: skin.line)
                           : null,
                     ),
-                    child: Center(child: child),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius - 7),
+                      child: SizedBox.expand(child: child),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -330,4 +369,15 @@ class _PasswordPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Anfangsbuchstabe mitten in der Kachel, solange kein Kontobild gewählt ist
+class _Initial extends StatelessWidget {
+  const _Initial(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Center(child: Text(text, style: style));
 }

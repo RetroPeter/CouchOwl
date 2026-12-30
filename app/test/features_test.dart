@@ -161,7 +161,7 @@ class _Server {
           'id': id,
           'episode': id % 10,
           'name': 'Folge $id',
-          'plot': null,
+          'plot': id == 22 ? 'Eine Nacht im Spiegelkabinett.' : null,
           'aired': null,
           'has_thumb': false,
           'files': [
@@ -570,6 +570,8 @@ class _FakeEngine implements AudioEngine {
   Future<void> pause() async => _playing.add(false);
   @override
   Future<void> seek(Duration to) async {}
+  @override
+  Future<void> setVolume(double volume) async {}
   @override
   Future<void> dispose() async {}
 }
@@ -1036,7 +1038,16 @@ void main() {
   appTest('Favoriten auf der Startseite, Lieblingslieder und Playlists', (
     tester,
   ) async {
-    await open(tester, const Size(1440, 900), favoriteFilm: true);
+    // Die Reihe „Favoriten“ ist von Haus aus aus; das Konto bringt seine Reihen mit
+    await open(
+      tester,
+      const Size(1440, 900),
+      favoriteFilm: true,
+      preferences: {
+        'sync': true,
+        'home_rows': ['favorites', '-continueWatching'],
+      },
+    );
     // Der Film mit Herz steht in der Reihe „Favoriten“
     await tester.ensureVisible(find.text('Favoriten'));
     expect(find.bySemanticsLabel('Rostrot'), findsWidgets);
@@ -1371,6 +1382,72 @@ void main() {
     await settle(tester);
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.getTopLeft(find.text('Über die Serie')).dy, lessThan(844));
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('iPad hochkant: Suchfeld wird zum Knopf, alle Reiter sichtbar', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const Size(1024, 1366),
+      resume: [
+        {
+          'file_id': 3,
+          'title_id': 7,
+          'position_s': 600,
+          'duration_s': 6720,
+          'season': 1,
+          'episode': 2,
+        },
+      ],
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Titel, Personen, Songs …'), findsNothing);
+    expect(find.byIcon(Icons.search), findsOneWidget);
+    final watchlist = tester.getRect(find.text('Merkliste').first);
+    expect(watchlist.right, lessThan(1024));
+    // Auf der Kachel steht Staffel und Folge ausgeschrieben
+    expect(find.textContaining('Staffel 1 · Folge 2'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Breitbild: Suchfeld neben den Reitern', (tester) async {
+    await open(tester, const Size(1440, 900));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Titel, Personen, Songs …'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Folge: Text öffnet die Beschreibung, gesehen je Folge', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await openFilm(tester);
+    await tester.tap(find.text('Alba Ruiz'));
+    await settle(tester);
+    await settle(tester);
+    await tester.ensureVisible(find.text('als Ida · 12 Folgen'));
+    await tester.tap(find.text('als Ida · 12 Folgen'));
+    await settle(tester);
+    await settle(tester);
+    await tester.ensureVisible(find.text('Staffel 2').first);
+    await tester.tap(find.text('Staffel 2').first);
+    await settle(tester);
+    await tester.ensureVisible(find.text('Folge 22'));
+    await tester.tap(find.text('Folge 22'));
+    await settle(tester);
+    expect(find.text('Staffel 2 · Folge 2'), findsOneWidget);
+    expect(find.text('Eine Nacht im Spiegelkabinett.'), findsOneWidget);
+    await tester.tap(find.text('Als gesehen markieren'));
+    await settle(tester);
+    expect(server.sent.last.$2, '/titles/9/seen');
+    expect(server.sent.last.$3, {'seen': true, 'file': 22});
+    // Ohne Beschreibung ein Hinweis
+    await tester.ensureVisible(find.text('Folge 21'));
+    await tester.tap(find.text('Folge 21'));
+    await settle(tester);
+    expect(find.text('Keine Beschreibung vorhanden'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -8,6 +8,8 @@ import '../core/session.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/poster_wall.dart';
+import '../core/downloads.dart';
+import 'downloads_page.dart';
 import '../widgets/preference_toggles.dart';
 import 'login_tiles.dart';
 
@@ -135,9 +137,20 @@ class _LoginPageState extends State<LoginPage> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          PosterWall(
-            images: [for (final path in page.wall) '${_session.origin}$path'],
-          ),
+          if (page.background case final background?) ...[
+            // Eigenes Bild des Verwalters statt der Plakatwand
+            Image.network(
+              '${_session.origin}$background',
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+            ColoredBox(
+              color: skin.background.withValues(alpha: page.dim / 100),
+            ),
+          ] else
+            PosterWall(
+              images: [for (final path in page.wall) '${_session.origin}$path'],
+            ),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -163,6 +176,9 @@ class _LoginPageState extends State<LoginPage> {
                         error: _error,
                         onSubmit: () => _submitTile(current),
                         onOtherAccount: () => _switchTo(manual: true),
+                        origin: _session.origin,
+                        greeting: page.greeting,
+                        serverName: system?.serverName ?? '',
                       ),
                       if (!Session.fixedServer) ...[
                         const SizedBox(height: 4),
@@ -306,6 +322,31 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                       ),
+                    // Heruntergeladenes läuft auch ohne Server
+                    ListenableBuilder(
+                      listenable: Downloads.instance,
+                      builder: (context, _) {
+                        final done = Downloads.instance.items
+                            .where((i) => i.state == DownloadState.done)
+                            .length;
+                        if (done == 0) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Center(
+                            child: TextButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      const DownloadsPage(offline: true),
+                                ),
+                              ),
+                              icon: const Icon(Icons.download_done_rounded),
+                              label: Text('${l.downloads} · $done'),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(height: 24),
                     // Darstellung und darunter die Sprache, beide mittig
                     const Center(child: AppearanceToggle()),

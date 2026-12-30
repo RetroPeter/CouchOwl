@@ -693,6 +693,27 @@ async fn movies_shows_images_and_files() {
     );
     let (_, show) = call(&ctx, "GET", &uri, Some(&admin), None).await;
     assert_eq!(show["seen"], false);
+    // Eine einzelne Folge; eine fremde Datei ändert nichts
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        &seen,
+        Some(mara),
+        Some(json!({"seen": true, "file": file})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, show) = call(&ctx, "GET", &uri, Some(mara), None).await;
+    assert_eq!(of_file(&show)["seen"], true);
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        &seen,
+        Some(mara),
+        Some(json!({"seen": true, "file": 99999})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
 
     // Merkliste, je Konto
     let watch = format!("/api/v1/titles/{show_id}/watchlist");
@@ -829,4 +850,559 @@ async fn movies_shows_images_and_files() {
             .all(|t| t["kind"] == "movie")
     );
     assert!(root.join("Serien/Akte X (1993)/tvshow.nfo").exists());
+}
+
+#[tokio::test]
+async fn parental_controls_hide_titles_everywhere() {
+    let ctx = setup_ctx().await;
+    let admin = admin_token(&ctx).await;
+    media(&ctx);
+    let (_, movies) = add(&ctx, &admin, "Filme", "movies", "Filme").await;
+    let (_, shows) = add(&ctx, &admin, "Serien", "shows", "Serien").await;
+    let (movies, shows) = (
+        movies["id"].as_i64().unwrap(),
+        shows["id"].as_i64().unwrap(),
+    );
+    scanned(&ctx, &admin, movies).await;
+    scanned(&ctx, &admin, shows).await;
+    for (title, age) in [
+        ("12 Years a Slave", Some(12)),
+        ("Rostrot", Some(16)),
+        ("Lose Datei", None),
+    ] {
+        sqlx::query("UPDATE titles SET age = ? WHERE title = ?")
+            .bind(age)
+            .bind(title)
+            .execute(&ctx.state.db)
+            .await
+            .unwrap();
+    }
+    let id_of = |all: &[Value], name: &str| {
+        all.iter()
+            .find(|t| t["title"] == name)
+            .map(|t| t["id"].as_i64().unwrap())
+    };
+    let all = titles(&ctx, &admin).await;
+    let rostrot = id_of(&all, "Rostrot").unwrap();
+
+    // Ungültige Grenze, dann Kinderkonto bis FSK 12 ohne Serien
+    let mut body = json!({"username": "kind", "password": "kinderpass1", "max_age": 15});
+    let (s, _) = call(
+        &ctx,
+        "POST",
+        "/api/v1/users",
+        Some(&admin),
+        Some(body.clone()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    body["max_age"] = json!(12);
+    body["blocked_libraries"] = json!([shows, 9999]);
+    let (s, user) = call(&ctx, "POST", "/api/v1/users", Some(&admin), Some(body)).await;
+    assert_eq!(s, StatusCode::CREATED);
+    assert_eq!(
+        (&user["max_age"], &user["blocked_libraries"]),
+        (&json!(12), &json!([shows]))
+    );
+    let (_, v) = login(&ctx, "kind", "kinderpass1").await;
+    let kid = v["access_token"].as_str().unwrap().to_owned();
+
+    let mut seen: Vec<String> = titles(&ctx, &kid)
+        .await
+        .iter()
+        .map(|t| t["title"].as_str().unwrap().to_owned())
+        .collect();
+    seen.sort();
+    assert_eq!(seen, ["12 Years a Slave", "Lose Datei"]);
+    let (_, libs) = call(&ctx, "GET", "/api/v1/libraries", Some(&kid), None).await;
+    assert_eq!(libs.as_array().unwrap().len(), 1);
+    for path in [
+        format!("/api/v1/titles/{rostrot}"),
+        format!("/api/v1/titles/{rostrot}/backdrop"),
+    ] {
+        let (s, _) = call(&ctx, "GET", &path, Some(&kid), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{path}");
+    }
+    let (_, detail) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{rostrot}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let file = detail["files"][0]["id"].as_i64().unwrap();
+    let (s, _) = call(
+        &ctx,
+        "POST",
+        &format!("/api/v1/files/{file}/ticket"),
+        Some(&kid),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/files/{file}/stream"),
+        Some(&kid),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (_, found) = call(&ctx, "GET", "/api/v1/search?q=Rostrot", Some(&kid), None).await;
+    assert!(found["titles"].as_array().unwrap().is_empty());
+    let (_, found) = call(&ctx, "GET", "/api/v1/search?q=Akte", Some(&kid), None).await;
+    assert!(found["titles"].as_array().unwrap().is_empty());
+
+    // Titel ohne Freigabe ausblenden; ohne Grenze sieht das Konto wieder alles
+    let uid = user["id"].as_i64().unwrap();
+    let (s, _) = call(
+        &ctx,
+        "PATCH",
+        &format!("/api/v1/users/{uid}"),
+        Some(&admin),
+        Some(json!({"hide_unrated": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(id_of(&titles(&ctx, &kid).await, "Lose Datei"), None);
+    let (_, user) = call(
+        &ctx,
+        "PATCH",
+        &format!("/api/v1/users/{uid}"),
+        Some(&admin),
+        Some(json!({"max_age": null, "blocked_libraries": []})),
+    )
+    .await;
+    assert_eq!(
+        (&user["max_age"], user["hide_unrated"].as_bool()),
+        (&Value::Null, Some(true))
+    );
+    assert_eq!(titles(&ctx, &kid).await.len(), all.len());
+
+    // Empfehlungen: nach dem ersten angefangenen Titel kommen ähnliche, nie er selbst
+    sqlx::query("UPDATE titles SET genres = '[\"Drama\"]'")
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    let (_, v) = call(&ctx, "GET", "/api/v1/recommendations", Some(&kid), None).await;
+    assert_eq!(v["because"], Value::Null);
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        &format!("/api/v1/files/{file}/progress"),
+        Some(&kid),
+        Some(json!({"position_s": 30.0, "duration_s": 600.0})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, v) = call(&ctx, "GET", "/api/v1/recommendations", Some(&kid), None).await;
+    assert_eq!(v["because"]["title_id"], rostrot);
+    assert!(!v["because"]["titles"].as_array().unwrap().is_empty());
+    assert!(
+        !v["because"]["titles"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(rostrot))
+    );
+}
+
+#[tokio::test]
+async fn segment_task_runs_and_schedule_is_stored() {
+    let ctx = setup_ctx().await;
+    let admin = admin_token(&ctx).await;
+    media(&ctx);
+    let (_, shows) = add(&ctx, &admin, "Serien", "shows", "Serien").await;
+    scanned(&ctx, &admin, shows["id"].as_i64().unwrap()).await;
+    let (s, _) = call(&ctx, "POST", "/api/v1/tasks/segments", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::ACCEPTED);
+    let mut task = Value::Null;
+    for _ in 0..200 {
+        let (_, all) = call(&ctx, "GET", "/api/v1/tasks", Some(&admin), None).await;
+        task = all
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == "segments")
+            .unwrap()
+            .clone();
+        if task["running"] == false {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(
+        (&task["running"], &task["error"]),
+        (&json!(false), &Value::Null)
+    );
+    // Die kurzen Beispieldateien haben weder Kapitel noch genug Ton: nichts gefunden, aber geprüft
+    let checked: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM segment_checks")
+        .fetch_one(&ctx.state.db)
+        .await
+        .unwrap();
+    assert!(checked > 0);
+
+    let (_, v) = call(&ctx, "GET", "/api/v1/settings/segments", Some(&admin), None).await;
+    assert_eq!(v["hour"], 3);
+    for (body, status) in [
+        (json!({"hour": 24}), StatusCode::BAD_REQUEST),
+        (json!({"hour": null}), StatusCode::OK),
+    ] {
+        let (s, _) = call(
+            &ctx,
+            "PUT",
+            "/api/v1/settings/segments",
+            Some(&admin),
+            Some(body),
+        )
+        .await;
+        assert_eq!(s, status);
+    }
+    let (_, v) = call(&ctx, "GET", "/api/v1/settings/segments", Some(&admin), None).await;
+    assert_eq!(v["hour"], Value::Null);
+
+    // „Als Nächstes“: nach der ersten gesehenen Folge die nächste mit Datei
+    let akte = titles(&ctx, &admin).await[0]["id"].as_i64().unwrap();
+    let (_, show) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{akte}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let mut episodes: Vec<(i64, i64, i64)> = show["seasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["season"].as_i64() > Some(0))
+        .flat_map(|s| {
+            s["episodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(move |e| {
+                    Some((
+                        s["season"].as_i64()?,
+                        e["episode"].as_i64()?,
+                        e["files"][0]["id"].as_i64()?,
+                    ))
+                })
+        })
+        .collect();
+    episodes.sort();
+    assert!(episodes.len() >= 2, "{episodes:?}");
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        &format!("/api/v1/files/{}/progress", episodes[0].2),
+        Some(&admin),
+        Some(json!({"position_s": 590.0, "duration_s": 600.0})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, v) = call(&ctx, "GET", "/api/v1/recommendations", Some(&admin), None).await;
+    assert_eq!(v["up_next"][0]["file_id"], episodes[1].2);
+    // Eigene Grenze: bei 80 % gesehen statt erst bei 90 %
+    let (_, _) = call(
+        &ctx,
+        "PUT",
+        &format!("/api/v1/files/{}/progress", episodes[1].2),
+        Some(&admin),
+        Some(json!({"position_s": 500.0, "duration_s": 600.0, "seen_at": 0.8})),
+    )
+    .await;
+    let (_, v) = call(&ctx, "GET", "/api/v1/recommendations", Some(&admin), None).await;
+    assert_ne!(v["up_next"][0]["file_id"], episodes[1].2);
+}
+
+async fn send(ctx: &Ctx, method: &str, uri: &str, token: &str, bytes: Vec<u8>) -> StatusCode {
+    let req = axum::http::Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .body(axum::body::Body::from(bytes))
+        .unwrap();
+    let app = couchowl::app(ctx.state.clone());
+    tower::ServiceExt::oneshot(app, req).await.unwrap().status()
+}
+
+#[tokio::test]
+async fn own_images_login_page_defaults_and_download_right() {
+    let ctx = setup_ctx().await;
+    let admin = admin_token(&ctx).await;
+    media(&ctx);
+    let (_, movies) = add(&ctx, &admin, "Filme", "movies", "Filme").await;
+    scanned(&ctx, &admin, movies["id"].as_i64().unwrap()).await;
+    let mut png = Vec::new();
+    image::RgbImage::from_pixel(900, 600, image::Rgb([20, 120, 200]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+
+    // Vorgaben: neue Konten ohne Download-Recht, bis FSK 12, Ton Deutsch
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/settings/user-defaults",
+        Some(&admin),
+        Some(json!({"max_age": 7})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/settings/user-defaults",
+        Some(&admin),
+        Some(json!({"max_age": 12, "can_download": false, "audio_language": "de"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, user) = call(
+        &ctx,
+        "POST",
+        "/api/v1/users",
+        Some(&admin),
+        Some(json!({"username": "gast", "password": "gastpasswort"})),
+    )
+    .await;
+    assert_eq!(
+        (&user["max_age"], &user["can_download"], &user["avatar"]),
+        (&json!(12), &json!(false), &Value::Null)
+    );
+    let (_, v) = login(&ctx, "gast", "gastpasswort").await;
+    let guest = v["access_token"].as_str().unwrap().to_owned();
+    let (_, prefs) = call(&ctx, "GET", "/api/v1/me/preferences", Some(&guest), None).await;
+    assert_eq!(prefs, json!({"audio_language": "de"}));
+
+    // Herunterladen nur mit Recht
+    let all = titles(&ctx, &admin).await;
+    let id = all.iter().find(|t| t["title"] == "Lose Datei").unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let (_, detail) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{id}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let file = detail["files"][0]["id"].as_i64().unwrap();
+    let link = format!("/api/v1/files/{file}/download-link");
+    let (s, _) = call(&ctx, "POST", &link, Some(&guest), None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, v) = call(&ctx, "POST", &link, Some(&admin), None).await;
+    assert_eq!(s, StatusCode::OK);
+    // Der Link gilt ohne Anmeldung und mit Bereichen zum Fortsetzen
+    let url = v["url"].as_str().unwrap().to_owned();
+    let (s, _, body) = fetch(&ctx, None, &url, None, Some("bytes=0-9")).await;
+    assert_eq!((s, body.len()), (StatusCode::PARTIAL_CONTENT, 10));
+    // Verfälscht oder ohne Unterschrift: abgelehnt
+    let (s, _, _) = fetch(&ctx, None, &url.replace("&s=", "&s=0"), None, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _, _) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/files/{file}/download"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert!(s.is_client_error());
+    // Recht entzogen: Der alte Link hilft nicht mehr
+    let aid = call(&ctx, "GET", "/api/v1/me", Some(&admin), None).await.1["id"]
+        .as_i64()
+        .unwrap();
+    sqlx::query("UPDATE users SET is_admin = 0, can_download = 0 WHERE id = ?")
+        .bind(aid)
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    let (s, _, _) = fetch(&ctx, None, &url, None, None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    sqlx::query("UPDATE users SET is_admin = 1, can_download = 1 WHERE id = ?")
+        .bind(aid)
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+
+    // Kontobild: Foto wird quadratisch, Auswahl ersetzt es, unbekannte Auswahl nicht
+    assert_eq!(
+        send(
+            &ctx,
+            "PUT",
+            "/api/v1/me/avatar",
+            &guest,
+            b"kein Bild".to_vec()
+        )
+        .await,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        send(&ctx, "PUT", "/api/v1/me/avatar", &guest, png.clone()).await,
+        StatusCode::NO_CONTENT
+    );
+    let gid = user["id"].as_i64().unwrap();
+    let (s, _, body) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/users/{gid}/avatar"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    let img = image::load_from_memory(&body).unwrap();
+    assert_eq!((s, img.width(), img.height()), (StatusCode::OK, 512, 512));
+    let (_, page) = call_from(
+        &ctx,
+        HOME,
+        &[],
+        "GET",
+        "/api/v1/system/login-page",
+        None,
+        None,
+    )
+    .await;
+    let gast = page["accounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["username"] == "gast")
+        .unwrap()
+        .clone();
+    assert_eq!(gast["avatar"], "file");
+    let (s, _, _) = fetch(
+        &ctx,
+        HOME,
+        "/api/v1/system/login-page/avatars/gast",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/me/avatar/preset",
+        Some(&guest),
+        Some(json!({"preset": "drache"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/me/avatar/preset",
+        Some(&guest),
+        Some(json!({"preset": "owl"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _, _) = fetch(
+        &ctx,
+        None,
+        &format!("/api/v1/users/{gid}/avatar"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // Hintergrund der Startseite je Konto
+    assert_eq!(
+        send(&ctx, "PUT", "/api/v1/me/background", &guest, png.clone()).await,
+        StatusCode::NO_CONTENT
+    );
+    let (s, _, _) = fetch(&ctx, None, "/api/v1/me/background", Some(&guest), None).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _, _) = fetch(&ctx, None, "/api/v1/me/background", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // Anmeldeseite: Servername, Begrüßung, eigenes Bild statt Wand
+    let (_, mut settings) = call(
+        &ctx,
+        "GET",
+        "/api/v1/settings/login-page",
+        Some(&admin),
+        None,
+    )
+    .await;
+    settings["server_name"] = json!("  CouchOwl Wohnzimmer ");
+    settings["greeting"] = json!("Willkommen im Kino");
+    settings["custom_background"] = json!(true);
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/settings/login-page",
+        Some(&admin),
+        Some(settings.clone()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, page) = call_from(
+        &ctx,
+        HOME,
+        &[],
+        "GET",
+        "/api/v1/system/login-page",
+        None,
+        None,
+    )
+    .await;
+    // Ohne hochgeladenes Bild bleibt es bei der Wand
+    assert_eq!(page["background"], Value::Null);
+    assert_eq!(
+        send(
+            &ctx,
+            "PUT",
+            "/api/v1/settings/login-page/background",
+            &guest,
+            png.clone()
+        )
+        .await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        send(
+            &ctx,
+            "PUT",
+            "/api/v1/settings/login-page/background",
+            &admin,
+            png
+        )
+        .await,
+        StatusCode::NO_CONTENT
+    );
+    let (_, page) = call_from(
+        &ctx,
+        HOME,
+        &[],
+        "GET",
+        "/api/v1/system/login-page",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(
+        (&page["background"], &page["greeting"], &page["wall"]),
+        (
+            &json!("/api/v1/system/login-page/background"),
+            &json!("Willkommen im Kino"),
+            &json!([])
+        )
+    );
+    let (_, info) = call(&ctx, "GET", "/api/v1/system", None, None).await;
+    assert_eq!(info["server_name"], "CouchOwl Wohnzimmer");
+    settings["greeting"] = json!("a\u{7}b");
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/settings/login-page",
+        Some(&admin),
+        Some(settings),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
 }

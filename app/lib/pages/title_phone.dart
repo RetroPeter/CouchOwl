@@ -346,38 +346,9 @@ class PhoneTitle extends StatelessWidget {
                             ),
                           ),
                         ),
-                        // Die Reihe läuft wie im Entwurf über den rechten Rand hinaus.
-                        // Ohne Abgleich stehen leere Kreise an ihrem Platz.
-                        if (title.cast.isNotEmpty)
-                          PhoneCast(title, library: library)
-                        else
-                          NotYet(
-                            child: SizedBox(
-                              height: 74,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                physics: const NeverScrollableScrollPhysics(),
-                                padding: side,
-                                itemCount: 6,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(width: 8),
-                                itemBuilder: (_, _) => const SizedBox(
-                                  width: 64,
-                                  child: Column(
-                                    children: [
-                                      Blank(
-                                        width: 56,
-                                        height: 56,
-                                        circle: true,
-                                      ),
-                                      SizedBox(height: 8),
-                                      Blank(width: 48, height: 9, radius: 5),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                        // Die Reihe läuft wie im Entwurf über den rechten Rand hinaus;
+                        // ohne Besetzung steht dort ein Hinweis
+                        PhoneCast(title, library: library),
                         Padding(
                           padding: side,
                           child: SimilarRow(title, library: library),

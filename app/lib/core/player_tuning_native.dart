@@ -96,38 +96,18 @@ Future<PlayerStats> playerStats(Player player) async {
   return noStats;
 }
 
-/// Ob mpv das Bild mit dem Grafikchip entpackt (`hwdec-current`: Name des Decoders, „no“ für
-/// den Prozessor, leer oder unbekannt, wenn er keinen mehr hat).
-Future<bool> decodesInHardware(Player player) async {
+/// Hat der Player keinen Decoder fürs Bild mehr? So steht es nach der Rückkehr aus dem
+/// Hintergrund auf iOS: `hwdec-current` ist leer oder unbekannt. Entpackt der Prozessor,
+/// steht dort „no“; das ist kein Verlust.
+Future<bool> decoderLost(Player player) async {
   if (player.platform case final NativePlayer native) {
     try {
-      final name = await native.getProperty('hwdec-current');
-      return name.isNotEmpty && name != 'no';
+      return (await native.getProperty('hwdec-current')).isEmpty;
     } on Object {
-      return false;
+      return true;
     }
   }
   return false;
-}
-
-/// iOS nimmt einer App im Hintergrund den Grafikchip, und mpv holt ihn nicht von selbst
-/// zurück. Ein Wechsel von `hwdec` auf „no“ und zurück baut den Decoder neu auf, ohne die
-/// Datei neu zu öffnen. `true`: Der Grafikchip entpackt danach wieder.
-Future<bool> reviveHardwareDecoder(Player player) async {
-  if (player.platform case final NativePlayer native) {
-    if (await decodesInHardware(player)) return true;
-    try {
-      final wanted = await native.getProperty('hwdec');
-      await native.setProperty('hwdec', 'no');
-      await native.setProperty('hwdec', wanted.isEmpty ? 'auto' : wanted);
-    } on Object {
-      return false;
-    }
-    // Der neue Decoder meldet sich erst mit dem nächsten Bild
-    await Future<void>.delayed(const Duration(seconds: 2));
-    return decodesInHardware(player);
-  }
-  return true;
 }
 
 typedef PlayerStats = ({int? speed, int? size, String? decoder, int? dropped});

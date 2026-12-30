@@ -27,6 +27,11 @@ pub const MAX_USERNAME_LEN: usize = 64;
 pub struct CurrentUser {
     pub id: i64,
     pub is_admin: bool,
+    /// Jugendschutz, siehe `access.rs`
+    pub max_age: Option<i64>,
+    pub hide_unrated: bool,
+    /// Gesperrte Bibliotheken, durch Kommas getrennt (leer: keine)
+    pub blocked: String,
 }
 
 /// Wie `CurrentUser`, aber nur für Administratoren.
@@ -159,7 +164,10 @@ impl FromRequestParts<AppState> for CurrentUser {
         }
         let access = digest(token);
         let row: Row = sqlx::query_as(
-            "SELECT u.id, u.is_admin, s.previous_refresh_hash IS NOT NULL AS first_use
+            "SELECT u.id, u.is_admin, u.max_age, u.hide_unrated,
+                    COALESCE((SELECT group_concat(library_id) FROM user_blocked_libraries b
+                              WHERE b.user_id = u.id), '') AS blocked,
+                    s.previous_refresh_hash IS NOT NULL AS first_use
              FROM sessions s JOIN users u ON u.id = s.user_id
              WHERE s.access_hash = ? AND s.access_expires > ?",
         )

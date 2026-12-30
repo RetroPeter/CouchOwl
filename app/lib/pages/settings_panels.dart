@@ -5,12 +5,14 @@ import '../core/api.dart';
 import '../core/app_info.dart';
 import '../core/app_settings.dart';
 import '../core/media.dart';
+import '../core/models.dart' show Json;
 import '../core/music.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/api_image.dart';
 import '../widgets/setting_parts.dart';
+import 'account_avatar.dart';
 
 /// Meldet einen Fehler oder Erfolg kurz am unteren Rand.
 void say(BuildContext context, String text) {
@@ -67,6 +69,8 @@ class _AccountPanelState extends State<AccountPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PanelTitle(l.navAccount, l.accountIntro(user.username)),
+        const AvatarCard(),
+        const SizedBox(height: 20),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
@@ -197,6 +201,25 @@ class PlaybackPanel extends StatelessWidget {
       ],
       onChanged: (v) => onChanged(v ?? ''),
     );
+    Widget skip(SkipMode value, ValueChanged<SkipMode> onChanged) =>
+        DropdownButton<SkipMode>(
+          value: value,
+          underline: const SizedBox.shrink(),
+          items: [
+            for (final mode in SkipMode.values)
+              DropdownMenuItem(
+                value: mode,
+                child: Text(switch (mode) {
+                  SkipMode.button => l.skipButton,
+                  SkipMode.auto => l.skipAuto,
+                  SkipMode.off => l.skipOff,
+                }),
+              ),
+          ],
+          onChanged: (mode) {
+            if (mode != null) onChanged(mode);
+          },
+        );
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => Column(
@@ -205,15 +228,6 @@ class PlaybackPanel extends StatelessWidget {
           PanelTitle(l.playback, l.playbackIntro),
           SettingCard(
             children: [
-              SettingLine(
-                l.autoplayNext,
-                l.autoplayNextHint,
-                control: SettingSwitch(
-                  label: l.autoplayNext,
-                  on: settings.autoplayNext,
-                  onTap: () => settings.setAutoplayNext(!settings.autoplayNext),
-                ),
-              ),
               SettingLine(
                 l.preferredAudio,
                 l.preferredAudioHint,
@@ -272,6 +286,63 @@ class PlaybackPanel extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          SettingCard(
+            title: l.skipHeading,
+            children: [
+              SettingLine(
+                l.skipIntro,
+                l.skipIntroHint,
+                control: skip(settings.skipIntro, settings.setSkipIntro),
+              ),
+              SettingLine(
+                l.skipCredits,
+                l.skipCreditsHint,
+                last: true,
+                control: skip(settings.skipCredits, settings.setSkipCredits),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SettingCard(
+            title: l.nextHeading,
+            children: [
+              SettingLine(
+                l.autoplayNext,
+                l.autoplayNextHint,
+                control: SettingSwitch(
+                  label: l.autoplayNext,
+                  on: settings.autoplayNext,
+                  onTap: () => settings.setAutoplayNext(!settings.autoplayNext),
+                ),
+              ),
+              SettingLine(
+                l.nextCountdown,
+                l.nextCountdownHint,
+                last: true,
+                control: DropdownButton<int>(
+                  value: settings.nextCountdown,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final s in AppSettings.countdowns)
+                      DropdownMenuItem(
+                        value: s,
+                        child: Text(l.secondsShort(s)),
+                      ),
+                  ],
+                  onChanged: settings.autoplayNext
+                      ? (s) {
+                          if (s != null) settings.setNextCountdown(s);
+                        }
+                      : null,
+                ),
+              ),
+            ],
+          ),
+          if (context.app.session.user?.isAdmin ?? false) ...[
+            const SizedBox(height: 16),
+            const _SegmentSchedule(),
+          ],
           if (context.app.session.system case final system?
               when system.transcode && !system.transcodeHardware) ...[
             const SizedBox(height: 16),
@@ -290,46 +361,91 @@ class PlaybackPanel extends StatelessWidget {
   }
 }
 
-/// Startseite anpassen: welche Reihen „Für dich“ zeigt.
-class HomePanel extends StatelessWidget {
-  const HomePanel({super.key});
+/// Verwalter: Stunde der nächtlichen Suche nach Intro und Abspann
+class _SegmentSchedule extends StatefulWidget {
+  const _SegmentSchedule();
+
+  @override
+  State<_SegmentSchedule> createState() => _SegmentScheduleState();
+}
+
+class _SegmentScheduleState extends State<_SegmentSchedule> {
+  static const _hours = [1, 2, 3, 4, 5];
+  late final _api = context.app.session.api;
+
+  /// `null` aus; `-1` noch nicht geladen
+  int? _hour = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _api.get<Json>('/settings/segments').then((v) {
+      if (mounted) setState(() => _hour = v['hour'] as int?);
+    }, onError: (Object _) {});
+  }
+
+  Future<void> _set(int? hour) async {
+    final before = _hour;
+    setState(() => _hour = hour);
+    try {
+      await _api.put<void>('/settings/segments', {'hour': hour});
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _hour = before);
+      say(context, errorText(context, e));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final settings = context.app.settings;
-    return ListenableBuilder(
-      listenable: settings,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          PanelTitle(l.navCustomizeHome, l.homeIntro),
-          SettingCard(
-            children: [
-              SettingLine(
-                l.continueWatching,
-                l.homeContinueHint,
-                control: SettingSwitch(
-                  label: l.continueWatching,
-                  on: settings.homeContinue,
-                  onTap: () => settings.setHomeContinue(!settings.homeContinue),
+    final hour = _hour;
+    return SettingCard(
+      title: l.segmentsHeading,
+      children: [
+        SettingLine(
+          l.segmentsSchedule,
+          l.segmentsScheduleHint,
+          control: hour == -1
+              ? const SizedBox.shrink()
+              : DropdownButton<int?>(
+                  value: hour,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    DropdownMenuItem(child: Text(l.skipOff)),
+                    for (final h in {..._hours, ?hour})
+                      DropdownMenuItem(value: h, child: Text(l.dailyAt(h))),
+                  ],
+                  onChanged: _set,
                 ),
-              ),
-              SettingLine(
-                l.navMusic,
-                l.homeMusicHint,
-                last: true,
-                control: SettingSwitch(
-                  label: l.navMusic,
-                  on: settings.homeMusic,
-                  onTap: () => settings.setHomeMusic(!settings.homeMusic),
-                ),
-              ),
-            ],
+        ),
+        SettingLine(
+          l.segmentsRunNow,
+          l.segmentsRunNowHint,
+          last: true,
+          control: OutlinedButton(
+            onPressed: _starting ? null : _run,
+            child: Text(l.taskRun),
           ),
-        ],
-      ),
+        ),
+      ],
     );
+  }
+
+  bool _starting = false;
+
+  /// Startet die Suche sofort; den Stand zeigt „Laufende Aufgaben“
+  Future<void> _run() async {
+    final l = context.l;
+    setState(() => _starting = true);
+    try {
+      await _api.post<void>('/tasks/segments');
+      if (mounted) say(context, l.taskStarted);
+    } on ApiException catch (e) {
+      if (mounted) say(context, errorText(context, e));
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
   }
 }
 

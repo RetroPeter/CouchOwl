@@ -30,9 +30,12 @@ class PanelTitle extends StatelessWidget {
 
 /// Die abgerundete Karte, in der die Zeilen eines Bereichs stehen.
 class SettingCard extends StatelessWidget {
-  const SettingCard({super.key, required this.children});
+  const SettingCard({super.key, required this.children, this.title});
 
   final List<Widget> children;
+
+  /// Kleine Überschrift über den Zeilen, z. B. „INTRO UND ABSPANN“
+  final String? title;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -47,7 +50,22 @@ class SettingCard extends StatelessWidget {
       type: MaterialType.transparency,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+        children: [
+          if (title case final title?)
+            Padding(
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              child: Text(
+                title.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: context.skin.muted,
+                ),
+              ),
+            ),
+          ...children,
+        ],
       ),
     ),
   );

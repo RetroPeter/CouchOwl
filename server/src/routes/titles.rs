@@ -6,7 +6,7 @@ use crate::probe::MediaInfo;
 use crate::routes::playback::Target;
 use crate::state::AppState;
 use axum::Json;
-use axum::extract::{FromRequestParts, Path, Query, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
@@ -77,8 +77,9 @@ pub async fn list(
 ) -> ApiResult<Json<Vec<TitleSummary>>> {
     Ok(Json(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "{SUMMARY} WHERE missing_since IS NULL AND (?2 IS NULL OR library_id = ?2)
-             ORDER BY title COLLATE NOCASE, year"
+            "{SUMMARY} WHERE missing_since IS NULL AND (?2 IS NULL OR library_id = ?2) AND {}
+             ORDER BY title COLLATE NOCASE, year",
+            user.sees_title("titles")
         )))
         .bind(user.id)
         .bind(q.library)
@@ -152,6 +153,10 @@ pub struct File {
     /// Stand des angemeldeten Benutzers: Stelle zum Fortsetzen (0 = von vorn)
     position_s: f64,
     seen: bool,
+    /// Intro von–bis in Sekunden, wenn erkannt
+    intro: Option<[f64; 2]>,
+    /// Beginn des Abspanns in Sekunden, wenn erkannt
+    credits: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -201,7 +206,8 @@ pub async fn get_one(
 ) -> ApiResult<Json<TitleDetail>> {
     let db = &state.db;
     let summary: TitleSummary = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{SUMMARY} WHERE id = ?2 AND missing_since IS NULL"
+        "{SUMMARY} WHERE id = ?2 AND missing_since IS NULL AND {}",
+        user.sees_title("titles")
     )))
     .bind(user.id)
     .bind(id)
@@ -231,11 +237,26 @@ pub async fn get_one(
     .fetch_all(db)
     .await?;
 
-    type FileRow = (i64, String, i64, Option<String>, Option<i64>, f64, bool);
+    #[derive(sqlx::FromRow)]
+    struct FileRow {
+        id: i64,
+        path: String,
+        size: i64,
+        probe: Option<String>,
+        episode_id: Option<i64>,
+        position_s: f64,
+        seen: bool,
+        intro_start: Option<f64>,
+        intro_end: Option<f64>,
+        credits: Option<f64>,
+    }
     let rows: Vec<FileRow> = sqlx::query_as(
         "SELECT f.id, f.path, f.size, f.probe, f.episode_id,
-                COALESCE(p.position_s, 0.0), COALESCE(p.seen, 0)
+                COALESCE(p.position_s, 0.0) AS position_s, COALESCE(p.seen, 0) AS seen,
+                i.start_s AS intro_start, i.end_s AS intro_end, c.start_s AS credits
          FROM files f LEFT JOIN progress p ON p.file_id = f.id AND p.user_id = ?
+              LEFT JOIN segments i ON i.file_id = f.id AND i.kind = 'intro'
+              LEFT JOIN segments c ON c.file_id = f.id AND c.kind = 'credits'
          WHERE f.title_id = ? ORDER BY f.path",
     )
     .bind(user.id)
@@ -244,16 +265,18 @@ pub async fn get_one(
     .await?;
     let mut files = Vec::new();
     let mut by_episode = std::collections::HashMap::<i64, Vec<File>>::new();
-    for (file_id, path, size, probe, episode_id, position_s, seen) in rows {
+    for row in rows {
         let file = File {
-            id: file_id,
-            name: path.rsplit('/').next().unwrap_or(&path).to_owned(),
-            size,
-            media: probe.and_then(|p| serde_json::from_str(&p).ok()),
-            position_s,
-            seen,
+            id: row.id,
+            name: row.path.rsplit('/').next().unwrap_or(&row.path).to_owned(),
+            size: row.size,
+            media: row.probe.and_then(|p| serde_json::from_str(&p).ok()),
+            position_s: row.position_s,
+            seen: row.seen,
+            intro: row.intro_start.zip(row.intro_end).map(|(a, b)| [a, b]),
+            credits: row.credits,
         };
-        match episode_id {
+        match row.episode_id {
             Some(e) => by_episode.entry(e).or_default().push(file),
             None => files.push(file),
         }
@@ -464,32 +487,35 @@ pub(super) async fn local_or_stored(
 
 pub async fn poster(
     State(state): State<AppState>,
-    _: CurrentUser,
+    user: CurrentUser,
     Path(id): Path<i64>,
     req: Request,
 ) -> ApiResult<Response> {
+    crate::access::title_visible(&state.db, &user, id).await?;
     title_image(&state, id, "poster", req).await
 }
 
 pub async fn backdrop(
     State(state): State<AppState>,
-    _: CurrentUser,
+    user: CurrentUser,
     Path(id): Path<i64>,
     req: Request,
 ) -> ApiResult<Response> {
+    crate::access::title_visible(&state.db, &user, id).await?;
     title_image(&state, id, "backdrop", req).await
 }
 
 pub async fn episode_thumb(
     State(state): State<AppState>,
-    _: CurrentUser,
+    user: CurrentUser,
     Path(id): Path<i64>,
     req: Request,
 ) -> ApiResult<Response> {
-    let found = sqlx::query_as(
+    let found = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT l.path, e.thumb, e.thumb_dl FROM episodes e JOIN titles t ON t.id = e.title_id
-         JOIN libraries l ON l.id = t.library_id WHERE e.id = ?",
-    )
+         JOIN libraries l ON l.id = t.library_id WHERE e.id = ? AND {}",
+        user.sees_title("t")
+    )))
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
@@ -504,9 +530,7 @@ pub async fn stream(
     req: Request,
 ) -> ApiResult<Response> {
     let (mut parts, body) = req.into_parts();
-    if !super::playback::ticket_allows(&state, &parts, Target::File(id)) {
-        CurrentUser::from_request_parts(&mut parts, &state).await?;
-    }
+    super::playback::authorize(&state, &mut parts, Target::File(id)).await?;
     let req = Request::from_parts(parts, body);
     let found = sqlx::query_as(
         "SELECT l.path, f.path FROM files f JOIN libraries l ON l.id = f.library_id
@@ -525,9 +549,7 @@ pub async fn extra_stream(
     req: Request,
 ) -> ApiResult<Response> {
     let (mut parts, body) = req.into_parts();
-    if !super::playback::ticket_allows(&state, &parts, Target::Extra(id)) {
-        CurrentUser::from_request_parts(&mut parts, &state).await?;
-    }
+    super::playback::authorize(&state, &mut parts, Target::Extra(id)).await?;
     let found = sqlx::query_as(
         "SELECT l.path, x.path FROM extras x JOIN libraries l ON l.id = x.library_id
          WHERE x.id = ?",

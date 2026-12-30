@@ -18,7 +18,9 @@ const SCAN: &str = "scan";
 const ENRICH: &str = "enrich";
 /// Die eigene Metadaten-Datei für alle Titel schreiben
 const FILES: &str = "files";
-const ALL: [&str; 3] = [SCAN, ENRICH, FILES];
+/// Intro und Abspann suchen (`segments.rs`)
+pub const SEGMENTS: &str = "segments";
+const ALL: [&str; 4] = [SCAN, ENRICH, FILES, SEGMENTS];
 /// Pause zwischen zwei Titeln, damit die Quellen den Server nicht ausbremsen
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -68,11 +70,22 @@ pub async fn run(
         .iter()
         .find(|id| **id == name)
         .ok_or(ApiError::not_found("not_found"))?;
+    if start(&state, id) {
+        Ok(StatusCode::ACCEPTED)
+    } else {
+        Err(ApiError::new(StatusCode::CONFLICT, "task_running"))
+    }
+}
+
+/// Startet die Aufgabe im Hintergrund; `false`, wenn sie schon läuft.
+pub fn start(state: &AppState, id: &'static str) -> bool {
     {
-        let mut tasks = state.tasks.lock().map_err(|_| ApiError::INTERNAL)?;
+        let Ok(mut tasks) = state.tasks.lock() else {
+            return false;
+        };
         let status = tasks.entry(id).or_default();
         if status.running {
-            return Err(ApiError::new(StatusCode::CONFLICT, "task_running"));
+            return false;
         }
         *status = TaskStatus {
             running: true,
@@ -80,10 +93,19 @@ pub async fn run(
             ..Default::default()
         };
     }
+    let state = state.clone();
     tokio::spawn(async move {
         let error = match id {
             SCAN => scan_all(&state).await,
             ENRICH => enrich(&state).await,
+            SEGMENTS => crate::segments::run(&state, |done, total| {
+                update(&state, SEGMENTS, |s| {
+                    s.done = done;
+                    s.total = total;
+                })
+            })
+            .await
+            .map_err(|_| DB),
             _ => write_files(&state).await,
         }
         .err();
@@ -93,7 +115,7 @@ pub async fn run(
             s.error = error;
         });
     });
-    Ok(StatusCode::ACCEPTED)
+    true
 }
 
 type TaskResult = Result<(), &'static str>;
@@ -201,4 +223,38 @@ async fn write_files(state: &AppState) -> TaskResult {
         });
     }
     Ok(())
+}
+
+#[derive(serde::Deserialize, Serialize)]
+pub struct SegmentSchedule {
+    /// Stunde (Ortszeit) der nächtlichen Suche nach Intro und Abspann; `null` aus
+    hour: Option<i64>,
+}
+
+pub async fn get_segment_schedule(
+    State(state): State<AppState>,
+    _: Admin,
+) -> ApiResult<Json<SegmentSchedule>> {
+    Ok(Json(SegmentSchedule {
+        hour: crate::segments::schedule(&state).await,
+    }))
+}
+
+pub async fn put_segment_schedule(
+    State(state): State<AppState>,
+    _: Admin,
+    Json(new): Json<SegmentSchedule>,
+) -> ApiResult<Json<SegmentSchedule>> {
+    if new.hour.is_some_and(|h| !(0..24).contains(&h)) {
+        return Err(ApiError::bad_request("invalid_setting"));
+    }
+    sqlx::query(
+        "INSERT INTO settings (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )
+    .bind(crate::segments::SCHEDULE_KEY)
+    .bind(new.hour.map_or_else(|| "off".to_owned(), |h| h.to_string()))
+    .execute(&state.db)
+    .await?;
+    Ok(Json(new))
 }

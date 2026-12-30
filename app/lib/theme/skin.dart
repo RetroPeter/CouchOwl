@@ -166,11 +166,11 @@ class Skin extends ThemeExtension<Skin> {
     muted: Color(0xFF9A9EA8),
   );
 
-  /// Echtes Schwarz, nur ein schwacher Schein
+  /// Echtes Schwarz, nur ein schwacher Schein; Flächen und Linien in Graphit wie „Dunkel“
   static final oled = dark.copyWith(
     background: const Color(0xFF000000),
-    panel: const Color(0xFF120E0C),
-    line: const Color(0xFF2A211D),
+    panel: const Color(0xFF141518),
+    line: const Color(0xFF24262B),
     glow: const Color(0x29C9641F),
   );
 

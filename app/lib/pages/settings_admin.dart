@@ -9,7 +9,9 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
+import 'account_avatar.dart' show UserAvatar;
 import 'match_page.dart';
+import 'user_dialog.dart';
 import 'settings_panels.dart' show say;
 
 /// Lädt beim Öffnen und zeigt bis dahin einen Kreis, bei einem Fehler dessen Text.
@@ -455,7 +457,7 @@ class _UsersPanelState extends State<UsersPanel> {
   Future<void> _edit([User? user]) async {
     final changed = await showDialog<bool>(
       context: context,
-      builder: (_) => _UserDialog(user),
+      builder: (_) => UserDialog(user),
     );
     if (changed == true && mounted) {
       setState(() {
@@ -499,7 +501,6 @@ class _UsersPanelState extends State<UsersPanel> {
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final skin = context.skin;
     final me = context.app.session.user!.id;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -512,13 +513,7 @@ class _UsersPanelState extends State<UsersPanel> {
               for (final user in users)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: skin.text.withValues(alpha: .12),
-                    foregroundColor: skin.text,
-                    child: Text(
-                      user.displayName.characters.first.toUpperCase(),
-                    ),
-                  ),
+                  leading: UserAvatar(user, size: 40),
                   title: Text(
                     user.displayName,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -552,130 +547,6 @@ class _UsersPanelState extends State<UsersPanel> {
           icon: const Icon(Icons.add, size: 18),
           label: Text(l.userAdd),
         ),
-      ],
-    );
-  }
-}
-
-class _UserDialog extends StatefulWidget {
-  const _UserDialog(this.user);
-
-  /// Ohne: ein neues Konto
-  final User? user;
-
-  @override
-  State<_UserDialog> createState() => _UserDialogState();
-}
-
-class _UserDialogState extends State<_UserDialog> {
-  late final _username = TextEditingController(text: widget.user?.username);
-  late final _display = TextEditingController(text: widget.user?.displayName);
-  final _password = TextEditingController();
-  late bool _admin = widget.user?.isAdmin ?? false;
-  late bool _mayChange = widget.user?.canChangePassword ?? true;
-  bool _busy = false;
-  Object? _error;
-
-  @override
-  void dispose() {
-    for (final c in [_username, _display, _password]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final api = context.app.session.api;
-    final body = {
-      'username': _username.text.trim(),
-      'display_name': _display.text.trim(),
-      if (_password.text.isNotEmpty) 'password': _password.text,
-      'is_admin': _admin,
-      'can_change_password': _mayChange,
-    };
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final user = widget.user;
-      user == null
-          ? await api.post<void>('/users', body)
-          : await api.patch<void>('/users/${user.id}', body);
-      if (mounted) Navigator.of(context).pop(true);
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = e;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    final isMe = widget.user?.id == context.app.session.user!.id;
-    InputDecoration field(String label, [String? hint]) => InputDecoration(
-      labelText: label,
-      helperText: hint,
-      border: const OutlineInputBorder(),
-    );
-    return AlertDialog(
-      backgroundColor: context.skin.panel,
-      title: Text(widget.user == null ? l.userAdd : l.userEdit),
-      content: SizedBox(
-        width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _username,
-                autocorrect: false,
-                decoration: field(l.username),
-              ),
-              const SizedBox(height: 12),
-              TextField(controller: _display, decoration: field(l.displayName)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: field(
-                  widget.user == null ? l.password : l.newPassword,
-                  widget.user == null ? null : l.userPasswordHint,
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.roleAdmin),
-                value: _admin,
-                // Sich selbst kann der Verwalter die Rolle nicht nehmen
-                onChanged: isMe ? null : (v) => setState(() => _admin = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.userMayChangePassword),
-                value: _mayChange,
-                onChanged: (v) => setState(() => _mayChange = v),
-              ),
-              if (_error case final error?)
-                Text(
-                  errorText(context, error),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(l.cancel),
-        ),
-        FilledButton(onPressed: _busy ? null : _save, child: Text(l.save)),
       ],
     );
   }
@@ -766,6 +637,7 @@ class _TasksPanelState extends State<TasksPanel> {
                     switch (id) {
                       'scan' => l.taskScan,
                       'enrich' => l.taskEnrich,
+                      'segments' => l.taskSegments,
                       _ => l.taskFiles,
                     },
                     state,

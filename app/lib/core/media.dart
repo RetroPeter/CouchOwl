@@ -326,9 +326,22 @@ class MediaFile {
       positionS = (j['position_s'] as num?)?.toDouble() ?? 0,
       seen = j['seen'] as bool? ?? false,
       isExtra = false,
+      intro = switch (j['intro']) {
+        [final num from, final num to] => (
+          from: _seconds(from),
+          to: _seconds(to),
+        ),
+        _ => null,
+      },
+      credits = switch (j['credits']) {
+        final num at => _seconds(at),
+        _ => null,
+      },
       media = j['media'] == null
           ? null
           : MediaInfo.fromJson(j['media'] as Json);
+
+  static Duration _seconds(num s) => Duration(milliseconds: (s * 1000).round());
 
   /// Ein Trailer oder Zusatzmaterial: spielt wie eine Datei, merkt sich aber keinen Stand.
   MediaFile.extra(Extra extra)
@@ -338,7 +351,13 @@ class MediaFile {
       positionS = 0,
       seen = false,
       isExtra = true,
+      intro = null,
+      credits = null,
       media = null;
+
+  /// Vom Server erkannt: Intro von–bis und Beginn des Abspanns
+  final ({Duration from, Duration to})? intro;
+  final Duration? credits;
 
   final bool isExtra;
 
@@ -450,6 +469,16 @@ class MediaInfo {
 
   String? audioCodec(int index) =>
       index < _audio.length ? _audio[index]['codec'] as String? : null;
+
+  /// Erste Tonspur in dieser Sprache (wie die Dateien sie nennen); `null`: keine
+  int? audioIn(String language) {
+    if (language.isEmpty) return null;
+    final wanted = languageName(language);
+    final i = _audio.indexWhere(
+      (a) => languageName(a['language'] as String?) == wanted,
+    );
+    return i < 0 ? null : i;
+  }
 
   /// Nummer (ab 1) und Kapitel an dieser Stelle; `null` ohne Kapitel
   (int, Chapter)? chapterAt(double seconds) {

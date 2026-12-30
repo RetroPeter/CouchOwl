@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'models.dart';
+import 'pending_progress.dart';
 import 'server_url.dart';
 import 'web_url.dart' show secureContext;
 
@@ -225,6 +226,8 @@ class Session extends ChangeNotifier {
     _system = SystemInfo.fromJson(await api.identify());
     _user = User.fromJson(await api.get<Json>('/me'));
     notifyListeners();
+    // Ohne Server Geschautes nachtragen
+    unawaited(PendingProgress.flush(api));
   }
 
   Future<void> logout() async {

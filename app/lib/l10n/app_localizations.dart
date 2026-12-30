@@ -916,6 +916,660 @@ abstract class L {
   /// **'Folgen'**
   String get tabEpisodes;
 
+  /// No description provided for @episodeLong.
+  ///
+  /// In de, this message translates to:
+  /// **'Staffel {season} · Folge {episode}'**
+  String episodeLong(int season, int episode);
+
+  /// No description provided for @episodeNoPlot.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Beschreibung vorhanden'**
+  String get episodeNoPlot;
+
+  /// No description provided for @fromStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Von vorn'**
+  String get fromStart;
+
+  /// No description provided for @parentalHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Jugendschutz'**
+  String get parentalHeading;
+
+  /// No description provided for @parentalMaxAge.
+  ///
+  /// In de, this message translates to:
+  /// **'Höchste Altersfreigabe'**
+  String get parentalMaxAge;
+
+  /// No description provided for @parentalMaxAgeHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel darüber sieht das Konto nicht: in Listen, Suche und Startseite'**
+  String get parentalMaxAgeHint;
+
+  /// No description provided for @parentalUnrated.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel ohne Freigabe'**
+  String get parentalUnrated;
+
+  /// No description provided for @parentalUnratedHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn keine FSK bekannt ist'**
+  String get parentalUnratedHint;
+
+  /// No description provided for @parentalUnratedShow.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigen'**
+  String get parentalUnratedShow;
+
+  /// No description provided for @parentalUnratedHide.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausblenden'**
+  String get parentalUnratedHide;
+
+  /// No description provided for @skipIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Intro überspringen'**
+  String get skipIntro;
+
+  /// No description provided for @skipCredits.
+  ///
+  /// In de, this message translates to:
+  /// **'Abspann überspringen'**
+  String get skipCredits;
+
+  /// No description provided for @nextEpisodeIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächste Folge in {seconds} s'**
+  String nextEpisodeIn(int seconds);
+
+  /// No description provided for @playNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt abspielen'**
+  String get playNow;
+
+  /// No description provided for @skipHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Intro und Abspann'**
+  String get skipHeading;
+
+  /// No description provided for @skipIntroHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Knopf zeigen, automatisch springen oder aus'**
+  String get skipIntroHint;
+
+  /// No description provided for @skipCreditsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei Filmen und der letzten Folge'**
+  String get skipCreditsHint;
+
+  /// No description provided for @skipButton.
+  ///
+  /// In de, this message translates to:
+  /// **'Knopf zeigen'**
+  String get skipButton;
+
+  /// No description provided for @skipAuto.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatisch springen'**
+  String get skipAuto;
+
+  /// No description provided for @skipOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus'**
+  String get skipOff;
+
+  /// No description provided for @nextHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Nächste Folge'**
+  String get nextHeading;
+
+  /// No description provided for @nextCountdown.
+  ///
+  /// In de, this message translates to:
+  /// **'Countdown'**
+  String get nextCountdown;
+
+  /// No description provided for @nextCountdownHint.
+  ///
+  /// In de, this message translates to:
+  /// **'So lange wartet die Karte im Abspann'**
+  String get nextCountdownHint;
+
+  /// No description provided for @secondsShort.
+  ///
+  /// In de, this message translates to:
+  /// **'{seconds} s'**
+  String secondsShort(int seconds);
+
+  /// No description provided for @segmentsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Intro-Erkennung'**
+  String get segmentsHeading;
+
+  /// No description provided for @segmentsSchedule.
+  ///
+  /// In de, this message translates to:
+  /// **'Serien prüfen'**
+  String get segmentsSchedule;
+
+  /// No description provided for @segmentsScheduleHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Läuft nachts im Hintergrund; zuerst Kapitel, dann Vergleich der Titelmelodie'**
+  String get segmentsScheduleHint;
+
+  /// No description provided for @dailyAt.
+  ///
+  /// In de, this message translates to:
+  /// **'Täglich {hour}:00'**
+  String dailyAt(int hour);
+
+  /// No description provided for @taskSegments.
+  ///
+  /// In de, this message translates to:
+  /// **'Intro und Abspann suchen'**
+  String get taskSegments;
+
+  /// No description provided for @recBecause.
+  ///
+  /// In de, this message translates to:
+  /// **'Weil du „{title}“ geschaut hast'**
+  String recBecause(String title);
+
+  /// No description provided for @recBecauseHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Genre, Besetzung und Regie ähnlich'**
+  String get recBecauseHint;
+
+  /// No description provided for @recWith.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehr mit {name}'**
+  String recWith(String name);
+
+  /// No description provided for @recWithHint.
+  ///
+  /// In de, this message translates to:
+  /// **'aus deiner Sammlung'**
+  String get recWithHint;
+
+  /// No description provided for @recStale.
+  ///
+  /// In de, this message translates to:
+  /// **'Lange nicht geschaut'**
+  String get recStale;
+
+  /// No description provided for @recStaleHint.
+  ///
+  /// In de, this message translates to:
+  /// **'angefangen, seit Wochen liegen geblieben'**
+  String get recStaleHint;
+
+  /// No description provided for @navMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere Einstellungen'**
+  String get navMore;
+
+  /// No description provided for @moreIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Gesehen-Grenze, Downloads, App und Musik.'**
+  String get moreIntro;
+
+  /// No description provided for @seenAt.
+  ///
+  /// In de, this message translates to:
+  /// **'Als gesehen markieren ab'**
+  String get seenAt;
+
+  /// No description provided for @seenAtHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Danach erscheint der Titel nicht mehr in „Weiterschauen“'**
+  String get seenAtHint;
+
+  /// No description provided for @downloadsAppOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Downloads (nur App)'**
+  String get downloadsAppOnly;
+
+  /// No description provided for @downloadsWifiOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur im WLAN laden'**
+  String get downloadsWifiOnly;
+
+  /// No description provided for @downloadsWifiOnlyHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Im Mobilfunk werden Downloads angehalten'**
+  String get downloadsWifiOnlyHint;
+
+  /// No description provided for @downloadsLimit.
+  ///
+  /// In de, this message translates to:
+  /// **'Höchstens belegen'**
+  String get downloadsLimit;
+
+  /// No description provided for @downloadsLimitHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Neue Downloads warten, wenn die Grenze erreicht ist'**
+  String get downloadsLimitHint;
+
+  /// No description provided for @appHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'App'**
+  String get appHeading;
+
+  /// No description provided for @language.
+  ///
+  /// In de, this message translates to:
+  /// **'Sprache'**
+  String get language;
+
+  /// No description provided for @textSize.
+  ///
+  /// In de, this message translates to:
+  /// **'Textgröße'**
+  String get textSize;
+
+  /// No description provided for @reduceMotion.
+  ///
+  /// In de, this message translates to:
+  /// **'Bewegungen reduzieren'**
+  String get reduceMotion;
+
+  /// No description provided for @reduceMotionHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Übergänge und Einblendungen'**
+  String get reduceMotionHint;
+
+  /// No description provided for @normalize.
+  ///
+  /// In de, this message translates to:
+  /// **'Lautstärke angleichen'**
+  String get normalize;
+
+  /// No description provided for @normalizeHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nutzt ReplayGain aus den Picard-Tags'**
+  String get normalizeHint;
+
+  /// No description provided for @normalizeTrack.
+  ///
+  /// In de, this message translates to:
+  /// **'Pro Lied'**
+  String get normalizeTrack;
+
+  /// No description provided for @normalizeAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Pro Album'**
+  String get normalizeAlbum;
+
+  /// No description provided for @navUserDefaults.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorgaben für neue Benutzer'**
+  String get navUserDefaults;
+
+  /// No description provided for @userDefaultsIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Gilt beim Anlegen eines Kontos. Jedes Konto kann danach einzeln geändert werden.'**
+  String get userDefaultsIntro;
+
+  /// No description provided for @rightsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Rechte'**
+  String get rightsHeading;
+
+  /// No description provided for @userMayDownload.
+  ///
+  /// In de, this message translates to:
+  /// **'Darf herunterladen'**
+  String get userMayDownload;
+
+  /// No description provided for @upNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Nächstes'**
+  String get upNext;
+
+  /// No description provided for @upNextHint.
+  ///
+  /// In de, this message translates to:
+  /// **'nächste Folgen angefangener Serien'**
+  String get upNextHint;
+
+  /// No description provided for @recommendations.
+  ///
+  /// In de, this message translates to:
+  /// **'Empfehlungen'**
+  String get recommendations;
+
+  /// No description provided for @recommendationsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Weil du … geschaut hast'**
+  String get recommendationsHint;
+
+  /// No description provided for @newIn.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu in {kind}'**
+  String newIn(String kind);
+
+  /// No description provided for @homeBackground.
+  ///
+  /// In de, this message translates to:
+  /// **'Hintergrund'**
+  String get homeBackground;
+
+  /// No description provided for @backgroundPlain.
+  ///
+  /// In de, this message translates to:
+  /// **'Schlicht'**
+  String get backgroundPlain;
+
+  /// No description provided for @backgroundWall.
+  ///
+  /// In de, this message translates to:
+  /// **'Plakatwand'**
+  String get backgroundWall;
+
+  /// No description provided for @backgroundTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus dem Titel'**
+  String get backgroundTitle;
+
+  /// No description provided for @backgroundCustom.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigenes Bild'**
+  String get backgroundCustom;
+
+  /// No description provided for @backgroundCustomHint.
+  ///
+  /// In de, this message translates to:
+  /// **'JPG, PNG oder WebP, wird auf 2560 px verkleinert'**
+  String get backgroundCustomHint;
+
+  /// No description provided for @chooseImage.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild wählen'**
+  String get chooseImage;
+
+  /// No description provided for @backgroundDim.
+  ///
+  /// In de, this message translates to:
+  /// **'Abdunkeln'**
+  String get backgroundDim;
+
+  /// No description provided for @backgroundDimHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Damit Schrift und Kacheln lesbar bleiben'**
+  String get backgroundDimHint;
+
+  /// No description provided for @backgroundBlur.
+  ///
+  /// In de, this message translates to:
+  /// **'Unschärfe'**
+  String get backgroundBlur;
+
+  /// No description provided for @backgroundTitleHint.
+  ///
+  /// In de, this message translates to:
+  /// **'„Aus dem Titel“ nimmt das Hintergrundbild des Titels oben in „Weiterschauen“.'**
+  String get backgroundTitleHint;
+
+  /// No description provided for @homeRowsHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Reihen · Ziehen zum Sortieren'**
+  String get homeRowsHeading;
+
+  /// No description provided for @serverHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Server'**
+  String get serverHeading;
+
+  /// No description provided for @serverName.
+  ///
+  /// In de, this message translates to:
+  /// **'Servername'**
+  String get serverName;
+
+  /// No description provided for @serverNameHint.
+  ///
+  /// In de, this message translates to:
+  /// **'In der App, im Browser-Tab und auf der Anmeldeseite'**
+  String get serverNameHint;
+
+  /// No description provided for @loginBackgroundHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Plakatwand, eigenes Bild oder schlicht'**
+  String get loginBackgroundHint;
+
+  /// No description provided for @greetingHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Begrüßung'**
+  String get greetingHeading;
+
+  /// No description provided for @greeting.
+  ///
+  /// In de, this message translates to:
+  /// **'Text'**
+  String get greeting;
+
+  /// No description provided for @greetingHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Leer lassen für „Wer schaut heute?“'**
+  String get greetingHint;
+
+  /// No description provided for @asBefore.
+  ///
+  /// In de, this message translates to:
+  /// **'Wie bisher'**
+  String get asBefore;
+
+  /// No description provided for @avatarHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Kontobild'**
+  String get avatarHeading;
+
+  /// No description provided for @avatarHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Erscheint auf der Anmeldeseite und oben rechts.'**
+  String get avatarHint;
+
+  /// No description provided for @avatarPhoto.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto wählen'**
+  String get avatarPhoto;
+
+  /// No description provided for @avatarChoose.
+  ///
+  /// In de, this message translates to:
+  /// **'Oder ein Bild aus der Auswahl'**
+  String get avatarChoose;
+
+  /// No description provided for @avatarInitials.
+  ///
+  /// In de, this message translates to:
+  /// **'Initialen'**
+  String get avatarInitials;
+
+  /// No description provided for @avatarInitialsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Das letzte Feld zeigt die Initialen.'**
+  String get avatarInitialsHint;
+
+  /// No description provided for @avatarCrop.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild zuschneiden'**
+  String get avatarCrop;
+
+  /// No description provided for @avatarCropHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Ziehen zum Verschieben, Spreizen oder Regler zum Zoomen'**
+  String get avatarCropHint;
+
+  /// No description provided for @avatarZoom.
+  ///
+  /// In de, this message translates to:
+  /// **'Zoom'**
+  String get avatarZoom;
+
+  /// No description provided for @avatarApply.
+  ///
+  /// In de, this message translates to:
+  /// **'Übernehmen'**
+  String get avatarApply;
+
+  /// No description provided for @download.
+  ///
+  /// In de, this message translates to:
+  /// **'Herunterladen'**
+  String get download;
+
+  /// No description provided for @downloaded.
+  ///
+  /// In de, this message translates to:
+  /// **'Geladen'**
+  String get downloaded;
+
+  /// No description provided for @downloadFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehler'**
+  String get downloadFailed;
+
+  /// No description provided for @downloadSeason.
+  ///
+  /// In de, this message translates to:
+  /// **'Staffel {season} herunterladen · {size}'**
+  String downloadSeason(int season, String size);
+
+  /// No description provided for @downloads.
+  ///
+  /// In de, this message translates to:
+  /// **'Downloads'**
+  String get downloads;
+
+  /// No description provided for @downloadsUsed.
+  ///
+  /// In de, this message translates to:
+  /// **'{size} belegt'**
+  String downloadsUsed(String size);
+
+  /// No description provided for @downloadsFree.
+  ///
+  /// In de, this message translates to:
+  /// **'{size} frei auf dem Gerät'**
+  String downloadsFree(String size);
+
+  /// No description provided for @downloadsRemoveAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle löschen'**
+  String get downloadsRemoveAll;
+
+  /// No description provided for @downloadsRemoveAllText.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Downloads werden vom Gerät gelöscht. Auf dem Server bleibt alles.'**
+  String get downloadsRemoveAllText;
+
+  /// No description provided for @downloadsOffline.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Server erreichbar: Du siehst nur, was auf dem Gerät liegt. Gesehen-Stand wird nachgetragen, sobald der Server wieder da ist.'**
+  String get downloadsOffline;
+
+  /// No description provided for @downloadsEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nichts heruntergeladen. Filme und Folgen lädst du auf ihrer Seite herunter.'**
+  String get downloadsEmpty;
+
+  /// No description provided for @downloadWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet'**
+  String get downloadWaiting;
+
+  /// No description provided for @downloadPaused.
+  ///
+  /// In de, this message translates to:
+  /// **'Angehalten'**
+  String get downloadPaused;
+
+  /// No description provided for @downloadOf.
+  ///
+  /// In de, this message translates to:
+  /// **'{done} von {total}'**
+  String downloadOf(String done, String total);
+
+  /// No description provided for @segmentsRunNow.
+  ///
+  /// In de, this message translates to:
+  /// **'Jetzt prüfen'**
+  String get segmentsRunNow;
+
+  /// No description provided for @segmentsRunNowHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Sucht sofort in neuen und geänderten Folgen; dauert auf der NAS eine Weile'**
+  String get segmentsRunNowHint;
+
+  /// No description provided for @castNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Keine Besetzung vorhanden'**
+  String get castNone;
+
   /// No description provided for @libraryAdd.
   ///
   /// In de, this message translates to:
@@ -1468,12 +2122,6 @@ abstract class L {
   /// **'Wird über den Server abgeglichen'**
   String get sameOnAllDevicesHint;
 
-  /// No description provided for @languageHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Sprache der App auf diesem Gerät'**
-  String get languageHint;
-
   /// No description provided for @accentName.
   ///
   /// In de, this message translates to:
@@ -1587,12 +2235,6 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Suche'**
   String get navSearch;
-
-  /// No description provided for @newIn.
-  ///
-  /// In de, this message translates to:
-  /// **'Neu in {kind}'**
-  String newIn(String kind);
 
   /// No description provided for @countMovies.
   ///

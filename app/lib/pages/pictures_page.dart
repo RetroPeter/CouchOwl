@@ -1,6 +1,3 @@
-import 'dart:typed_data';
-
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
@@ -11,6 +8,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/api_image.dart';
 import 'pictures_parts.dart';
+import 'settings_home.dart' show pickImage;
 
 /// Öffnet die Bildauswahl eines Titels. `true`: Ein Bild wurde übernommen.
 /// Meldet, ob etwas gespeichert wurde, gleich wie das Blatt geschlossen wird: mit
@@ -153,18 +151,8 @@ class _PicturesDialogState extends State<PicturesDialog> {
   );
 
   Future<void> _upload() async {
-    final file = await openFile(
-      acceptedTypeGroups: const [
-        XTypeGroup(
-          label: 'JPG, PNG, WebP',
-          extensions: ['jpg', 'jpeg', 'png', 'webp'],
-          mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
-          uniformTypeIdentifiers: ['public.image'],
-        ),
-      ],
-    );
-    if (file == null || !mounted) return;
-    final Uint8List bytes = await file.readAsBytes();
+    final bytes = await pickImage();
+    if (bytes == null || !mounted) return;
     await _run(
       () => _api.request<void>(
         'POST',

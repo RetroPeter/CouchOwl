@@ -207,6 +207,44 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   Handy als Reihe). Der Knopf heißt „Staffel 1 · Folge 1 weiterschauen“, neben „Staffeln“
   steht der Name der gewählten Staffel.
 
+## Seit 0.0.9
+
+- **Neustart nach dem Hintergrund:** Der Neuaufbau des Decoders aus 0.0.8 half auf dem iPad
+  nicht; iOS nimmt auch die Bildausgabe. Meldet mpv nach der Rückkehr keinen Decoder mehr
+  (`hwdec-current` leer oder unbekannt, nicht „no“), ersetzt sich die Player-Seite durch einen
+  neuen Player an derselben Stelle, mit denselben Spuren.
+- **Folgenbeschreibung:** Ein Tipp auf Name oder Text einer Folge öffnet ein Fenster (Handy: Blatt
+  von unten) mit Bild, Beschreibung und den Knöpfen Abspielen/Fortsetzen, Von vorn und Gesehen.
+  Das Bild spielt weiter sofort ab. `PUT /titles/<id>/seen` nimmt dafür `file` an: nur diese Datei.
+- **Kopfzeile der Startseite:** Passt das Suchfeld nicht neben die Reiter (gemessen, nicht nach
+  Gerät), wird es zum Knopf mit Lupe.
+- **Weiterschauen:** „Staffel 1 · Folge 2“ statt „S1 · F2“.
+- **Jugendschutz:** je Konto höchste Freigabe (`max_age`, `null` ohne Grenze), „ohne Freigabe
+  ausblenden“ und gesperrte Bibliotheken. Eine Bedingung aus `access.rs` (`sees_title`,
+  `sees_library`) hängt an allen Abfragen: Listen, Suche, Weiterschauen, Personen, Bilder,
+  Karten zum Abspielen. Gesperrtes antwortet wie Nicht-Vorhandenes (404). Verwalter sehen alles.
+- **Intro und Abspann:** Aufgabe `segments` (nachts zur eingestellten Stunde, Ortszeit über
+  `TZ`). Erst Kapitel mit passendem Namen, dann bei Serien Chromaprint-Fingerabdrücke
+  benachbarter Folgen (ffmpeg `-f chromaprint`): erste 10 Minuten bzw. letzte 5 Minuten,
+  längste gemeinsame Stelle, Stille zählt nicht. Ergebnis in `segments`, geprüfte Dateien in
+  `segment_checks` (neu geprüft, wenn sich `mtime` ändert).
+- **Countdown:** Karte „Nächste Folge“ ab dem erkannten Abspann, sonst so, dass der Countdown
+  mit der Folge endet. „Abbrechen“: Die Folge läuft zu Ende, dann schließt der Player.
+- **Empfehlungen:** `GET /recommendations` rechnet nur aus der eigenen Sammlung: ähnlich dem
+  zuletzt Geschauten (Menschen doppelt, Genres einfach), „Mehr mit …“, „Lange nicht geschaut“
+  (21 Tage) und „Als Nächstes“.
+- **Downloads:** Paket background_downloader (iOS Hintergrund-URLSession, Android WorkManager).
+  Geladen wird über einen signierten Link (`POST /files/<id>/download-link`, HMAC-SHA256,
+  7 Tage, Schlüssel `download_secret` in `settings`); jeder Abruf prüft Konto und Rechte neu.
+  Ohne Server spielt die App die Datei vom Gerät und trägt den Stand später nach.
+  Recht `can_download`; wer abspielen darf, bekommt die Datei technisch aber auch so.
+- **Eigene Bilder:** Kontobild (512 × 512), Hintergrund der Startseite je Konto und der
+  Anmeldeseite (längste Kante 2560) liegen im Konfig-Ordner unter `own/`, nicht in der
+  Sicherung der Datenbank.
+- **Lautstärke angleichen:** ReplayGain aus den Tags (`track_gain`, `album_gain`); die Migration
+  setzt `mtime` der Stücke auf 0, damit das nächste Einlesen sie neu liest. just_audio kann nur
+  leiser machen.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

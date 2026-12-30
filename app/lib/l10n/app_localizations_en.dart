@@ -494,6 +494,365 @@ class LEn extends L {
   String get tabEpisodes => 'Episodes';
 
   @override
+  String episodeLong(int season, int episode) {
+    return 'Season $season · Episode $episode';
+  }
+
+  @override
+  String get episodeNoPlot => 'No description available';
+
+  @override
+  String get fromStart => 'From the start';
+
+  @override
+  String get parentalHeading => 'Parental controls';
+
+  @override
+  String get parentalMaxAge => 'Highest age rating';
+
+  @override
+  String get parentalMaxAgeHint =>
+      'Titles above it stay hidden for this account: in lists, search and home';
+
+  @override
+  String get parentalUnrated => 'Titles without rating';
+
+  @override
+  String get parentalUnratedHint => 'When no age rating is known';
+
+  @override
+  String get parentalUnratedShow => 'Show';
+
+  @override
+  String get parentalUnratedHide => 'Hide';
+
+  @override
+  String get skipIntro => 'Skip intro';
+
+  @override
+  String get skipCredits => 'Skip credits';
+
+  @override
+  String nextEpisodeIn(int seconds) {
+    return 'Next episode in $seconds s';
+  }
+
+  @override
+  String get playNow => 'Play now';
+
+  @override
+  String get skipHeading => 'Intro and credits';
+
+  @override
+  String get skipIntroHint => 'Show a button, skip automatically or off';
+
+  @override
+  String get skipCreditsHint => 'For movies and the last episode';
+
+  @override
+  String get skipButton => 'Show button';
+
+  @override
+  String get skipAuto => 'Skip automatically';
+
+  @override
+  String get skipOff => 'Off';
+
+  @override
+  String get nextHeading => 'Next episode';
+
+  @override
+  String get nextCountdown => 'Countdown';
+
+  @override
+  String get nextCountdownHint => 'How long the card waits during the credits';
+
+  @override
+  String secondsShort(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String get segmentsHeading => 'Intro detection';
+
+  @override
+  String get segmentsSchedule => 'Check shows';
+
+  @override
+  String get segmentsScheduleHint =>
+      'Runs at night in the background; chapters first, then comparing the theme music';
+
+  @override
+  String dailyAt(int hour) {
+    return 'Daily at $hour:00';
+  }
+
+  @override
+  String get taskSegments => 'Find intros and credits';
+
+  @override
+  String recBecause(String title) {
+    return 'Because you watched “$title”';
+  }
+
+  @override
+  String get recBecauseHint => 'Similar genre, cast and director';
+
+  @override
+  String recWith(String name) {
+    return 'More with $name';
+  }
+
+  @override
+  String get recWithHint => 'from your collection';
+
+  @override
+  String get recStale => 'Not watched in a while';
+
+  @override
+  String get recStaleHint => 'started, left for weeks';
+
+  @override
+  String get navMore => 'More settings';
+
+  @override
+  String get moreIntro => 'Watched threshold, downloads, app and music.';
+
+  @override
+  String get seenAt => 'Mark as watched from';
+
+  @override
+  String get seenAtHint => 'After that the title leaves “Continue watching”';
+
+  @override
+  String get downloadsAppOnly => 'Downloads (app only)';
+
+  @override
+  String get downloadsWifiOnly => 'Download on Wi-Fi only';
+
+  @override
+  String get downloadsWifiOnlyHint => 'Downloads pause on mobile data';
+
+  @override
+  String get downloadsLimit => 'Use at most';
+
+  @override
+  String get downloadsLimitHint =>
+      'New downloads wait once the limit is reached';
+
+  @override
+  String get appHeading => 'App';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get textSize => 'Text size';
+
+  @override
+  String get reduceMotion => 'Reduce motion';
+
+  @override
+  String get reduceMotionHint => 'No transitions or fades';
+
+  @override
+  String get normalize => 'Normalize volume';
+
+  @override
+  String get normalizeHint => 'Uses ReplayGain from the Picard tags';
+
+  @override
+  String get normalizeTrack => 'Per track';
+
+  @override
+  String get normalizeAlbum => 'Per album';
+
+  @override
+  String get navUserDefaults => 'Defaults for new users';
+
+  @override
+  String get userDefaultsIntro =>
+      'Applied when an account is created. Each account can be changed afterwards.';
+
+  @override
+  String get rightsHeading => 'Permissions';
+
+  @override
+  String get userMayDownload => 'May download';
+
+  @override
+  String get upNext => 'Up next';
+
+  @override
+  String get upNextHint => 'next episodes of shows you started';
+
+  @override
+  String get recommendations => 'Recommendations';
+
+  @override
+  String get recommendationsHint => 'Because you watched …';
+
+  @override
+  String newIn(String kind) {
+    return 'New in $kind';
+  }
+
+  @override
+  String get homeBackground => 'Background';
+
+  @override
+  String get backgroundPlain => 'Plain';
+
+  @override
+  String get backgroundWall => 'Poster wall';
+
+  @override
+  String get backgroundTitle => 'From the title';
+
+  @override
+  String get backgroundCustom => 'Own image';
+
+  @override
+  String get backgroundCustomHint => 'JPG, PNG or WebP, scaled down to 2560 px';
+
+  @override
+  String get chooseImage => 'Choose image';
+
+  @override
+  String get backgroundDim => 'Darken';
+
+  @override
+  String get backgroundDimHint => 'Keeps text and tiles readable';
+
+  @override
+  String get backgroundBlur => 'Blur';
+
+  @override
+  String get backgroundTitleHint =>
+      '“From the title” uses the backdrop of the title at the top of “Continue watching”.';
+
+  @override
+  String get homeRowsHeading => 'Rows · drag to sort';
+
+  @override
+  String get serverHeading => 'Server';
+
+  @override
+  String get serverName => 'Server name';
+
+  @override
+  String get serverNameHint =>
+      'In the app, the browser tab and on the sign-in page';
+
+  @override
+  String get loginBackgroundHint => 'Poster wall, own image or plain';
+
+  @override
+  String get greetingHeading => 'Greeting';
+
+  @override
+  String get greeting => 'Text';
+
+  @override
+  String get greetingHint => 'Leave empty for “Who is watching?”';
+
+  @override
+  String get asBefore => 'As before';
+
+  @override
+  String get avatarHeading => 'Account picture';
+
+  @override
+  String get avatarHint => 'Shown on the sign-in page and at the top right.';
+
+  @override
+  String get avatarPhoto => 'Choose photo';
+
+  @override
+  String get avatarChoose => 'Or pick one';
+
+  @override
+  String get avatarInitials => 'Initials';
+
+  @override
+  String get avatarInitialsHint => 'The last one shows your initials.';
+
+  @override
+  String get avatarCrop => 'Crop picture';
+
+  @override
+  String get avatarCropHint => 'Drag to move, pinch or use the slider to zoom';
+
+  @override
+  String get avatarZoom => 'Zoom';
+
+  @override
+  String get avatarApply => 'Apply';
+
+  @override
+  String get download => 'Download';
+
+  @override
+  String get downloaded => 'Downloaded';
+
+  @override
+  String get downloadFailed => 'Failed';
+
+  @override
+  String downloadSeason(int season, String size) {
+    return 'Download season $season · $size';
+  }
+
+  @override
+  String get downloads => 'Downloads';
+
+  @override
+  String downloadsUsed(String size) {
+    return '$size used';
+  }
+
+  @override
+  String downloadsFree(String size) {
+    return '$size free on the device';
+  }
+
+  @override
+  String get downloadsRemoveAll => 'Delete all';
+
+  @override
+  String get downloadsRemoveAllText =>
+      'All downloads are deleted from the device. Nothing changes on the server.';
+
+  @override
+  String get downloadsOffline =>
+      'No server reachable: you only see what is on the device. Watched progress is sent once the server is back.';
+
+  @override
+  String get downloadsEmpty =>
+      'Nothing downloaded yet. Download movies and episodes on their page.';
+
+  @override
+  String get downloadWaiting => 'Waiting';
+
+  @override
+  String get downloadPaused => 'Paused';
+
+  @override
+  String downloadOf(String done, String total) {
+    return '$done of $total';
+  }
+
+  @override
+  String get segmentsRunNow => 'Check now';
+
+  @override
+  String get segmentsRunNowHint =>
+      'Searches new and changed episodes right away; takes a while on a NAS';
+
+  @override
+  String get castNone => 'No cast available';
+
+  @override
   String get libraryAdd => 'Add library';
 
   @override
@@ -794,9 +1153,6 @@ class LEn extends L {
   String get sameOnAllDevicesHint => 'Synchronised through the server';
 
   @override
-  String get languageHint => 'Language of the app on this device';
-
-  @override
   String accentName(int number) {
     return 'Accent colour $number';
   }
@@ -872,11 +1228,6 @@ class LEn extends L {
 
   @override
   String get navSearch => 'Search';
-
-  @override
-  String newIn(String kind) {
-    return 'New in $kind';
-  }
 
   @override
   String countMovies(int count) {

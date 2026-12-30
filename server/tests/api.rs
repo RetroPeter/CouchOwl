@@ -428,14 +428,14 @@ async fn login_page_shows_accounts_only_at_home() {
     .await;
     assert_eq!(s, StatusCode::CREATED);
 
-    // Zu Hause: beide Konten, sortiert nach Anzeigename; nichts außer Name und Anzeigename
+    // Zu Hause: beide Konten, sortiert nach Anzeigename; nur Name, Anzeigename und Kontobild
     let (s, v) = call_from(&ctx, HOME, &[], "GET", PAGE, None, None).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(
         v["accounts"],
         json!([
-            {"username": "mara", "display_name": "Mara"},
-            {"username": "peter", "display_name": "peter"}
+            {"username": "mara", "display_name": "Mara", "avatar": null},
+            {"username": "peter", "display_name": "peter", "avatar": null}
         ])
     );
     // Noch keine Bibliothek, also keine Wand
@@ -452,7 +452,11 @@ async fn login_page_shows_accounts_only_at_home() {
     ] {
         let (s, v) = call_from(&ctx, peer, headers, "GET", PAGE, None, None).await;
         assert_eq!(s, StatusCode::OK);
-        assert_eq!(v, json!({"accounts": [], "wall": []}), "{peer:?}");
+        assert_eq!(
+            v,
+            json!({"accounts": [], "wall": [], "background": null, "dim": 0, "greeting": ""}),
+            "{peer:?}"
+        );
     }
 
     // Einstellungen: nur der Verwalter, Vorgaben wie im Plan
@@ -466,7 +470,8 @@ async fn login_page_shows_accounts_only_at_home() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(
         v,
-        json!({"show_accounts": true, "show_wall": true, "wall_max_age": 12, "wall_min_titles": 20})
+        json!({"show_accounts": true, "show_wall": true, "wall_max_age": 12, "wall_min_titles": 20,
+            "custom_background": false, "dim": 50, "greeting": "", "server_name": ""})
     );
 
     // Unsinnige Werte und unbekannte Felder werden abgelehnt, gespeichert wird nichts davon
@@ -475,6 +480,8 @@ async fn login_page_shows_accounts_only_at_home() {
         json!({"wall_min_titles": 0}),
         json!({"wall_min_titles": 501}),
         json!({"zeige_alles": true}),
+        json!({"dim": 95}),
+        json!({"server_name": "x".repeat(61)}),
     ] {
         let (s, _) = call(&ctx, "PUT", SETTINGS, Some(&admin), Some(bad.clone())).await;
         assert!(s.is_client_error(), "{bad}");
@@ -501,10 +508,14 @@ async fn login_page_shows_accounts_only_at_home() {
     assert_eq!(s, StatusCode::OK, "{v}");
     assert_eq!(
         v,
-        json!({"show_accounts": false, "show_wall": true, "wall_max_age": 16, "wall_min_titles": 5})
+        json!({"show_accounts": false, "show_wall": true, "wall_max_age": 16, "wall_min_titles": 5,
+            "custom_background": false, "dim": 50, "greeting": "", "server_name": ""})
     );
     let (_, v) = call(&ctx, "GET", SETTINGS, Some(&admin), None).await;
     assert_eq!(v["wall_max_age"], 16);
     let (_, v) = call_from(&ctx, HOME, &[], "GET", PAGE, None, None).await;
-    assert_eq!(v, json!({"accounts": [], "wall": []}));
+    assert_eq!(
+        v,
+        json!({"accounts": [], "wall": [], "background": null, "dim": 50, "greeting": ""})
+    );
 }

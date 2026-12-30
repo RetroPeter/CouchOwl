@@ -161,9 +161,10 @@ pub async fn apply(
     if take_cast {
         let mut actors = 0;
         for person in &d.people {
+            // Regie, Buch und Erfinder sind je höchstens drei; bei Darstellern zählt die Grenze
             let image = match &person.image {
-                Some(url) if person.kind == "actor" && actors < CAST_IMAGES => {
-                    actors += 1;
+                Some(url) if person.kind != "actor" || actors < CAST_IMAGES => {
+                    actors += usize::from(person.kind == "actor");
                     // Derselbe Mensch in mehreren Titeln: ein Bild für alle
                     images::store(state, url, &images::person_stem(url)).await
                 }

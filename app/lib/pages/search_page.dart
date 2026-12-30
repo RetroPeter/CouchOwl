@@ -267,7 +267,7 @@ class _SearchPanelState extends State<SearchPanel> {
                                   imageHeight: 54,
                                   title: e['name'] as String,
                                   subtitle:
-                                      '${e['show']} · ${l.episodeLabel(e['season'] as int, e['episode'] as int)}',
+                                      '${e['show']} · ${(phone ? l.episodeLabel : l.episodeLong)(e['season'] as int, e['episode'] as int)}',
                                   onTap: () => _openTitle(e['title_id'] as int),
                                 ),
                               if (people.isNotEmpty) heading(l.searchPeople),

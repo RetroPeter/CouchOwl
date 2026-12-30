@@ -77,9 +77,10 @@ impl Plan {
             (VideoMode::H264, None) => "h264 volle Höhe".to_owned(),
             (VideoMode::Copy, _) => "kopiert".to_owned(),
         };
-        // Matroska trägt alle Tonspuren unverändert; gewählt wird erst im Player
+        // Matroska trägt die gewählte Tonspur unverändert
         let audio = match (self.container, self.audio) {
-            (Container::Mkv, _) => "alle Spuren kopiert".to_owned(),
+            (Container::Mkv, Some(n)) => format!("spur {n} kopiert"),
+            (Container::Mkv, None) => "hauptspur kopiert".to_owned(),
             (Container::Mp4, Some(n)) => format!("{:?} Spur {n}", self.acodec),
             (Container::Mp4, None) => format!("{:?} Hauptspur", self.acodec),
         };
@@ -141,6 +142,16 @@ pub fn subtitle_args(
     let map = format!("0:s:{n}");
     a.extend(["-map", &map, "-f", "webvtt", "pipe:1"].map(OsString::from));
     Ok(a)
+}
+
+/// Gewählte Tonspur, sonst die als Standard markierte, sonst die erste. Eine Nummer, die
+/// es in der Datei nicht gibt, ist ein Fehler der Anfrage.
+fn audio_index(plan: &Plan, info: &MediaInfo) -> Result<usize, &'static str> {
+    match plan.audio {
+        Some(i) if i < info.audio.len() => Ok(i),
+        Some(_) => Err(INVALID),
+        None => Ok(info.audio.iter().position(|t| t.default).unwrap_or(0)),
+    }
 }
 
 /// Der Aufruf von `ffmpeg` für einen Plan. Prüft alles, was aus der Anfrage kommt, gegen
@@ -260,9 +271,12 @@ pub fn args(
 
     match plan.container {
         Container::Mkv => {
-            add(&[
-                "-map", "0:a?", "-c:a", "copy", "-map", "0:s?", "-map", "0:t?",
-            ]);
+            // Nur die gewählte Tonspur: Jede weitere liest und sendet die NAS umsonst mit
+            if !info.audio.is_empty() {
+                let index = audio_index(plan, info)?;
+                add(&["-map", &format!("0:a:{index}"), "-c:a", "copy"]);
+            }
+            add(&["-map", "0:s?", "-map", "0:t?"]);
             add(&["-c:t", "copy"]);
             for (i, subtitle) in info.subtitles.iter().enumerate() {
                 // Die Textuntertitel von MP4 kennt Matroska nicht
@@ -279,11 +293,7 @@ pub fn args(
             if info.audio.is_empty() {
                 add(&["-an"]);
             } else {
-                let index = match plan.audio {
-                    Some(i) if i < info.audio.len() => i,
-                    Some(_) => return Err(INVALID),
-                    None => info.audio.iter().position(|t| t.default).unwrap_or(0),
-                };
+                let index = audio_index(plan, info)?;
                 let track = &info.audio[index];
                 add(&["-map", &format!("0:a:{index}")]);
                 if plan.acodec == AudioMode::Copy && MP4_AUDIO.contains(&track.codec.as_str()) {
@@ -448,7 +458,7 @@ mod tests {
         };
         assert_eq!(
             plan.summary(),
-            "bild h264 1080, ton alle spuren kopiert, ab 57 s, mkv"
+            "bild h264 1080, ton hauptspur kopiert, ab 57 s, mkv"
         );
         let copy = Plan {
             audio: Some(1),
@@ -573,17 +583,27 @@ mod tests {
     }
 
     #[test]
-    fn apps_keep_every_track() {
-        let plan = Plan {
+    fn apps_get_one_sound_track_and_every_subtitle() {
+        let mut plan = Plan {
             video: VideoMode::H264,
             container: Container::Mkv,
             ..Default::default()
         };
         let mut media = info("hevc", 2160, None);
         media.subtitles[0].codec = "mov_text".into();
+        // Ohne Wahl die als Standard markierte Spur (hier 1), mit Wahl genau diese;
+        // Untertitel alle
         let got = line(&media, &plan, Encoder::Software);
-        assert!(got.contains("-map 0:a? -c:a copy -map 0:s? -map 0:t?"));
+        assert!(
+            got.contains("-map 0:a:1 -c:a copy -map 0:s? -map 0:t?"),
+            "{got}"
+        );
+        assert!(!got.contains("0:a?"));
         assert!(got.contains("-c:s:0 srt -c:s:1 copy -f matroska"));
+        plan.audio = Some(0);
+        assert!(line(&media, &plan, Encoder::Software).contains("-map 0:a:0 -c:a copy"));
+        plan.audio = Some(9);
+        assert!(args(Path::new("a.mkv"), &media, &plan, Encoder::Software, "").is_err());
     }
 
     #[test]

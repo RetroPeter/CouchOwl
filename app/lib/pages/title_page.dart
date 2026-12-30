@@ -17,6 +17,7 @@ import 'pictures_page.dart';
 import 'play_actions.dart';
 import 'player_page.dart';
 import 'show_sections.dart';
+import 'download_parts.dart';
 import 'title_parts.dart';
 import 'title_phone.dart';
 import 'title_tabs.dart';
@@ -62,21 +63,23 @@ class _TitlePageState extends State<TitlePage> {
 
   TitleActions _actions(TitleDetail title) => TitleActions(
     choice: _choice,
-    play: ({fileId, random = false}) async {
+    play: ({fileId, random = false, fromStart = false}) async {
       final request = requestFor(
         title,
         fileId: fileId,
         random: random,
         choice: _choice.value,
+        startAt: fromStart ? Duration.zero : null,
       );
       if (request == null) return;
       await openPlayer(context, request);
       await _reload();
     },
-    setSeen: (seen, {season}) async {
+    setSeen: (seen, {season, fileId}) async {
       await putTitleState(context, widget.id, 'seen', {
         'seen': seen,
         'season': ?season,
+        'file': ?fileId,
       });
       await _reload();
     },
@@ -272,6 +275,18 @@ class _Body extends StatelessWidget {
               active: title.watchlist,
               onTap: () => actions.setWatchlist(!title.watchlist),
             ),
+            // Herunterladen: die vorgewählte Fassung, sonst die erste
+            if (!show && canDownload(context))
+              ValueListenableBuilder(
+                valueListenable: actions.choice,
+                builder: (context, choice, _) => switch (title.files
+                    .where((f) => f.id == choice.fileId)
+                    .followedBy(title.files)
+                    .firstOrNull) {
+                  final file? => DownloadCircle(title: title, file: file),
+                  null => const SizedBox.shrink(),
+                },
+              ),
             if (!show) ...[
               GhostCircle(
                 icon: Icons.check,

@@ -38,6 +38,9 @@ pub struct AudioTags {
     pub genre: Option<String>,
     pub duration_s: Option<f64>,
     pub codec: Option<String>,
+    /// ReplayGain in dB, z. B. aus „-6.54 dB“
+    pub track_gain: Option<f64>,
+    pub album_gain: Option<f64>,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -237,7 +240,21 @@ pub fn parse_tags(json: &str) -> Option<AudioTags> {
         genre: get(&["genre"]),
         duration_s: format.and_then(|f| f.duration.as_deref()?.parse().ok()),
         codec: audio.codec_name.clone(),
+        track_gain: get(&["replaygain_track_gain"]).and_then(|g| gain(&g)),
+        album_gain: get(&["replaygain_album_gain"]).and_then(|g| gain(&g)),
     })
+}
+
+/// „-6.54 dB“ → -6.54; Unsinn fällt weg
+fn gain(text: &str) -> Option<f64> {
+    let value: f64 = text
+        .trim()
+        .trim_end_matches("dB")
+        .trim_end_matches("db")
+        .trim()
+        .parse()
+        .ok()?;
+    (value.is_finite() && (-60.0..=60.0).contains(&value)).then_some(value)
 }
 
 /// Fragt `ffprobe`. `None`: Programm fehlt, Datei unlesbar oder keine Mediendatei.
@@ -412,13 +429,15 @@ mod tests {
         // FLAC schreibt die Namen groß, die Nummer als „3/12“
         let tags = parse_tags(
             r#"{"format":{"duration":"239.4","tags":{"ARTIST":"Vektor 84","ALBUM":"Blaue Stunde",
-                "TITLE":"Spiegelsee","track":"3/12","DATE":"2024-03-01","album_artist":"Vektor 84"}},
+                "TITLE":"Spiegelsee","track":"3/12","DATE":"2024-03-01","album_artist":"Vektor 84",
+                "REPLAYGAIN_TRACK_GAIN":"-6.54 dB","REPLAYGAIN_ALBUM_GAIN":"kaputt"}},
                "streams":[{"codec_type":"audio","codec_name":"flac"}]}"#,
         )
         .unwrap();
         assert_eq!(tags.title.as_deref(), Some("Spiegelsee"));
         assert_eq!((tags.track_no, tags.year), (Some(3), Some(2024)));
         assert_eq!(tags.codec.as_deref(), Some("flac"));
+        assert_eq!((tags.track_gain, tags.album_gain), (Some(-6.54), None));
         // Ogg: Angaben an der Tonspur
         let tags = parse_tags(
             r#"{"format":{"duration":"10"},

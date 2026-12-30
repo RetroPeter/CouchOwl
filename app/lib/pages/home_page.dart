@@ -11,6 +11,10 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import 'home_phone.dart';
+import 'account_avatar.dart' show UserAvatar;
+import 'downloads_page.dart';
+import '../core/downloads.dart';
+import 'settings_home.dart' show HomeBackdrop;
 import 'home_sections.dart';
 import 'library_view.dart';
 import 'music_page.dart';
@@ -39,7 +43,22 @@ typedef _Content = ({
 class _HomePageState extends State<HomePage> {
   late Future<_Content> _content = _load();
 
+  /// Breite der Reiter oben, gemessen nach dem Zeichnen: Danach richtet sich, ob daneben
+  /// das breite Suchfeld passt
+  final _tabsKey = GlobalKey();
+  double? _tabsWidth;
+
+  void _measureTabs() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final width = _tabsKey.currentContext?.size?.width;
+    if (mounted && width != null && width != _tabsWidth) {
+      setState(() => _tabsWidth = width);
+    }
+  });
+
   static const _watchlist = 4;
+
+  /// Reiter „Downloads“: kein eigener Inhalt, er öffnet die Seite
+  static const _downloads = 5;
 
   static const _music = 3;
 
@@ -196,10 +215,12 @@ class _HomePageState extends State<HomePage> {
     );
     final profile = _ProfileMenu(
       size: phone ? 40 : 46,
-      initial: user.displayName.characters.first.toUpperCase(),
+      user: user,
       items: [
         // Auf dem Handy hat die Merkliste keinen Platz in der Leiste unten
         if (phone) (l.navWatchlist, () => select(_watchlist)),
+        if (phone && Downloads.instance.supported)
+          (l.downloads, () => _open(const DownloadsPage())),
         (l.settings, () => _open(const SettingsPage())),
         if (user.isAdmin) ...[
           (
@@ -223,287 +244,353 @@ class _HomePageState extends State<HomePage> {
       ],
     );
     final tabs = PillTabs(
+      key: _tabsKey,
       labels: [
         l.navForYou,
         l.kindMovies,
         l.kindShows,
         l.navMusic,
         l.navWatchlist,
+        // Nur in den Apps: öffnet die Downloads als eigene Seite
+        if (Downloads.instance.supported) l.downloads,
       ],
       selected: _tab,
-      onSelect: select,
+      onSelect: (i) =>
+          i == _downloads ? _open(const DownloadsPage()) : select(i),
     );
     // Breit läuft der Inhalt bis zum unteren Rand und hinter der schwebenden Musikleiste
     // weiter; am Handy sitzt die eigene Leiste über ihr
     final under = phone ? 0.0 : MediaQuery.paddingOf(context).bottom;
     return Scaffold(
       body: GlowBackground(
-        child: SafeArea(
-          bottom: phone,
-          child: RefreshIndicator(
-            onRefresh: _reload,
-            child: FutureBuilder(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Eigener Hintergrund nach der Einstellung, hinter allem
+            FutureBuilder(
               future: _content,
-              builder: (context, snapshot) {
-                final content = snapshot.data;
-                final query = _queries[_tab];
-                // Platz rechts neben dem Raster für die Buchstabenleiste
-                final gutter = query == null ? 0.0 : (phone ? 14.0 : 40.0);
-                final gridWidth = width - 2 * edge - gutter;
-                final ofKind = content == null || query == null
-                    ? const <TitleSummary>[]
-                    : content.titles
-                          .where(
-                            (t) => _tab == _watchlist
-                                ? t.watchlist
-                                : t.isShow == (_tab == 2),
-                          )
-                          .toList();
-                final heading = switch (_tab) {
-                  1 => l.kindMovies,
-                  2 => l.kindShows,
-                  _watchlist => l.navWatchlist,
-                  _music => l.navMusic,
-                  _ => l.navForYou,
-                };
-                final shown = query?.apply(ofKind) ?? const <TitleSummary>[];
-                final grid = libraryGrid(gridWidth, phone: phone);
-                // Bibliothek mit eigenem Kopf: sonst trägt das Handy Reitername und Konto
-                final library =
-                    query != null &&
-                    content != null &&
-                    content.libraries.isNotEmpty;
-                Widget box(Widget child) => SliverToBoxAdapter(child: child);
-                return Stack(
-                  children: [
-                    CustomScrollView(
-                      controller: _scroll,
-                      slivers: [
-                        if (!phone)
-                          box(
-                            SizedBox(
-                              height: 92,
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(horizontal: edge),
-                                child: Row(
-                                  children: [
-                                    const BrandLogo(height: 48),
-                                    SizedBox(
-                                      width: layout == Layout.wide ? 52 : 24,
+              builder: (context, snapshot) => ListenableBuilder(
+                listenable: context.app.settings,
+                builder: (context, _) => switch (snapshot.data) {
+                  final content? => HomeBackdrop(
+                    titles: content.titles,
+                    titleId:
+                        content.resume.firstOrNull?.titleId ?? content.hero?.id,
+                  ),
+                  null => const SizedBox.shrink(),
+                },
+              ),
+            ),
+            SafeArea(
+              bottom: phone,
+              child: RefreshIndicator(
+                onRefresh: _reload,
+                child: FutureBuilder(
+                  future: _content,
+                  builder: (context, snapshot) {
+                    final content = snapshot.data;
+                    final query = _queries[_tab];
+                    // Platz rechts neben dem Raster für die Buchstabenleiste
+                    final gutter = query == null ? 0.0 : (phone ? 14.0 : 40.0);
+                    final gridWidth = width - 2 * edge - gutter;
+                    final ofKind = content == null || query == null
+                        ? const <TitleSummary>[]
+                        : content.titles
+                              .where(
+                                (t) => _tab == _watchlist
+                                    ? t.watchlist
+                                    : t.isShow == (_tab == 2),
+                              )
+                              .toList();
+                    final heading = switch (_tab) {
+                      1 => l.kindMovies,
+                      2 => l.kindShows,
+                      _watchlist => l.navWatchlist,
+                      _music => l.navMusic,
+                      _ => l.navForYou,
+                    };
+                    final shown =
+                        query?.apply(ofKind) ?? const <TitleSummary>[];
+                    final grid = libraryGrid(gridWidth, phone: phone);
+                    // Bibliothek mit eigenem Kopf: sonst trägt das Handy Reitername und Konto
+                    final library =
+                        query != null &&
+                        content != null &&
+                        content.libraries.isNotEmpty;
+                    Widget box(Widget child) =>
+                        SliverToBoxAdapter(child: child);
+                    return Stack(
+                      children: [
+                        CustomScrollView(
+                          controller: _scroll,
+                          slivers: [
+                            if (!phone)
+                              box(
+                                SizedBox(
+                                  height: 92,
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: edge,
                                     ),
-                                    // Auf schmalen iPads lassen sich die Reiter schieben
-                                    Expanded(
-                                      child: Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          child: tabs,
+                                    child: Row(
+                                      children: [
+                                        const BrandLogo(height: 48),
+                                        SizedBox(
+                                          width: layout == Layout.wide
+                                              ? 52
+                                              : 24,
                                         ),
-                                      ),
+                                        // Passt das Suchfeld nicht neben die Reiter (iPad hochkant),
+                                        // wird es zum Knopf; die Reiter bleiben ganz sichtbar
+                                        Expanded(
+                                          child: LayoutBuilder(
+                                            builder: (context, box) {
+                                              _measureTabs();
+                                              final field =
+                                                  layout == Layout.wide &&
+                                                  box.maxWidth -
+                                                          (_tabsWidth ?? 0) -
+                                                          16 >=
+                                                      _SearchField.width + 28;
+                                              return Row(
+                                                children: [
+                                                  // Notfalls lassen sich die Reiter schieben
+                                                  Expanded(
+                                                    child: Align(
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child:
+                                                          SingleChildScrollView(
+                                                            scrollDirection:
+                                                                Axis.horizontal,
+                                                            child: tabs,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 16),
+                                                  if (field) ...[
+                                                    // Das Feld öffnet die Suche; getippt
+                                                    // wird dort
+                                                    Semantics(
+                                                      button: true,
+                                                      label: l.navSearch,
+                                                      excludeSemantics: true,
+                                                      child: GestureDetector(
+                                                        onTap: () => openSearch(
+                                                          context,
+                                                          _known,
+                                                        ),
+                                                        child: AbsorbPointer(
+                                                          child: _SearchField(
+                                                            hint: l.searchHint,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 28),
+                                                  ] else ...[
+                                                    GhostCircle(
+                                                      icon: Icons.search,
+                                                      label: l.navSearch,
+                                                      size: 46,
+                                                      onTap: () => openSearch(
+                                                        context,
+                                                        _known,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 12),
+                                                  ],
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        profile,
+                                      ],
                                     ),
-                                    const SizedBox(width: 16),
-                                    if (layout == Layout.wide) ...[
-                                      // Das Feld öffnet die Suche; getippt wird dort
-                                      Semantics(
-                                        button: true,
-                                        label: l.navSearch,
-                                        excludeSemantics: true,
-                                        child: GestureDetector(
-                                          onTap: () =>
-                                              openSearch(context, _known),
-                                          child: AbsorbPointer(
-                                            child: _SearchField(
-                                              hint: l.searchHint,
-                                            ),
+                                  ),
+                                ),
+                              )
+                            else if (!library)
+                              box(
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    edge,
+                                    14,
+                                    edge,
+                                    14,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          heading,
+                                          style: const TextStyle(
+                                            fontSize: 26,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -.5,
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 28),
-                                    ] else ...[
-                                      GhostCircle(
-                                        icon: Icons.search,
-                                        label: l.navSearch,
-                                        size: 46,
-                                        onTap: () =>
-                                            openSearch(context, _known),
-                                      ),
-                                      const SizedBox(width: 12),
+                                      profile,
                                     ],
-                                    profile,
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
-                          )
-                        else if (!library)
-                          box(
-                            Padding(
-                              padding: EdgeInsets.fromLTRB(edge, 14, edge, 14),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      heading,
-                                      style: const TextStyle(
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -.5,
+                            if (snapshot.hasError)
+                              box(_Message(errorText(context, snapshot.error!)))
+                            else if (content == null)
+                              box(
+                                const Padding(
+                                  padding: EdgeInsets.all(48),
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                ),
+                              )
+                            else if (content.libraries.isEmpty)
+                              box(
+                                _Message(
+                                  user.isAdmin
+                                      ? l.homeNoLibrariesAdmin
+                                      : l.homeNoLibrariesUser,
+                                  action: user.isAdmin
+                                      ? FilledButton(
+                                          onPressed: () => _open(
+                                            const SettingsAreaPage(
+                                              SettingsArea.libraries,
+                                            ),
+                                          ),
+                                          child: Text(l.libraryAdd),
+                                        )
+                                      : null,
+                                ),
+                              )
+                            else if (_tab == _music)
+                              box(MusicView(edge: edge))
+                            else if (query == null)
+                              box(
+                                phone
+                                    ? PhoneForYou(
+                                        titles: content.titles,
+                                        firstId: content.hero?.id,
+                                        resume: content.resume,
+                                        onPlay: _play,
+                                        onWatchlist: _toggleWatchlist,
+                                        onOpen: (t) =>
+                                            _openTitle(t, content.titles),
+                                      )
+                                    : ForYou(
+                                        hero: content.hero,
+                                        titles: content.titles,
+                                        resume: content.resume,
+                                        onPlay: _play,
+                                        onWatchlist: _toggleWatchlist,
+                                        edge: edge,
+                                        onOpen: (t) =>
+                                            _openTitle(t, content.titles),
                                       ),
+                              )
+                            else ...[
+                              box(
+                                Padding(
+                                  key: _libraryHeader,
+                                  padding: EdgeInsets.only(
+                                    top: phone ? 14 : 8,
+                                    bottom: phone ? 14 : 18,
+                                  ),
+                                  child: LibraryHeader(
+                                    heading: heading,
+                                    query: query,
+                                    titles: ofKind,
+                                    count: switch (_tab) {
+                                      1 => l.countMovies(shown.length),
+                                      2 => l.countShows(shown.length),
+                                      _ => l.countTitles(shown.length),
+                                    },
+                                    layout: layout,
+                                    onSearch: () => openSearch(context, _known),
+                                  ),
+                                ),
+                              ),
+                              if (shown.isEmpty)
+                                box(
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: edge,
+                                      vertical: 24,
+                                    ),
+                                    child: Text(
+                                      ofKind.isNotEmpty
+                                          ? l.libraryNoMatch
+                                          : _tab == _watchlist
+                                          ? l.watchlistEmpty
+                                          : l.homeLibraryEmpty,
+                                      style: TextStyle(color: skin.muted),
                                     ),
                                   ),
-                                  profile,
-                                ],
-                              ),
-                            ),
-                          ),
-                        if (snapshot.hasError)
-                          box(_Message(errorText(context, snapshot.error!)))
-                        else if (content == null)
-                          box(
-                            const Padding(
-                              padding: EdgeInsets.all(48),
-                              child: Center(child: CircularProgressIndicator()),
-                            ),
-                          )
-                        else if (content.libraries.isEmpty)
-                          box(
-                            _Message(
-                              user.isAdmin
-                                  ? l.homeNoLibrariesAdmin
-                                  : l.homeNoLibrariesUser,
-                              action: user.isAdmin
-                                  ? FilledButton(
-                                      onPressed: () => _open(
-                                        const SettingsAreaPage(
-                                          SettingsArea.libraries,
-                                        ),
-                                      ),
-                                      child: Text(l.libraryAdd),
-                                    )
-                                  : null,
-                            ),
-                          )
-                        else if (_tab == _music)
-                          box(MusicView(edge: edge))
-                        else if (query == null)
-                          box(
-                            phone
-                                ? PhoneForYou(
-                                    titles: content.titles,
-                                    firstId: content.hero?.id,
-                                    resume: content.resume,
-                                    onPlay: _play,
-                                    onWatchlist: _toggleWatchlist,
-                                    onOpen: (t) =>
-                                        _openTitle(t, content.titles),
-                                  )
-                                : ForYou(
-                                    hero: content.hero,
-                                    titles: content.titles,
-                                    resume: content.resume,
-                                    onPlay: _play,
-                                    onWatchlist: _toggleWatchlist,
-                                    edge: edge,
+                                )
+                              else
+                                SliverPadding(
+                                  padding: EdgeInsets.only(
+                                    left: edge,
+                                    right: edge + gutter,
+                                  ),
+                                  sliver: LibraryGrid(
+                                    titles: shown,
+                                    grid: grid,
+                                    compact: phone,
                                     onOpen: (t) =>
                                         _openTitle(t, content.titles),
                                   ),
-                          )
-                        else ...[
-                          box(
-                            Padding(
-                              key: _libraryHeader,
-                              padding: EdgeInsets.only(
-                                top: phone ? 14 : 8,
-                                bottom: phone ? 14 : 18,
-                              ),
-                              child: LibraryHeader(
-                                heading: heading,
-                                query: query,
-                                titles: ofKind,
-                                count: switch (_tab) {
-                                  1 => l.countMovies(shown.length),
-                                  2 => l.countShows(shown.length),
-                                  _ => l.countTitles(shown.length),
-                                },
-                                layout: layout,
-                                onSearch: () => openSearch(context, _known),
+                                ),
+                            ],
+                            // Auf dem Handy endet der Inhalt über der schwebenden Leiste
+                            box(SizedBox(height: phone ? 116 : 48 + under)),
+                          ],
+                        ),
+                        // Bleibt beim Blättern stehen, sonst wäre sie nach der ersten Reihe weg
+                        if (shown.isNotEmpty)
+                          Positioned(
+                            right: phone ? 6 : edge - 4,
+                            top: 0,
+                            bottom: phone ? 100 : 0,
+                            child: Center(
+                              child: SingleChildScrollView(
+                                child: LetterBar(
+                                  compact: phone,
+                                  letters: {
+                                    for (final t in shown)
+                                      LibraryQuery.letterOf(t),
+                                  }.toList()..sort(),
+                                  onLetter: (letter) =>
+                                      _jumpToLetter(letter, shown, gridWidth),
+                                ),
                               ),
                             ),
                           ),
-                          if (shown.isEmpty)
-                            box(
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: edge,
-                                  vertical: 24,
-                                ),
-                                child: Text(
-                                  ofKind.isNotEmpty
-                                      ? l.libraryNoMatch
-                                      : _tab == _watchlist
-                                      ? l.watchlistEmpty
-                                      : l.homeLibraryEmpty,
-                                  style: TextStyle(color: skin.muted),
-                                ),
-                              ),
-                            )
-                          else
-                            SliverPadding(
-                              padding: EdgeInsets.only(
-                                left: edge,
-                                right: edge + gutter,
-                              ),
-                              sliver: LibraryGrid(
-                                titles: shown,
-                                grid: grid,
-                                compact: phone,
-                                onOpen: (t) => _openTitle(t, content.titles),
-                              ),
+                        if (phone)
+                          Positioned(
+                            left: 14,
+                            right: 14,
+                            // Im Entwurf 26 über dem Rand; ein Teil davon ist schon der
+                            // Bereich der Wischgeste
+                            bottom: navBottom,
+                            child: BottomNav(
+                              // Die Merkliste hat unten keinen Reiter
+                              selected: _tab > _music ? -1 : _tab,
+                              onSelect: (i) => i == BottomNav.search
+                                  ? openSearch(context, _known)
+                                  : select(i),
                             ),
-                        ],
-                        // Auf dem Handy endet der Inhalt über der schwebenden Leiste
-                        box(SizedBox(height: phone ? 116 : 48 + under)),
+                          ),
                       ],
-                    ),
-                    // Bleibt beim Blättern stehen, sonst wäre sie nach der ersten Reihe weg
-                    if (shown.isNotEmpty)
-                      Positioned(
-                        right: phone ? 6 : edge - 4,
-                        top: 0,
-                        bottom: phone ? 100 : 0,
-                        child: Center(
-                          child: SingleChildScrollView(
-                            child: LetterBar(
-                              compact: phone,
-                              letters: {
-                                for (final t in shown) LibraryQuery.letterOf(t),
-                              }.toList()..sort(),
-                              onLetter: (letter) =>
-                                  _jumpToLetter(letter, shown, gridWidth),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (phone)
-                      Positioned(
-                        left: 14,
-                        right: 14,
-                        // Im Entwurf 26 über dem Rand; ein Teil davon ist schon der
-                        // Bereich der Wischgeste
-                        bottom: navBottom,
-                        child: BottomNav(
-                          // Die Merkliste hat unten keinen Reiter
-                          selected: _tab > _music ? -1 : _tab,
-                          onSelect: (i) => i == BottomNav.search
-                              ? openSearch(context, _known)
-                              : select(i),
-                        ),
-                      ),
-                  ],
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -513,13 +600,15 @@ class _HomePageState extends State<HomePage> {
 class _SearchField extends StatelessWidget {
   const _SearchField({required this.hint});
 
+  static const width = 300.0;
+
   final String hint;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
     return Container(
-      width: 300,
+      width: width,
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: ShapeDecoration(
@@ -545,13 +634,13 @@ class _SearchField extends StatelessWidget {
 
 class _ProfileMenu extends StatelessWidget {
   const _ProfileMenu({
-    required this.initial,
+    required this.user,
     required this.items,
     required this.size,
   });
 
   final double size;
-  final String initial;
+  final User user;
   final List<(String, VoidCallback)> items;
 
   @override
@@ -565,28 +654,7 @@ class _ProfileMenu extends StatelessWidget {
         for (final (label, action) in items)
           PopupMenuItem(value: action, child: Text(label)),
       ],
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          // Im Dunkeln grau wie im Entwurf „Graphit“, im Hellen das bisherige Rotbraun
-          color: skin.brightness == Brightness.dark
-              ? const Color(0xFF3A3D44)
-              : const Color(0xFF7A3B2A),
-          shape: BoxShape.circle,
-        ),
-        child: Text(
-          initial,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: skin.brightness == Brightness.dark
-                ? const Color(0xFFF3F4F6)
-                : const Color(0xFFFFF4EC),
-          ),
-        ),
-      ),
+      child: UserAvatar(user, size: size),
     );
   }
 }

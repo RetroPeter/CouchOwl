@@ -44,6 +44,18 @@ void main() {
         small.query(12.5),
         allOf(startsWith('start=12.500'), endsWith('container=mkv')),
       );
+      // Nur eine Tonspur: die Hauptspur, sonst die gewählte
+      expect(small.query(0), contains('audio=0&acodec=copy'));
+      expect(
+        planFor(
+          media(),
+          caps: app,
+          serverConverts: true,
+          maxHeight: 720,
+          audio: 1,
+        ).query(0),
+        contains('audio=1&acodec=copy'),
+      );
       // Ohne ffmpeg auf dem Server bleibt es beim Original
       expect(
         planFor(

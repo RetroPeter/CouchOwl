@@ -9,8 +9,10 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../core/api.dart';
 import '../core/app_settings.dart' show AppSettings;
 import '../core/device_caps.dart' as device;
+import '../core/downloads.dart';
 import '../core/media.dart';
 import '../core/models.dart';
+import '../core/pending_progress.dart';
 import '../core/playback.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
@@ -23,6 +25,7 @@ import 'now_playing.dart';
 import 'player_parts.dart';
 import 'player_quality.dart';
 import 'player_settings.dart';
+import 'player_skip.dart';
 import 'player_text_subtitles.dart';
 import 'player_tracks.dart';
 import 'settings_panels.dart' show say;
@@ -40,12 +43,16 @@ Future<void> openPlayer(BuildContext context, PlayRequest request) =>
       ),
     );
 
-/// „S1 · F2 „Nachtschicht““ oder nur die Nummern, wenn die Folge keinen Namen hat.
-String episodeLine(BuildContext context, PlayItem item) {
+/// „Staffel 1 · Folge 2 „Nachtschicht““ oder nur die Nummern, wenn die Folge keinen
+/// Namen hat. [short] (schmaler Bildschirm): „S1 · F2“.
+String episodeLine(BuildContext context, PlayItem item, {bool short = false}) {
   final l = context.l;
   final episode = item.episode;
   if (episode == null) return '';
-  final numbers = l.episodeLabel(item.season ?? 0, episode.number);
+  final season = item.season ?? 0;
+  final numbers = short
+      ? l.episodeLabel(season, episode.number)
+      : l.episodeLong(season, episode.number);
   return episode.name == null ? numbers : '$numbers „${episode.name}“';
 }
 
@@ -140,6 +147,36 @@ class _PlayerPageState extends State<PlayerPage> {
   /// Bildschirmsperre: Berührungen tun nichts außer dem Knopf zum Entsperren
   bool _locked = false;
 
+  /// „Abbrechen“ auf der Karte „Nächste Folge“: Diese Folge läuft zu Ende, dann ist Schluss
+  bool _nextCancelled = false;
+
+  /// Schon von selbst übersprungen (false: Intro, true: Abspann); einmal je Datei
+  final _autoSkipped = <bool>{};
+
+  SkipOffer? get _offer => skipOfferAt(
+    position: _position,
+    duration: _duration,
+    file: _item.file,
+    hasNext: _next != null,
+    nextCancelled: _nextCancelled,
+    settings: context.app.settings,
+  );
+
+  /// Bei jedem Takt: von selbst springen bzw. nach dem Countdown weiter
+  void _skipTick() {
+    if (!_started || _pending != null) return;
+    switch (_offer) {
+      case SkipTo(:final target, :final credits, auto: true)
+          when _autoSkipped.add(credits):
+        Future.microtask(() => _seekTo(target));
+      case NextUp(left: Duration.zero):
+        // Gegen doppeltes Weiterschalten, bis die nächste Folge öffnet
+        _nextCancelled = true;
+        Future.microtask(_finishedEarly);
+      default:
+    }
+  }
+
   /// Herz: Der Titel steht in den Favoriten
   late bool _favorite = widget.request.favorite;
 
@@ -164,28 +201,52 @@ class _PlayerPageState extends State<PlayerPage> {
 
   late final AppLifecycleListener _lifecycle;
 
-  /// Entpackte der Grafikchip, als die App in den Hintergrund ging?
-  bool _hadHardware = false;
-
-  /// Nach der Rückkehr aus dem Hintergrund: Hat iOS dem Player den Grafikchip genommen,
-  /// erst den Decoder neu aufbauen; reicht das nicht, die Datei an derselben Stelle neu öffnen.
-  /// Entpackte schon vorher der Prozessor, bleibt alles, wie es ist.
+  /// iOS nimmt dem Player im Hintergrund den Decoder samt Bildausgabe, und ein neues Öffnen
+  /// im selben Player bringt sie nicht zurück. Fehlt der Decoder nach der Rückkehr, startet
+  /// die Seite einen ganz neuen Player an derselben Stelle, mit denselben Spuren: wie
+  /// Schließen und neu Abspielen von Hand.
   Future<void> _afterBackground() async {
-    if (!_hadHardware) return;
-    _hadHardware = false;
     // Den Verlust bemerkt mpv erst beim nächsten Bild
     await Future<void>.delayed(const Duration(seconds: 1));
-    if (!mounted || await reviveHardwareDecoder(_player) || !mounted) return;
-    await _reopen();
+    if (!mounted || !_started || !await decoderLost(_player) || !mounted) {
+      return;
+    }
+    await _save();
+    if (!mounted) return;
+    // mpv zählt die Spuren ab 1; die Vorwahl zählt ab 0
+    int? number(String id) => switch (int.tryParse(id)) {
+      final n? => n - 1,
+      null => null,
+    };
+    final tracks = _player.state.track;
+    final request = widget.request;
+    final again = PlayRequest(
+      title: request.title,
+      plot: request.plot,
+      color: request.color,
+      items: request.items,
+      index: _index,
+      startAt: _position,
+      audio: number(tracks.audio.id),
+      subtitle: tracks.subtitle.id == 'no'
+          ? PlaybackChoice.noSubtitle
+          : number(tracks.subtitle.id),
+      titleId: request.titleId,
+      favorite: _favorite,
+    );
+    await Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        pageBuilder: (_, _, _) =>
+            Tinted(color: again.color, child: playerBuilder(again)),
+      ),
+    );
   }
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(
-      onHide: () async => _hadHardware = await decodesInHardware(_player),
-      onShow: _afterBackground,
-    );
+    _lifecycle = AppLifecycleListener(onShow: _afterBackground);
     // Auf dem Handy quer und ohne Systemleisten; auf Geräten ohne Drehung ohne Wirkung
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.landscapeLeft,
@@ -205,6 +266,7 @@ class _PlayerPageState extends State<PlayerPage> {
       if (v > Duration.zero) _started = true;
       // Während eines Sprungs zählt noch der alte Datenstrom
       if (_pending == null) _position = _offset + v;
+      _skipTick();
     });
     on(stream.duration, (v) {
       // Ein umgewandelter Datenstrom kennt seine Länge nicht; die steht in der Datei
@@ -296,9 +358,18 @@ class _PlayerPageState extends State<PlayerPage> {
       _buffering = true;
       _started = false;
       if (!resume) {
+        _nextCancelled = false;
+        _autoSkipped.clear();
         _position = _duration = _buffer = Duration.zero;
         _audio = _burn = _keep = null;
         unawaited(_texts.choose(file.apiPath, null));
+        // In den Apps zählt die Tonspur nur, falls der Server umwandelt: Dann schickt er
+        // nur diese eine mit (vorgewählt, sonst in der bevorzugten Sprache)
+        if (_caps.everything) {
+          _audio =
+              (_chosen ? widget.request.audio : null) ??
+              file.media?.audioIn(context.app.settings.audioLanguage);
+        }
         // Im Browser bestellt die App die vorgewählten Spuren gleich beim Server
         if (_chosen && !_caps.everything) {
           final request = widget.request;
@@ -316,10 +387,16 @@ class _PlayerPageState extends State<PlayerPage> {
       }
     });
     try {
+      // Heruntergeladen: die Datei auf dem Gerät, ohne Server
+      final local = file.isExtra
+          ? null
+          : await Downloads.instance.localPath(file.id);
       // Eine Karte nur für diese Datei: Das Zugriffstoken liefe mitten im Film ab
-      final ticket =
-          (await _api.post<Json>('${file.apiPath}/ticket'))['ticket'] as String;
-      _serverConverts ??= await _converts();
+      final ticket = local != null
+          ? ''
+          : (await _api.post<Json>('${file.apiPath}/ticket'))['ticket']
+                as String;
+      if (local == null) _serverConverts ??= await _converts();
       if (!mounted) return;
       // Ein Sprung zu einem Kapitel gilt nur für die erste Datei des Auftrags
       final jump = _index == widget.request.index
@@ -332,12 +409,12 @@ class _PlayerPageState extends State<PlayerPage> {
               ? Duration(milliseconds: (file.positionS * 1000).round())
               : Duration.zero);
       // Trailer und Zusatzmaterial laufen immer unverändert
-      final plan = file.isExtra
+      final plan = file.isExtra || local != null
           ? const StreamPlan.direct()
           : planFor(
               file.media,
               caps: _caps,
-              serverConverts: _serverConverts!,
+              serverConverts: _serverConverts ?? false,
               maxHeight: context.app.settings.maxHeight,
               audio: _audio,
               burn: _burn,
@@ -361,8 +438,11 @@ class _PlayerPageState extends State<PlayerPage> {
       await _player.open(
         Media(
           // Im Browser kann ein Video keine Kopfzeilen schicken
-          kIsWeb ? '$url${plan.direct ? '?' : '&'}ticket=$ticket' : url,
-          httpHeaders: kIsWeb ? null : {'x-stream-ticket': ticket},
+          local ??
+              (kIsWeb ? '$url${plan.direct ? '?' : '&'}ticket=$ticket' : url),
+          httpHeaders: kIsWeb || local != null
+              ? null
+              : {'x-stream-ticket': ticket},
           // Ein umgewandelter Datenstrom beginnt schon an der richtigen Stelle
           start: plan.direct && start > Duration.zero ? start : null,
         ),
@@ -468,13 +548,20 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<void> _save() async {
     // Trailer und Zusatzmaterial merken sich keine Stelle
     if (_duration <= Duration.zero || _item.file.isExtra) return;
+    final body = {
+      'position_s': _position.inMilliseconds / 1000,
+      'duration_s': _duration.inMilliseconds / 1000,
+      'seen_at': context.app.settings.seenAt / 100,
+    };
+    final id = _item.file.id;
     try {
-      await _api.put<void>('/files/${_item.file.id}/progress', {
-        'position_s': _position.inMilliseconds / 1000,
-        'duration_s': _duration.inMilliseconds / 1000,
-      });
-    } on ApiException {
-      // Beim nächsten Takt wieder
+      await _api.put<void>('/files/$id/progress', body);
+    } on ApiException catch (e) {
+      // Ohne Server: Bei Heruntergeladenem wird der Stand später nachgetragen,
+      // sonst beim nächsten Takt wieder versucht
+      if (e.status == null && Downloads.instance.of(id) != null) {
+        await PendingProgress.remember(id, body);
+      }
     }
   }
 
@@ -492,7 +579,9 @@ class _PlayerPageState extends State<PlayerPage> {
     await _save();
     if (!mounted) return;
     if (_repeat) return _restart();
-    if (_next == null || !context.app.settings.autoplayNext) return _leave();
+    if (_next == null || !context.app.settings.autoplayNext || _nextCancelled) {
+      return _leave();
+    }
     setState(() => _index++);
     await _open();
   }
@@ -532,7 +621,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final media = _item.file.media;
     final quality = [?media?.resolution, ?media?.hdr].join(' ');
     // In den Apps zählt der Abspielkern die Tonspuren ab 1 in der Reihenfolge der Datei
-    final chosen = _caps.everything
+    final chosen = _caps.everything && _plan.direct
         ? (int.tryParse(_player.state.track.audio.id) ?? 0) - 1
         : _audio;
     final sounds = media?.audio ?? const <String>[];
@@ -619,6 +708,11 @@ class _PlayerPageState extends State<PlayerPage> {
   /// Im Browser kennt der Abspielkern die Spuren nicht; sie stehen in den Daten der Datei,
   /// und der Server sucht die gewählte heraus
   bool get _fromFile => !_caps.everything && _item.file.media != null;
+
+  /// Tonspuren ebenso in den Apps, solange der Server umwandelt: Er schickt nur die
+  /// gewählte mit. Untertitel trägt dort der Datenstrom alle.
+  bool get _audioFromFile =>
+      _fromFile || (!_plan.direct && _item.file.media != null);
   bool get _canConvert => _serverConverts == true && !_item.file.isExtra;
 
   /// Öffnet eine Fläche; solange sie offen ist, bleibt die Bedienung stehen.
@@ -634,7 +728,7 @@ class _PlayerPageState extends State<PlayerPage> {
       player: _player,
       tracks: _tracks,
       media: _item.file.media,
-      fromFile: _fromFile,
+      fromFile: _audioFromFile,
       converts: _canConvert,
       audio: _audio,
       onAudio: (index) {
@@ -799,6 +893,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       child: _overlay(),
                     ),
                   ),
+                if (_error == null && !_locked) ?_skipLayer(),
               ],
             ),
           ),
@@ -814,7 +909,11 @@ class _PlayerPageState extends State<PlayerPage> {
     final item = _item;
     final media = item.file.media;
     final quality = [?media?.resolution, ?media?.hdr].join(' ');
-    final line = episodeLine(context, item);
+    final line = episodeLine(
+      context,
+      item,
+      short: MediaQuery.sizeOf(context).width < 620,
+    );
     final length = _duration.inMilliseconds.toDouble();
     final at = (_dragging ?? _position.inMilliseconds.toDouble()).clamp(
       0.0,
@@ -1294,6 +1393,18 @@ class _PlayerPageState extends State<PlayerPage> {
       ),
     );
   }
+
+  /// Knopf „Intro/Abspann überspringen“ oder Karte „Nächste Folge“, über dem Balken
+  Widget? _skipLayer() => skipLayer(
+    _offer,
+    next: _next,
+    onSeek: _seekTo,
+    onNext: () {
+      _nextCancelled = true;
+      _finishedEarly();
+    },
+    onCancel: () => setState(() => _nextCancelled = true),
+  );
 
   /// Zur nächsten Folge springen: Die laufende behält ihre Stelle.
   Future<void> _finishedEarly() async {

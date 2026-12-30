@@ -162,13 +162,14 @@ async fn store(
     .await?;
     sqlx::query(
         "INSERT INTO tracks (library_id, album_id, path, size, mtime, title, artist, disc_no,
-                             track_no, duration_s, codec, genre)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             track_no, duration_s, codec, genre, track_gain, album_gain)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(library_id, path) DO UPDATE SET
            album_id = excluded.album_id, size = excluded.size, mtime = excluded.mtime,
            title = excluded.title, artist = excluded.artist, disc_no = excluded.disc_no,
            track_no = excluded.track_no, duration_s = excluded.duration_s,
-           codec = excluded.codec, genre = excluded.genre",
+           codec = excluded.codec, genre = excluded.genre,
+           track_gain = excluded.track_gain, album_gain = excluded.album_gain",
     )
     .bind(library)
     .bind(album_id)
@@ -182,6 +183,8 @@ async fn store(
     .bind(tags.duration_s)
     .bind(&tags.codec)
     .bind(&tags.genre)
+    .bind(tags.track_gain)
+    .bind(tags.album_gain)
     .execute(db)
     .await?;
     Ok(())

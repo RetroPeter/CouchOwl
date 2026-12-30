@@ -39,9 +39,13 @@ fn library((id, name, kind, path, scan, titles): Row) -> Library {
     }
 }
 
-pub async fn list(State(state): State<AppState>, _: CurrentUser) -> ApiResult<Json<Vec<Library>>> {
+pub async fn list(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> ApiResult<Json<Vec<Library>>> {
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{SELECT} ORDER BY l.name COLLATE NOCASE"
+        "{SELECT} WHERE {} ORDER BY l.name COLLATE NOCASE",
+        user.sees_library("l.id")
     )))
     .fetch_all(&state.db)
     .await?;

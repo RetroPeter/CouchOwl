@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize)]
 pub struct SystemInfo {
     name: &'static str,
+    /// Vom Verwalter vergebener Name; leer: keiner
+    server_name: String,
     /// Zufällige feste Nummer dieses Servers: Daran erkennt die App ihn unter einer anderen
     /// Adresse wieder (https, VPN). Kein Nachweis der Echtheit.
     id: String,
@@ -27,6 +29,7 @@ pub async fn info(State(state): State<AppState>) -> ApiResult<Json<SystemInfo>> 
         .await?;
     Ok(Json(SystemInfo {
         name: crate::NAME,
+        server_name: super::login_page::server_name(&state.db).await?,
         id: server_id(&state.db).await?,
         version: env!("CARGO_PKG_VERSION"),
         setup_required: users == 0,

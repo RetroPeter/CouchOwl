@@ -1,11 +1,14 @@
 pub mod backups;
+pub mod download;
 pub mod libraries;
 pub mod lists;
 pub mod login_page;
 pub mod metadata;
 pub mod music;
+pub mod own_images;
 pub mod pictures;
 pub mod playback;
+pub mod recommend;
 pub mod search;
 pub mod system;
 pub mod tasks;

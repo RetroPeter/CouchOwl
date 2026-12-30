@@ -9,6 +9,8 @@ import '../widgets/api_image.dart';
 import '../core/scope.dart';
 import 'play_actions.dart';
 import 'player_quality.dart';
+import 'download_parts.dart';
+import 'episode_info.dart';
 import 'season_row.dart';
 import 'title_page.dart' show mainFile;
 import 'title_tabs.dart';
@@ -465,6 +467,12 @@ class SeasonsState extends State<Seasons> {
         ? order[nextIndex(order)].file.id
         : null;
     final phone = Layout.of(context) == Layout.phone;
+    void info(Episode episode) => showEpisodeInfo(
+      context,
+      episode: episode,
+      season: season.number,
+      actions: actions,
+    );
     final covers = SeasonCovers(
       widget.title,
       compact: phone,
@@ -515,11 +523,23 @@ class SeasonsState extends State<Seasons> {
                 ],
               ),
             ),
+            if (canDownload(context))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: DownloadSeasonButton(
+                  title: widget.title,
+                  season: season,
+                ),
+              ),
             for (final episode in season.episodes)
               _EpisodeRow(
                 episode,
+                download: canDownload(context)
+                    ? (widget.title, season.number)
+                    : null,
                 next: episode.file?.id == nextFile && nextFile != null,
                 onPlay: actions.play,
+                onInfo: () => info(episode),
               ),
           ],
         ],
@@ -589,6 +609,8 @@ class SeasonsState extends State<Seasons> {
                       ),
                     ),
                   ),
+                  if (canDownload(context))
+                    DownloadSeasonButton(title: widget.title, season: season),
                 ],
               ),
           ],
@@ -614,8 +636,12 @@ class SeasonsState extends State<Seasons> {
                       width: width,
                       child: _EpisodeCard(
                         episode,
+                        download: canDownload(context)
+                            ? (widget.title, season.number)
+                            : null,
                         next: episode.file?.id == nextFile && nextFile != null,
                         onPlay: actions.play,
+                        onInfo: () => info(episode),
                       ),
                     ),
                 ],
@@ -629,13 +655,26 @@ class SeasonsState extends State<Seasons> {
 
 /// Eine Folge auf dem Handy: kleines Bild links, daneben Nummer, Name und Angaben.
 class _EpisodeRow extends StatelessWidget {
-  const _EpisodeRow(this.episode, {required this.next, required this.onPlay});
+  const _EpisodeRow(
+    this.episode, {
+    required this.next,
+    this.download,
+    required this.onPlay,
+    required this.onInfo,
+  });
 
   final Episode episode;
 
+  /// Titel und Staffel für den Download-Knopf; `null`: kein Herunterladen
+  final (TitleSummary, int)? download;
+
   /// Mit dieser Folge geht es weiter
   final bool next;
-  final Future<void> Function({int? fileId, bool random}) onPlay;
+  final Future<void> Function({int? fileId, bool random, bool fromStart})
+  onPlay;
+
+  /// Tipp auf Name oder Text: das Fenster mit der Beschreibung
+  final VoidCallback onInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -644,8 +683,9 @@ class _EpisodeRow extends StatelessWidget {
     final file = episode.file;
     final seconds = file?.media?.durationS;
     final aired = DateTime.tryParse(episode.aired ?? '');
+    // Das Bild spielt ab; Name und Text öffnen die Beschreibung
     return InkWell(
-      onTap: file == null ? null : () => onPlay(fileId: file.id),
+      onTap: onInfo,
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(8),
@@ -659,19 +699,22 @@ class _EpisodeRow extends StatelessWidget {
             : null,
         child: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: SizedBox(
-                width: 124,
-                height: 70,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    episode.hasThumb
-                        ? ApiImage(episode.thumbPath)
-                        : const Blank(radius: 0),
-                    _Progress(file, height: 3),
-                  ],
+            GestureDetector(
+              onTap: file == null ? null : () => onPlay(fileId: file.id),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 124,
+                  height: 70,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      episode.hasThumb
+                          ? ApiImage(episode.thumbPath)
+                          : const Blank(radius: 0),
+                      _Progress(file, height: 3),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -722,6 +765,18 @@ class _EpisodeRow extends StatelessWidget {
                 ],
               ),
             ),
+            if ((download, episode.file) case (
+              (final title, final number)?,
+              final f?,
+            )) ...[
+              const SizedBox(width: 8),
+              DownloadBadge(
+                title: title,
+                file: f,
+                season: number,
+                episode: episode,
+              ),
+            ],
           ],
         ),
       ),
@@ -730,13 +785,26 @@ class _EpisodeRow extends StatelessWidget {
 }
 
 class _EpisodeCard extends StatelessWidget {
-  const _EpisodeCard(this.episode, {required this.next, required this.onPlay});
+  const _EpisodeCard(
+    this.episode, {
+    required this.next,
+    this.download,
+    required this.onPlay,
+    required this.onInfo,
+  });
 
   final Episode episode;
 
+  /// Titel und Staffel für den Download-Knopf; `null`: kein Herunterladen
+  final (TitleSummary, int)? download;
+
   /// Mit dieser Folge geht es weiter
   final bool next;
-  final Future<void> Function({int? fileId, bool random}) onPlay;
+  final Future<void> Function({int? fileId, bool random, bool fromStart})
+  onPlay;
+
+  /// Tipp auf Name oder Text: das Fenster mit der Beschreibung
+  final VoidCallback onInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -745,67 +813,86 @@ class _EpisodeCard extends StatelessWidget {
     final file = episode.file;
     final seconds = file?.media?.durationS;
     final aired = DateTime.tryParse(episode.aired ?? '');
+    // Das Bild spielt ab; Name und Text öffnen die Beschreibung
     return InkWell(
-      onTap: file == null ? null : () => onPlay(fileId: file.id),
+      onTap: onInfo,
       borderRadius: BorderRadius.circular(18),
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (episode.hasThumb)
-                      ApiImage(episode.thumbPath)
-                    else
-                      const Blank(radius: 0),
-                    Positioned(
-                      left: 10,
-                      top: 10,
-                      child: Container(
-                        height: 24,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: ShapeDecoration(
-                          color: skin.background.withValues(alpha: .72),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Center(
-                          widthFactor: 1,
-                          child: Text(
-                            l.episodeShort(episode.number),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
+            GestureDetector(
+              onTap: file == null ? null : () => onPlay(fileId: file.id),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (episode.hasThumb)
+                        ApiImage(episode.thumbPath)
+                      else
+                        const Blank(radius: 0),
+                      Positioned(
+                        left: 10,
+                        top: 10,
+                        child: Container(
+                          height: 24,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          decoration: ShapeDecoration(
+                            color: skin.background.withValues(alpha: .72),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            child: Text(
+                              l.episodeShort(episode.number),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    if (episode.seen)
-                      Positioned(
-                        right: 10,
-                        top: 10,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: skin.background.withValues(alpha: .75),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.check,
-                            size: 16,
-                            color: skin.accent,
+                      if ((download, file) case (
+                        (final title, final number)?,
+                        final f?,
+                      ))
+                        Positioned(
+                          // Neben dem Haken „gesehen“
+                          right: episode.seen ? 42 : 10,
+                          top: 10,
+                          child: DownloadBadge(
+                            title: title,
+                            file: f,
+                            season: number,
+                            episode: episode,
                           ),
                         ),
-                      ),
-                    _Progress(file, height: 4),
-                  ],
+                      if (episode.seen)
+                        Positioned(
+                          right: 10,
+                          top: 10,
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: skin.background.withValues(alpha: .75),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.check,
+                              size: 16,
+                              color: skin.accent,
+                            ),
+                          ),
+                        ),
+                      _Progress(file, height: 4),
+                    ],
+                  ),
                 ),
               ),
             ),

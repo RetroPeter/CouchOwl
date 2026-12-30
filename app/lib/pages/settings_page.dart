@@ -8,6 +8,8 @@ import '../widgets/setting_parts.dart';
 import 'libraries_page.dart';
 import 'login_settings_page.dart';
 import 'settings_admin.dart';
+import 'settings_home.dart';
+import 'settings_more.dart';
 import 'settings_panels.dart';
 
 /// Die Bereiche der Einstellungen.
@@ -16,10 +18,12 @@ enum SettingsArea {
   appearance,
   playback,
   home,
+  more,
   libraries,
   sources,
   matching,
   users,
+  userDefaults,
   loginPage,
   tasks,
   backup,
@@ -31,6 +35,7 @@ enum SettingsArea {
     sources,
     matching,
     users,
+    userDefaults,
     loginPage,
     tasks,
     backup,
@@ -41,6 +46,8 @@ enum SettingsArea {
     appearance => const _Appearance(),
     playback => const PlaybackPanel(),
     home => const HomePanel(),
+    more => const MorePanel(),
+    userDefaults => const UserDefaultsPanel(),
     sources => const SourcesPanel(),
     matching => const MatchingPanel(),
     users => const UsersPanel(),
@@ -231,6 +238,7 @@ class _Areas extends StatelessWidget {
         area(SettingsArea.appearance, l.appearance),
         area(SettingsArea.playback, l.playback),
         area(SettingsArea.home, l.navCustomizeHome),
+        area(SettingsArea.more, l.navMore),
         if (admin) ...[
           _Section(l.sectionLibrary),
           area(SettingsArea.libraries, l.menuLibraries),
@@ -239,6 +247,7 @@ class _Areas extends StatelessWidget {
         ],
         _Section(l.sectionServer),
         area(SettingsArea.users, l.navUsers),
+        area(SettingsArea.userDefaults, l.navUserDefaults),
         // Nicht im Entwurf: Die Einstellungen der Anmeldeseite brauchen einen Platz
         area(SettingsArea.loginPage, l.loginSettingsTitle),
         area(SettingsArea.tasks, l.navTasks),
@@ -408,32 +417,6 @@ class _Appearance extends StatelessWidget {
                         onTap: () => settings.setAccent(i),
                       ),
                   ],
-                ),
-              ),
-              // Nicht im Entwurf: Die Sprache war bisher nur auf der Anmeldeseite wählbar
-              SettingLine(
-                l.languageSetting,
-                l.languageHint,
-                control: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  style: SegmentedButton.styleFrom(
-                    foregroundColor: skin.body,
-                    selectedForegroundColor: skin.onFill,
-                    selectedBackgroundColor: skin.fill,
-                    side: BorderSide(color: skin.line),
-                  ),
-                  segments: [
-                    for (final code in AppSettings.supportedLanguages)
-                      ButtonSegment(
-                        value: code,
-                        label: Text(code.toUpperCase()),
-                      ),
-                  ],
-                  selected: {
-                    settings.locale?.languageCode ??
-                        Localizations.localeOf(context).languageCode,
-                  },
-                  onSelectionChanged: (v) => settings.setLanguage(v.first),
                 ),
               ),
               SettingLine(

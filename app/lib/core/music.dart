@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'api.dart';
+import 'app_settings.dart' show Normalize;
 import 'models.dart';
 
 /// Ein Album der Musikbibliothek (`/music/albums`).
@@ -37,7 +38,9 @@ class Track {
       discNo = j['disc_no'] as int? ?? 1,
       trackNo = j['track_no'] as int?,
       durationS = (j['duration_s'] as num?)?.toDouble(),
-      codec = j['codec'] as String?;
+      codec = j['codec'] as String?,
+      trackGain = (j['track_gain'] as num?)?.toDouble(),
+      albumGain = (j['album_gain'] as num?)?.toDouble();
 
   final int id;
   final String title;
@@ -46,6 +49,21 @@ class Track {
   final int? trackNo;
   final double? durationS;
   final String? codec;
+
+  /// ReplayGain aus den Tags in dB
+  final double? trackGain;
+  final double? albumGain;
+
+  /// Lautstärke 0 bis 1 nach ReplayGain. Lauter als die Vorlage geht nicht: just_audio
+  /// kann nur leiser machen, leise Stücke bleiben also, wie sie sind.
+  double volume(Normalize mode) {
+    final gain = switch (mode) {
+      Normalize.off => null,
+      Normalize.track => trackGain ?? albumGain,
+      Normalize.album => albumGain ?? trackGain,
+    };
+    return gain == null ? 1 : min(1, pow(10, gain / 20).toDouble());
+  }
 }
 
 /// „3:59“
@@ -88,6 +106,7 @@ abstract class AudioEngine {
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration to);
+  Future<void> setVolume(double volume);
   Future<void> dispose();
 }
 
@@ -120,6 +139,8 @@ class _JustAudioEngine implements AudioEngine {
   @override
   Future<void> seek(Duration to) => _player.seek(to);
   @override
+  Future<void> setVolume(double volume) => _player.setVolume(volume);
+  @override
   Future<void> dispose() => _player.dispose();
 }
 
@@ -141,6 +162,9 @@ class MusicPlayer extends ChangeNotifier {
   bool playing = false;
   bool shuffle = false;
   MusicRepeat repeat = MusicRepeat.off;
+
+  /// Lautstärke angleichen; die App setzt das aus den Einstellungen
+  Normalize normalize = Normalize.album;
 
   /// Nummern der Lieblingslieder des Kontos; [loadFavorites] füllt sie
   Set<int> favorites = {};
@@ -230,6 +254,7 @@ class MusicPlayer extends ChangeNotifier {
         kIsWeb ? '$url?ticket=$ticket' : url,
         kIsWeb ? null : {'x-stream-ticket': ticket},
       );
+      await engine.setVolume(item.track.volume(normalize));
       await engine.play();
     } on ApiException catch (e) {
       error = e.code;

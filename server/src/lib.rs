@@ -1,3 +1,4 @@
+pub mod access;
 pub mod auth;
 pub mod color;
 pub mod config;
@@ -10,6 +11,7 @@ pub mod nfo;
 pub mod probe;
 pub mod routes;
 pub mod scan;
+pub mod segments;
 pub mod sidecar;
 pub mod state;
 pub mod throttle;
@@ -22,7 +24,8 @@ use axum::http::{HeaderValue, header};
 use axum::routing::{delete, patch};
 use axum::routing::{get, post, put};
 use routes::{
-    backups, libraries, login_page, metadata, playback, search, system, tasks, titles, users,
+    backups, libraries, login_page, metadata, own_images, playback, search, system, tasks, titles,
+    users,
 };
 use tower_http::set_header::SetResponseHeaderLayer;
 
@@ -40,6 +43,35 @@ pub fn app(state: state::AppState) -> Router {
         .route("/system", get(system::info))
         .route("/system/setup", post(system::setup))
         .route("/system/login-page", get(login_page::public))
+        .route("/system/login-page/background", get(login_page::background))
+        .route(
+            "/system/login-page/avatars/{username}",
+            get(login_page::avatar),
+        )
+        .route(
+            "/settings/login-page/background",
+            put(own_images::put_login_background)
+                .delete(own_images::delete_login_background)
+                .layer(axum::extract::DefaultBodyLimit::max(own_images::MAX_UPLOAD)),
+        )
+        .route(
+            "/me/avatar",
+            put(own_images::put_avatar)
+                .layer(axum::extract::DefaultBodyLimit::max(own_images::MAX_UPLOAD)),
+        )
+        .route("/me/avatar/preset", put(own_images::put_avatar_preset))
+        .route(
+            "/me/background",
+            get(own_images::get_background)
+                .put(own_images::put_background)
+                .delete(own_images::delete_background)
+                .layer(axum::extract::DefaultBodyLimit::max(own_images::MAX_UPLOAD)),
+        )
+        .route("/users/{id}/avatar", get(own_images::get_avatar))
+        .route(
+            "/settings/user-defaults",
+            get(users::get_defaults).put(users::put_defaults),
+        )
         .route(
             "/settings/login-page",
             get(login_page::get_settings).put(login_page::put_settings),
@@ -101,6 +133,10 @@ pub fn app(state: state::AppState) -> Router {
         .route("/extras/{id}/ticket", post(playback::extra_ticket))
         .route("/tasks", get(tasks::list))
         .route("/tasks/{name}", post(tasks::run))
+        .route(
+            "/settings/segments",
+            get(tasks::get_segment_schedule).put(tasks::put_segment_schedule),
+        )
         .route("/backups", get(backups::list).post(backups::create))
         .route("/backups/{name}", delete(backups::delete))
         .route("/backups/{name}/restore", post(backups::restore))
@@ -108,6 +144,8 @@ pub fn app(state: state::AppState) -> Router {
         .route("/titles/{id}/backdrop", get(titles::backdrop))
         .route("/episodes/{id}/thumb", get(titles::episode_thumb))
         .route("/files/{id}/stream", get(titles::stream))
+        .route("/files/{id}/download", get(routes::download::file))
+        .route("/files/{id}/download-link", post(routes::download::link))
         .route("/files/{id}/transcode", get(routes::transcode::stream))
         .route(
             "/files/{id}/subtitles/{n}",
@@ -146,6 +184,7 @@ pub fn app(state: state::AppState) -> Router {
             delete(routes::lists::remove_track),
         )
         .route("/continue", get(playback::continue_watching))
+        .route("/recommendations", get(routes::recommend::get))
         .route("/continue/{id}", delete(playback::remove_continue))
         .route("/auth/login", post(auth::login))
         .route("/auth/refresh", post(auth::refresh))

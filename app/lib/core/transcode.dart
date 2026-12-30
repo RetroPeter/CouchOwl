@@ -120,9 +120,16 @@ StreamPlan planFor(
     return const StreamPlan.direct();
   final tooTall = maxHeight != null && media.videoHeight > maxHeight;
   if (caps.everything) {
-    // Die Apps brauchen den Server nur für eine kleinere Fassung
+    // Die Apps brauchen den Server nur für eine kleinere Fassung. Er schickt nur die
+    // gewählte Tonspur mit; jede weitere kostete die NAS beim Lesen und Senden Zeit.
     return tooTall && serverConverts
-        ? StreamPlan.converted(video: 'h264', height: maxHeight, mkv: true)
+        ? StreamPlan.converted(
+            video: 'h264',
+            height: maxHeight,
+            audio: audio ?? media.mainAudioIndex,
+            audioCopy: true,
+            mkv: true,
+          )
         : const StreamPlan.direct();
   }
   final track = audio ?? media.mainAudioIndex;

@@ -345,27 +345,30 @@ async fn person_info(state: &AppState, name: &str) -> ApiResult<Option<PersonInf
 /// Wo ein Mensch aus der Besetzung in der eigenen Bibliothek sonst noch vorkommt.
 pub async fn person(
     State(state): State<AppState>,
-    _: CurrentUser,
+    user: CurrentUser,
     Query(q): Query<PersonQuery>,
 ) -> ApiResult<Json<Person>> {
     let name = q.name.trim();
     if name.is_empty() || name.len() > 200 {
         return Err(ApiError::bad_request("invalid_name"));
     }
-    let titles = sqlx::query_as(
+    let titles = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.kind, t.title, t.year, p.kind AS job, p.role, p.episodes,
                 (t.poster IS NOT NULL OR t.poster_dl IS NOT NULL) AS has_poster
          FROM people p JOIN titles t ON t.id = p.title_id
-         WHERE p.name = ? COLLATE NOCASE AND t.missing_since IS NULL
+         WHERE p.name = ? COLLATE NOCASE AND t.missing_since IS NULL AND {}
          GROUP BY t.id ORDER BY t.year DESC, t.title LIMIT 200",
-    )
+        user.sees_title("t")
+    )))
     .bind(name)
     .fetch_all(&state.db)
     .await?;
-    let albums = sqlx::query_as(
+    let albums = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT id, name, year, (cover IS NOT NULL OR cover_dl IS NOT NULL) AS has_cover
-         FROM albums WHERE artist = ? COLLATE NOCASE ORDER BY year DESC, name LIMIT 200",
-    )
+         FROM albums WHERE artist = ? COLLATE NOCASE AND {}
+         ORDER BY year DESC, name LIMIT 200",
+        user.sees_library("library_id")
+    )))
     .bind(name)
     .fetch_all(&state.db)
     .await?;
@@ -380,10 +383,11 @@ pub async fn person(
 /// Das Cover einer Staffel: von Hand gewählt, sonst das im Ordner, sonst das geholte.
 pub async fn season_cover(
     State(state): State<AppState>,
-    _: CurrentUser,
+    user: CurrentUser,
     Path((id, season)): Path<(i64, i64)>,
     req: axum::extract::Request,
 ) -> ApiResult<axum::response::Response> {
+    crate::access::title_visible(&state.db, &user, id).await?;
     let found: Option<(String, Option<String>, Option<String>, bool)> = sqlx::query_as(
         "SELECT l.path, a.local, a.cover_dl, a.picked FROM season_art a
          JOIN titles t ON t.id = a.title_id JOIN libraries l ON l.id = t.library_id

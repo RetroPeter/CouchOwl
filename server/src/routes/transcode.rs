@@ -1,14 +1,13 @@
 //! Liefert eine Datei umgewandelt aus (`/files/<id>/transcode`): Ton, Verpackung oder Bild
 //! so, wie der Player es für sein Gerät bestellt.
 
-use crate::auth::CurrentUser;
 use crate::error::{ApiError, ApiResult};
 use crate::probe::MediaInfo;
 use crate::routes::playback::Target;
 use crate::state::AppState;
 use crate::transcode::{Plan, args, subtitle_args};
 use axum::body::Body;
-use axum::extract::{FromRequestParts, Path, Query, State};
+use axum::extract::{Path, Query, State};
 use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -37,9 +36,7 @@ pub async fn stream(
     Query(plan): Query<Plan>,
     mut parts: Parts,
 ) -> ApiResult<Response> {
-    if !super::playback::ticket_allows(&state, &parts, Target::File(id)) {
-        CurrentUser::from_request_parts(&mut parts, &state).await?;
-    }
+    super::playback::authorize(&state, &mut parts, Target::File(id)).await?;
     let (library, path, probe): (String, String, Option<String>) = sqlx::query_as(
         "SELECT l.path, f.path, f.probe FROM files f JOIN libraries l ON l.id = f.library_id
          WHERE f.id = ?",
@@ -167,9 +164,7 @@ pub async fn subtitle(
     Path((id, n)): Path<(i64, usize)>,
     mut parts: Parts,
 ) -> ApiResult<Response> {
-    if !super::playback::ticket_allows(&state, &parts, Target::File(id)) {
-        CurrentUser::from_request_parts(&mut parts, &state).await?;
-    }
+    super::playback::authorize(&state, &mut parts, Target::File(id)).await?;
     let (library, path, probe): (String, String, Option<String>) = sqlx::query_as(
         "SELECT l.path, f.path, f.probe FROM files f JOIN libraries l ON l.id = f.library_id
          WHERE f.id = ?",

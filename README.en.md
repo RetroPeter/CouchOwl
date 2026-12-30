@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.0.8). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.0.9). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -62,12 +62,22 @@
   lyrics (also timed from `.lrc` files), repeat one track or the list.
 - **Continue watching:** position per account, resume where you stopped, "up next" for shows,
   seen and unseen, watchlist.
+- **Skip intro and credits:** the server finds them from chapters or from the theme music the
+  episodes of a season share (at night or on demand). The player offers a button or skips by
+  itself, and during the credits shows the next episode with a countdown.
+- **Recommendations:** "Because you watched …", "More with …", "Not watched in a while", only
+  from your own collection. The rows on the home page can be hidden and sorted.
+- **Downloads (apps):** load movies, episodes or whole seasons in their original form to the
+  device, also in the background; play without the server, progress is sent later.
+- **Parental controls per account:** highest age rating, titles without rating, blocked
+  libraries. Defaults for new accounts.
 - **Browse the library:** filters for 4K, genre, decade, unseen and "no metadata", sorting, jump
   to a letter.
 - **Sign-in page "Who's watching?":** on the home network the app shows the accounts as tiles in
   front of a wall of your titles. From outside it only asks for user name and password.
 - **Appearance:** dark, OLED and light, four accent colours, and every title page takes its
-  colour from its poster.
+  colour from its poster. Account picture, own background for the home and sign-in page,
+  server name, text size.
 - **Phone, tablet, browser:** separate layouts for phones, for tablets in portrait and for wide
   screens.
 - **German and English.**

@@ -278,7 +278,7 @@ void main() {
     expect(find.text('Merkliste'), findsOneWidget);
 
     // Titelseite: Angaben als Marken, Wiedergabe aus der Datei
-    await tester.tap(find.text('Rostrot'));
+    await tester.tap(find.text('Rostrot').first);
     await settle(tester);
     await settle(tester);
     expect(find.text('Western · 2022 · 1 Std. 52 Min.'), findsOneWidget);
@@ -346,7 +346,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Rostrot'));
+    await tester.tap(find.text('Rostrot').first);
     await settle(tester);
     await settle(tester);
     for (final label in ['Trailer', 'Merken', 'Gesehen', 'Bearbeiten']) {

@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.0.8). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.0.9). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -68,12 +68,22 @@
   noch vorkommt.
 - **Weiterschauen:** Stand je Konto, Fortsetzen an der letzten Stelle, „Als Nächstes“ bei Serien,
   gesehen und ungesehen, Merkliste.
+- **Intro und Abspann überspringen:** Der Server findet sie über Kapitel oder über die
+  gemeinsame Titelmelodie der Folgen einer Staffel (nachts oder auf Knopfdruck). Im Player
+  gibt es einen Knopf oder den Sprung von selbst, im Abspann die nächste Folge mit Countdown.
+- **Empfehlungen:** „Weil du … geschaut hast“, „Mehr mit …“, „Lange nicht geschaut“, nur aus
+  der eigenen Sammlung. Die Reihen der Startseite lassen sich ein- und ausblenden und sortieren.
+- **Herunterladen für unterwegs (Apps):** Filme, Folgen oder ganze Staffeln im Original auf
+  das Gerät laden, auch im Hintergrund; abspielen ohne Server, der Stand wird nachgetragen.
+- **Jugendschutz je Konto:** höchste Altersfreigabe, Titel ohne Freigabe, gesperrte
+  Bibliotheken. Vorgaben für neue Konten.
 - **Bibliothek durchsuchen:** Filter nach 4K, Genre, Jahrzehnt, ungesehen und „ohne Metadaten“,
   Sortierung, Sprung zu einem Buchstaben.
 - **Anmeldeseite „Wer schaut heute?“:** Im Heimnetz zeigt die App die Konten als Kacheln vor
   einer Wand aus deinen Titeln. Von außen fragt sie nur nach Benutzername und Passwort.
 - **Darstellung:** Dunkel, OLED und Hell, vier Akzentfarben, und jede Titelseite färbt sich nach
-  ihrem Plakat. Auf Wunsch gelten die Einstellungen auf allen Geräten des Kontos.
+  ihrem Plakat. Kontobild, eigener Hintergrund für Startseite und Anmeldeseite, Servername,
+  Textgröße. Auf Wunsch gelten die Einstellungen auf allen Geräten des Kontos.
 - **Verwaltung:** Benutzer, Hintergrund-Aufgaben mit Fortschritt, tägliche Sicherung der
   Datenbank, Zurückspielen einer Sicherung aus der App.
 - **Handy, Tablet, Browser:** eigene Aufteilung für das Handy, für das Tablet hochkant und für

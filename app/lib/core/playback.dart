@@ -103,6 +103,7 @@ PlayRequest? requestFor(
   int? fileId,
   bool random = false,
   PlaybackChoice choice = const PlaybackChoice(),
+  Duration? startAt,
 }) {
   fileId ??= random ? null : choice.fileId;
   final items = title.isShow
@@ -125,6 +126,7 @@ PlayRequest? requestFor(
     // Ein Film spielt nur die gewählte Fassung, eine Serie läuft zur nächsten Folge weiter
     items: title.isShow ? items : [items[index]],
     index: title.isShow ? index : 0,
+    startAt: startAt,
     audio: choice.audio,
     subtitle: choice.subtitle,
     titleId: title.id,

@@ -38,9 +38,11 @@ class TitleActions {
   /// Der Trailer neben dem Film, sonst der im Netz; `null`: Es gibt keinen
   final Future<void> Function()? trailer;
 
-  /// Ohne Angabe geht es dort weiter, wo das Konto steht
-  final Future<void> Function({int? fileId, bool random}) play;
-  final Future<void> Function(bool seen, {int? season}) setSeen;
+  /// Ohne Angabe geht es dort weiter, wo das Konto steht; [fromStart]: von vorn
+  final Future<void> Function({int? fileId, bool random, bool fromStart}) play;
+
+  /// Der ganze Titel, eine Staffel oder eine Datei (eine Folge)
+  final Future<void> Function(bool seen, {int? season, int? fileId}) setSeen;
   final Future<void> Function(bool on) setWatchlist;
 }
 

@@ -136,15 +136,20 @@ fn german_age(v: &Value, kind: Kind) -> Option<i64> {
 
 fn people(state: &AppState, v: &Value) -> Vec<Person> {
     let mut out = Vec::new();
-    for creator in list(v, "created_by") {
-        out.extend(text(&creator, "name").map(|name| Person {
-            kind: "creator".into(),
-            name,
+    // Regie, Buch und Erfinder mit Bild und Nummer, damit auch zu ihnen Lebensdaten und
+    // Biografie gezeigt werden können
+    let crew_person = |kind: &str, c: &Value| {
+        Some(Person {
+            kind: kind.into(),
+            name: text(c, "name")?,
             role: None,
-            image: None,
+            image: image(state, "w185", c, "profile_path"),
             episodes: None,
-            tmdb_id: None,
-        }));
+            tmdb_id: id(c, "id"),
+        })
+    };
+    for creator in list(v, "created_by") {
+        out.extend(crew_person("creator", &creator));
     }
     let Some(credits) = v.get("credits") else {
         return out;
@@ -153,16 +158,8 @@ fn people(state: &AppState, v: &Value) -> Vec<Person> {
     let job = |kind: &str, wanted: &dyn Fn(&Value) -> bool, max: usize| -> Vec<Person> {
         crew.iter()
             .filter(|c| wanted(c))
-            .filter_map(|c| text(c, "name"))
+            .filter_map(|c| crew_person(kind, c))
             .take(max)
-            .map(|name| Person {
-                kind: kind.into(),
-                name,
-                role: None,
-                image: None,
-                episodes: None,
-                tmdb_id: None,
-            })
             .collect()
     };
     out.extend(job(

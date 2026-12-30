@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_settings.dart' show HomeRow;
 import '../core/media.dart';
+import '../core/models.dart' show Json;
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
@@ -119,11 +121,21 @@ class ForYou extends StatelessWidget {
             ],
           ),
         ),
-        // „Weiterschauen“ erscheint, sobald etwas angefangen ist
-        if (resume.isNotEmpty && context.app.settings.homeContinue)
-          _Continue(resume: resume, titles: titles, edge: edge, onPlay: onPlay),
-        FavoritesRow(titles: titles, edge: edge, onOpen: onOpen),
-        if (context.app.settings.homeMusic) HomeMusicRow(edge: edge),
+        HomeRows(
+          titles: titles,
+          edge: edge,
+          onOpen: onOpen,
+          onPlay: onPlay,
+          // „Weiterschauen“ erscheint, sobald etwas angefangen ist
+          continueRow: resume.isEmpty
+              ? null
+              : _Continue(
+                  resume: resume,
+                  titles: titles,
+                  edge: edge,
+                  onPlay: onPlay,
+                ),
+        ),
       ],
     );
   }
@@ -275,7 +287,7 @@ class ResumeRow extends StatelessWidget {
           final rest = Text(
             [
               if (r.episode case final episode?)
-                l.episodeLabel(r.season ?? 0, episode),
+                l.episodeLong(r.season ?? 0, episode),
               if (r.minutesLeft case final minutes?)
                 l.timeLeft(runtimeText(context, minutes)),
             ].join(' · '),
@@ -488,7 +500,7 @@ class _ContinuePageState extends State<ContinuePage> {
                     subtitle: Text(
                       [
                         if (r.episode case final episode?)
-                          l.episodeLabel(r.season ?? 0, episode),
+                          l.episodeLong(r.season ?? 0, episode),
                         if (r.minutesLeft case final minutes?)
                           l.timeLeft(runtimeText(context, minutes)),
                       ].join(' · '),
@@ -510,16 +522,22 @@ class _ContinuePageState extends State<ContinuePage> {
   }
 }
 
-/// „Favoriten“: die Titel mit Herz, als Reihe von Plakaten. Ohne Favoriten fehlt sie.
-class FavoritesRow extends StatelessWidget {
-  const FavoritesRow({
+/// Reihe von Plakaten mit Überschrift; leer zeigt sie nichts.
+class PosterRow extends StatelessWidget {
+  const PosterRow({
     super.key,
+    required this.heading,
     required this.titles,
     required this.edge,
     required this.onOpen,
+    this.hint,
     this.top = 36,
   });
 
+  final String heading;
+
+  /// Kleine Erklärung neben der Überschrift
+  final String? hint;
   final List<TitleSummary> titles;
   final double edge;
   final double top;
@@ -527,41 +545,196 @@ class FavoritesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final favorites = titles.where((t) => t.favorite).toList();
-    if (favorites.isEmpty) return const SizedBox.shrink();
+    if (titles.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(edge, top, edge, 14),
-          child: RowHeading(context.l.favorites),
+          child: RowHeading(
+            heading,
+            trailing: hint == null
+                ? null
+                : Text(
+                    hint!,
+                    style: TextStyle(fontSize: 13, color: context.skin.muted),
+                  ),
+          ),
         ),
         SizedBox(
           height: 180,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: edge),
-            itemCount: favorites.length,
+            itemCount: titles.length,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, i) => Semantics(
               button: true,
-              label: favorites[i].title,
+              label: titles[i].title,
               excludeSemantics: true,
               child: Material(
                 borderRadius: BorderRadius.circular(14),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => onOpen(favorites[i]),
-                  child: SizedBox(
-                    width: 120,
-                    child: PosterOrName(favorites[i]),
-                  ),
+                  onTap: () => onOpen(titles[i]),
+                  child: SizedBox(width: 120, child: PosterOrName(titles[i])),
                 ),
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Die Reihen unter „Heute für dich“ in der eingestellten Reihenfolge. Empfehlungen,
+/// „Als Nächstes“ und „Lange nicht geschaut“ kommen vom Server (`/recommendations`), nur
+/// aus der eigenen Sammlung; was dort genannt wird, hier in [titles] aber fehlt, fällt weg.
+class HomeRows extends StatefulWidget {
+  const HomeRows({
+    super.key,
+    required this.titles,
+    required this.edge,
+    required this.onOpen,
+    required this.onPlay,
+    required this.continueRow,
+    this.top = 36,
+    this.compact = false,
+  });
+
+  final List<TitleSummary> titles;
+  final double edge;
+  final double top;
+
+  /// Handy: Kacheln im Hochformat
+  final bool compact;
+  final ValueChanged<TitleSummary> onOpen;
+  final Future<void> Function(int titleId, {int? fileId}) onPlay;
+
+  /// „Weiterschauen“, wie die Seite es zeigt; `null`, solange nichts angefangen ist
+  final Widget? continueRow;
+
+  @override
+  State<HomeRows> createState() => _HomeRowsState();
+}
+
+class _HomeRowsState extends State<HomeRows> {
+  late final Future<Json> _data = context.app.session.api
+      .get<Json>('/recommendations')
+      .catchError((Object _) => <String, dynamic>{});
+
+  /// So viele neue Titel je Reihe
+  static const _newest = 20;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final titles = widget.titles;
+    final byId = {for (final t in titles) t.id: t};
+    List<TitleSummary> pick(Object? ids) => [
+      for (final id in ids as List? ?? const []) ?byId[id],
+    ];
+    List<TitleSummary> newest(bool shows) =>
+        (titles.where((t) => t.isShow == shows).toList()
+              ..sort((a, b) => b.addedAt.compareTo(a.addedAt)))
+            .take(_newest)
+            .toList();
+    Widget posters(String heading, List<TitleSummary> list, [String? hint]) =>
+        PosterRow(
+          heading: heading,
+          hint: hint,
+          titles: list,
+          edge: widget.edge,
+          top: widget.top,
+          onOpen: widget.onOpen,
+        );
+    return ListenableBuilder(
+      listenable: context.app.settings,
+      builder: (context, _) => FutureBuilder(
+        future: _data,
+        builder: (context, snap) {
+          final data = snap.data ?? const <String, dynamic>{};
+          final because = data['because'] as Json?;
+          final seed = byId[because?['title_id']];
+          final person = data['with_person'] as Json?;
+          final upNext = [
+            for (final j in data['up_next'] as List? ?? const [])
+              Resume.fromJson(j as Json),
+          ].where((r) => byId.containsKey(r.titleId)).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final row in context.app.settings.homeRows)
+                switch (row) {
+                  HomeRow.continueWatching =>
+                    widget.continueRow ?? const SizedBox.shrink(),
+                  HomeRow.upNext when upNext.isNotEmpty => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          widget.edge,
+                          widget.top,
+                          widget.edge,
+                          14,
+                        ),
+                        child: RowHeading(l.upNext),
+                      ),
+                      ResumeRow(
+                        resume: upNext,
+                        titles: titles,
+                        edge: widget.edge,
+                        compact: widget.compact,
+                        onPlay: widget.onPlay,
+                      ),
+                    ],
+                  ),
+                  HomeRow.recommendations => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (seed != null)
+                        posters(
+                          l.recBecause(seed.title),
+                          pick(because!['titles']),
+                          l.recBecauseHint,
+                        ),
+                      if (person != null)
+                        posters(
+                          l.recWith(person['name'] as String),
+                          pick(person['titles']),
+                          l.recWithHint,
+                        ),
+                    ],
+                  ),
+                  HomeRow.newMovies => posters(
+                    l.newIn(l.kindMovies),
+                    newest(false),
+                  ),
+                  HomeRow.newShows => posters(
+                    l.newIn(l.kindShows),
+                    newest(true),
+                  ),
+                  HomeRow.favorites => posters(
+                    l.favorites,
+                    titles.where((t) => t.favorite).toList(),
+                  ),
+                  HomeRow.watchlist => posters(
+                    l.navWatchlist,
+                    titles.where((t) => t.watchlist).toList(),
+                  ),
+                  HomeRow.stale => posters(
+                    l.recStale,
+                    pick(data['stale']),
+                    l.recStaleHint,
+                  ),
+                  HomeRow.music => HomeMusicRow(edge: widget.edge),
+                  HomeRow.upNext => const SizedBox.shrink(),
+                },
+            ],
+          );
+        },
+      ),
     );
   }
 }
