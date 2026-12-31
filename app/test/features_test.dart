@@ -1255,6 +1255,7 @@ void main() {
     await settle(tester);
     expect(server.sent.last.$2, '/tasks/enrich');
 
+    await tester.ensureVisible(find.text('Sicherung'));
     await tester.tap(find.text('Sicherung'));
     await settle(tester);
     expect(
@@ -1407,6 +1408,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  appTest('Kontomenü: klappt unter dem Profilbild auf, Esc schließt', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    final avatar = tester.getRect(find.byTooltip('Konto und Einstellungen'));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    // Unter dem Bild, die Leiste bleibt frei
+    expect(
+      tester.getRect(find.text('Einstellungen').last).top,
+      greaterThan(avatar.bottom),
+    );
+    expect(find.text('Verwalter'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.text('Verwalter'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   appTest('Automatischer Abgleich: Einstellung je Bibliothek', (tester) async {
     await open(tester, const Size(1440, 900));
     await tester.tap(find.byTooltip('Konto und Einstellungen'));
@@ -1437,7 +1458,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+  for (final size in [
+    const Size(1440, 900),
+    const Size(1024, 1366),
+    const Size(390, 844),
+  ]) {
     appTest(
       'Abgleich prüfen: Liste, Poster groß, Passt, ${size.width.round()}',
       (tester) async {

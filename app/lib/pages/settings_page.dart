@@ -4,6 +4,7 @@ import '../core/app_settings.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
+import '../widgets/profile_menu.dart';
 import '../widgets/setting_parts.dart';
 import 'auto_review_page.dart';
 import 'libraries_page.dart';
@@ -43,6 +44,24 @@ enum SettingsArea {
     tasks,
     backup,
   }.contains(this);
+
+  IconData get icon => switch (this) {
+    account => Icons.person_outline,
+    appearance => Icons.palette_outlined,
+    playback => Icons.play_circle_outline,
+    home => Icons.home_outlined,
+    more => Icons.more_horiz,
+    libraries => Icons.video_library_outlined,
+    sources => Icons.cloud_outlined,
+    matching => Icons.lock_outline,
+    review => Icons.fact_check_outlined,
+    users => Icons.group_outlined,
+    userDefaults => Icons.person_add_alt,
+    loginPage => Icons.login,
+    tasks => Icons.autorenew,
+    backup => Icons.backup_outlined,
+    about => Icons.info_outline,
+  };
 
   Widget get panel => switch (this) {
     account => const AccountPanel(),
@@ -103,20 +122,24 @@ class _SettingsPageState extends State<SettingsPage> {
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: 300,
-                      decoration: BoxDecoration(
-                        border: Border(
-                          right: BorderSide(
+                    // Die Leiste als eigene Karte (Entwurf ES-2)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(16, 16, 0, 16 + under),
+                      child: Container(
+                        width: 300,
+                        decoration: BoxDecoration(
+                          color: skin.panel,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
                             color: skin.text.withValues(alpha: .07),
                           ),
                         ),
-                      ),
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(18, 28, 18, 28 + under),
-                        child: _Areas(
-                          selected: _area,
-                          onSelect: (a) => _select(a, wide: true),
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(12, 20, 12, 20),
+                          child: _Areas(
+                            selected: _area,
+                            onSelect: (a) => _select(a, wide: true),
+                          ),
                         ),
                       ),
                     ),
@@ -214,8 +237,10 @@ class _Back extends StatelessWidget {
   }
 }
 
-/// Die Liste der Bereiche. Was nur der Verwalter darf, sehen andere Konten nicht.
-class _Areas extends StatelessWidget {
+/// Die Liste der Bereiche. Was nur der Verwalter darf, sehen andere Konten nicht. Breit
+/// stehen die Gruppen in Kästen und der gewählte Bereich ist orange (ES-2); schmal ist jede
+/// Gruppe eine Liste mit Symbolkacheln und Pfeil (ES-3).
+class _Areas extends StatefulWidget {
   const _Areas({
     required this.selected,
     required this.onSelect,
@@ -227,37 +252,88 @@ class _Areas extends StatelessWidget {
   final ValueChanged<SettingsArea> onSelect;
 
   @override
+  State<_Areas> createState() => _AreasState();
+}
+
+class _AreasState extends State<_Areas> {
+  late final bool _admin = context.app.session.user?.isAdmin ?? false;
+
+  /// Offene Titel in „Abgleich prüfen“, einmal beim Öffnen geholt
+  late final Future<int>? _review = _admin ? reviewCount(context) : null;
+
+  @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final admin = context.app.session.user?.isAdmin ?? false;
-    Widget area(SettingsArea area, String label) => area.adminOnly && !admin
-        ? const SizedBox.shrink()
-        : _Area(label, selected: area == selected, onTap: () => onSelect(area));
+    final skin = context.skin;
+    final list = !widget.showBack;
+    List<(SettingsArea, String)> visible(List<(SettingsArea, String)> all) => [
+      for (final a in all)
+        if (!a.$1.adminOnly || _admin) a,
+    ];
+    final groups = [
+      (
+        l.sectionPersonal,
+        visible([
+          (SettingsArea.account, l.navAccount),
+          (SettingsArea.appearance, l.appearance),
+          (SettingsArea.playback, l.playback),
+          (SettingsArea.home, l.navCustomizeHome),
+          (SettingsArea.more, l.navMore),
+        ]),
+      ),
+      (
+        l.sectionLibrary,
+        visible([
+          (SettingsArea.libraries, l.menuLibraries),
+          (SettingsArea.sources, l.navMetadataSources),
+          (SettingsArea.matching, l.navMatching),
+          (SettingsArea.review, l.reviewTitle),
+        ]),
+      ),
+      (
+        l.sectionServer,
+        visible([
+          (SettingsArea.users, l.navUsers),
+          (SettingsArea.userDefaults, l.navUserDefaults),
+          // Nicht im Entwurf: Die Einstellungen der Anmeldeseite brauchen einen Platz
+          (SettingsArea.loginPage, l.loginSettingsTitle),
+          (SettingsArea.tasks, l.navTasks),
+          (SettingsArea.backup, l.navBackup),
+          (SettingsArea.about, l.navAbout),
+        ]),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showBack) ...[const _Back(), const SizedBox(height: 14)],
-        _Section(l.sectionPersonal),
-        area(SettingsArea.account, l.navAccount),
-        area(SettingsArea.appearance, l.appearance),
-        area(SettingsArea.playback, l.playback),
-        area(SettingsArea.home, l.navCustomizeHome),
-        area(SettingsArea.more, l.navMore),
-        if (admin) ...[
-          _Section(l.sectionLibrary),
-          area(SettingsArea.libraries, l.menuLibraries),
-          area(SettingsArea.sources, l.navMetadataSources),
-          area(SettingsArea.matching, l.navMatching),
-          area(SettingsArea.review, l.reviewTitle),
-        ],
-        _Section(l.sectionServer),
-        area(SettingsArea.users, l.navUsers),
-        area(SettingsArea.userDefaults, l.navUserDefaults),
-        // Nicht im Entwurf: Die Einstellungen der Anmeldeseite brauchen einen Platz
-        area(SettingsArea.loginPage, l.loginSettingsTitle),
-        area(SettingsArea.tasks, l.navTasks),
-        area(SettingsArea.backup, l.navBackup),
-        area(SettingsArea.about, l.navAbout),
+        if (widget.showBack) ...[const _Back(), const SizedBox(height: 4)],
+        for (final (title, areas) in groups)
+          if (areas.isNotEmpty) ...[
+            _Section(title),
+            Container(
+              padding: EdgeInsets.all(list ? 0 : 6),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: skin.text.withValues(alpha: list ? .05 : .04),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, (area, label)) in areas.indexed)
+                    _Area(
+                      label,
+                      icon: area.icon,
+                      selected: !list && area == widget.selected,
+                      list: list,
+                      last: i == areas.length - 1,
+                      badge: area == SettingsArea.review ? _review : null,
+                      onTap: () => widget.onSelect(area),
+                    ),
+                ],
+              ),
+            ),
+          ],
       ],
     );
   }
@@ -270,13 +346,13 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(10, 18, 10, 6),
+    padding: const EdgeInsets.fromLTRB(12, 18, 12, 6),
     child: Text(
       text.toUpperCase(),
       style: TextStyle(
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: FontWeight.w800,
-        letterSpacing: 1.2,
+        letterSpacing: 1.3,
         color: context.skin.muted,
       ),
     ),
@@ -284,32 +360,102 @@ class _Section extends StatelessWidget {
 }
 
 class _Area extends StatelessWidget {
-  const _Area(this.label, {required this.selected, required this.onTap});
+  const _Area(
+    this.label, {
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.list = false,
+    this.last = false,
+    this.badge,
+  });
 
   final String label;
+  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Schmal: Zeile mit Symbolkachel, Trennlinie und Pfeil
+  final bool list;
+  final bool last;
+  final Future<int>? badge;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final count = badge == null
+        ? const SizedBox.shrink()
+        : FutureBuilder(
+            future: badge,
+            builder: (context, snapshot) => switch (snapshot.data) {
+              final n? when n > 0 => CountBadge(n, inverted: selected),
+              _ => const SizedBox.shrink(),
+            },
+          );
+    if (list) {
+      return InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            border: last
+                ? null
+                : Border(
+                    bottom: BorderSide(color: skin.text.withValues(alpha: .07)),
+                  ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: skin.accent.withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: skin.accent),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(label, style: const TextStyle(fontSize: 15)),
+              ),
+              count,
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right, color: skin.muted),
+            ],
+          ),
+        ),
+      );
+    }
+    final fg = selected ? skin.onFill : skin.body;
     return Material(
-      color: selected ? skin.text.withValues(alpha: .09) : Colors.transparent,
+      color: selected ? skin.fill : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Container(
-          height: 42,
-          alignment: Alignment.centerLeft,
+          height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? skin.text : skin.body,
-            ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: selected ? skin.onFill : skin.muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: fg,
+                  ),
+                ),
+              ),
+              count,
+            ],
           ),
         ),
       ),

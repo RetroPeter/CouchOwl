@@ -111,7 +111,6 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
     final items = [
       for (final i in (data?['items'] as List?) ?? const []) i as Json,
     ];
-    final phone = MediaQuery.sizeOf(context).width < 700;
     final libraries = _libraries ?? const <Library>[];
     final tabs = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -139,115 +138,130 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
         ],
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    // Karten, sobald der Platz neben der Seitenleiste für eine Zeile nicht reicht
+    return LayoutBuilder(
+      builder: (context, box) {
+        final phone = box.maxWidth < 820;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Flexible(
-              child: Text(
-                l.reviewTitle,
-                style: const TextStyle(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.7,
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    l.reviewTitle,
+                    style: const TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.7,
+                    ),
+                  ),
                 ),
-              ),
+                if (count(_Tab.unsure) + count(_Tab.none) case final open
+                    when open > 0) ...[
+                  const SizedBox(width: 14),
+                  Container(
+                    height: 26,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    decoration: ShapeDecoration(
+                      color: skin.fill,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      '$open',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: skin.onFill,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            if (count(_Tab.unsure) + count(_Tab.none) case final open
-                when open > 0) ...[
-              const SizedBox(width: 14),
-              Container(
-                height: 26,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(
-                  color: skin.fill,
-                  shape: const StadiumBorder(),
-                ),
-                child: Text(
-                  '$open',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: skin.onFill,
+            const SizedBox(height: 6),
+            Text(
+              l.reviewIntro,
+              style: TextStyle(fontSize: 15, color: skin.muted),
+            ),
+            const SizedBox(height: 26),
+            if (libraries.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: DropdownButton<int?>(
+                    value: _library,
+                    dropdownColor: skin.panel,
+                    items: [
+                      DropdownMenuItem(child: Text(l.reviewAllLibraries)),
+                      for (final lib in libraries)
+                        DropdownMenuItem(value: lib.id, child: Text(lib.name)),
+                    ],
+                    onChanged: (v) {
+                      setState(() {
+                        _library = v;
+                        _data = null;
+                      });
+                      _load();
+                    },
                   ),
                 ),
               ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(l.reviewIntro, style: TextStyle(fontSize: 15, color: skin.muted)),
-        const SizedBox(height: 26),
-        if (libraries.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: DropdownButton<int?>(
-                value: _library,
-                dropdownColor: skin.panel,
-                items: [
-                  DropdownMenuItem(child: Text(l.reviewAllLibraries)),
-                  for (final lib in libraries)
-                    DropdownMenuItem(value: lib.id, child: Text(lib.name)),
-                ],
-                onChanged: (v) {
-                  setState(() {
-                    _library = v;
-                    _data = null;
-                  });
-                  _load();
-                },
-              ),
-            ),
-          ),
-        tabs,
-        const SizedBox(height: 16),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(_error!, style: const TextStyle(color: Skin.danger)),
-          ),
-        if (data == null && _error == null)
-          const Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (items.isEmpty)
-          Text(l.reviewEmpty, style: TextStyle(color: skin.muted))
-        else if (phone)
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _Card(
-                item,
-                tab: _tab,
-                busy: _busy.contains(item['title_id']),
-                onAccept: _accept,
-                onChoose: _choose,
-                onNever: _never,
-              ),
-            )
-        else
-          SettingCard(
-            children: [
-              for (final (i, item) in items.indexed)
-                _Row(
-                  item,
-                  tab: _tab,
-                  last: i == items.length - 1,
-                  busy: _busy.contains(item['title_id']),
-                  onAccept: _accept,
-                  onChoose: _choose,
-                  onNever: _never,
+            tabs,
+            const SizedBox(height: 16),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Skin.danger),
                 ),
-            ],
-          ),
-        const SizedBox(height: 12),
-        Text(l.reviewFoot, style: TextStyle(fontSize: 12, color: skin.muted)),
-      ],
+              ),
+            if (data == null && _error == null)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (items.isEmpty)
+              Text(l.reviewEmpty, style: TextStyle(color: skin.muted))
+            else if (phone)
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _Card(
+                    item,
+                    tab: _tab,
+                    busy: _busy.contains(item['title_id']),
+                    onAccept: _accept,
+                    onChoose: _choose,
+                    onNever: _never,
+                  ),
+                )
+            else
+              SettingCard(
+                children: [
+                  for (final (i, item) in items.indexed)
+                    _Row(
+                      item,
+                      tab: _tab,
+                      last: i == items.length - 1,
+                      busy: _busy.contains(item['title_id']),
+                      onAccept: _accept,
+                      onChoose: _choose,
+                      onNever: _never,
+                    ),
+                ],
+              ),
+            const SizedBox(height: 12),
+            Text(
+              l.reviewFoot,
+              style: TextStyle(fontSize: 12, color: skin.muted),
+            ),
+          ],
+        );
+      },
     );
   }
 }

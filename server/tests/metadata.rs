@@ -1038,7 +1038,14 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
     collection(&dir.path().join("media"));
     let ctx = ctx_with(dir, &base).await;
     let admin = admin_token(&ctx).await;
-    library(&ctx, &admin, "Serien", "shows").await;
+    let shows = library(&ctx, &admin, "Serien", "shows").await;
+    // Der Abgleich im Hintergrund würde der zweiten Serie je nach Zeitpunkt Angaben
+    // ergänzen; hier geht es um NFO, Aufräumen und Suche
+    let auto = format!("/api/v1/libraries/{shows}/auto-match");
+    let (_, mut settings) = call(&ctx, "GET", &auto, Some(&admin), None).await;
+    settings["enabled"] = json!(false);
+    let (s, v) = call(&ctx, "PUT", &auto, Some(&admin), Some(settings)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
     let show = title_id(&ctx, &admin, "Akte X - Die unheimlichen Fälle des FBI").await;
     let uri = format!("/api/v1/titles/{show}");
     let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;

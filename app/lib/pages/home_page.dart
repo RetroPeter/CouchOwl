@@ -10,8 +10,8 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import '../widgets/profile_menu.dart';
 import 'home_phone.dart';
-import 'account_avatar.dart' show UserAvatar;
 import 'downloads_page.dart';
 import '../core/downloads.dart';
 import 'settings_home.dart' show HomeBackdrop;
@@ -246,34 +246,52 @@ class _HomePageState extends State<HomePage> {
       10.0,
       26.0,
     );
-    final profile = _ProfileMenu(
+    final profile = ProfileMenu(
       size: phone ? 40 : 46,
       user: user,
-      items: [
+      entries: [
         // Auf dem Handy hat die Merkliste keinen Platz in der Leiste unten
-        if (phone) (l.navWatchlist, () => select(_watchlist)),
+        if (phone)
+          ProfileEntry(
+            Icons.bookmark_border,
+            l.navWatchlist,
+            () => select(_watchlist),
+          ),
         if (phone && Downloads.instance.supported)
-          (l.downloads, () => _open(const DownloadsPage())),
-        (l.settings, () => _open(const SettingsPage())),
+          ProfileEntry(
+            Icons.download_outlined,
+            l.downloads,
+            () => _open(const DownloadsPage()),
+          ),
+        ProfileEntry(
+          Icons.settings_outlined,
+          l.settings,
+          () => _open(const SettingsPage()),
+        ),
         if (user.isAdmin) ...[
-          (
+          ProfileEntry(
+            Icons.video_library_outlined,
             l.menuLibraries,
             () => _open(const SettingsAreaPage(SettingsArea.libraries)),
           ),
-          (
+          ProfileEntry(
+            Icons.fact_check_outlined,
+            l.reviewTitle,
+            () => _open(const SettingsAreaPage(SettingsArea.review)),
+            badge: () => reviewCount(context),
+          ),
+          ProfileEntry(
+            Icons.login,
             l.loginSettingsTitle,
             () => _open(const SettingsAreaPage(SettingsArea.loginPage)),
           ),
         ],
-        (
-          l.logout,
-          () {
-            ApiImage.clear();
-            context.app.settings.detach();
-            MusicPlayer.instance.stop();
-            session.logout();
-          },
-        ),
+        ProfileEntry(Icons.logout, l.logout, () {
+          ApiImage.clear();
+          context.app.settings.detach();
+          MusicPlayer.instance.stop();
+          session.logout();
+        }, danger: true),
       ],
     );
     final tabs = PillTabs(
@@ -664,33 +682,6 @@ class _SearchField extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ProfileMenu extends StatelessWidget {
-  const _ProfileMenu({
-    required this.user,
-    required this.items,
-    required this.size,
-  });
-
-  final double size;
-  final User user;
-  final List<(String, VoidCallback)> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return PopupMenuButton<VoidCallback>(
-      tooltip: context.l.menuAccount,
-      onSelected: (action) => action(),
-      color: skin.panel,
-      itemBuilder: (_) => [
-        for (final (label, action) in items)
-          PopupMenuItem(value: action, child: Text(label)),
-      ],
-      child: UserAvatar(user, size: size),
     );
   }
 }
