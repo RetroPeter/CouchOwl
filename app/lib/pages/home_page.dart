@@ -356,6 +356,9 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         CustomScrollView(
                           controller: _scroll,
+                          // Vorladen: Kacheln etwa zwei Reihen unterhalb des Bildschirms
+                          // entstehen schon, ihre Plakate laden vorab
+                          cacheExtent: 800,
                           slivers: [
                             if (!phone)
                               box(

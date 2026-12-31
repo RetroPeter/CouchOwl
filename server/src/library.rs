@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 
 /// So lange bleibt ein nicht mehr gefundener Titel erhalten (Merkliste, Fortschritt).
 const KEEP_MISSING_SECS: i64 = 7 * 86_400;
-/// So viele nicht erkannte Dateien nennt der Bericht beim Namen
-const REPORT_NAMES: usize = 50;
+/// So viele übergangene Einträge merkt sich der Server mit Pfad und Grund
+const SKIPPED_KEPT: usize = 10_000;
 
 /// Stand des Einlesens, liegt als JSON an der Bibliothek.
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
@@ -25,9 +25,9 @@ pub struct ScanReport {
     pub finished: Option<i64>,
     pub titles: i64,
     pub files: i64,
-    /// Videodateien ohne erkennbaren Titel oder ohne Staffel und Folge
+    /// Übergangene Ordner und Dateien; die Liste mit Gründen liefert
+    /// `GET /libraries/<id>/skipped`
     pub unrecognized: i64,
-    pub unrecognized_names: Vec<String>,
     /// Ohne `ffprobe` fehlen Laufzeit, Auflösung, Ton und Untertitel
     pub ffprobe: bool,
     /// `library_not_found`, `library_empty`
@@ -91,6 +91,10 @@ pub async fn run(state: &AppState, library: i64) -> ScanReport {
     report.finished = Some(now());
     // Neue Plakate gleich in den Kachelgrößen bereitlegen; läuft sie schon, reicht das
     crate::routes::tasks::start(state, crate::routes::tasks::THUMBS);
+    // Neue Titel abgleichen; läuft er schon, nimmt er sie in einer weiteren Runde mit
+    if report.error.is_none() {
+        crate::routes::tasks::start(state, crate::routes::tasks::AUTO);
+    }
     if let Err(e) = save_report(&state.db, library, &report).await {
         tracing::error!("Bericht des Einlesens nicht gespeichert: {e:?}");
     }
@@ -122,6 +126,15 @@ async fn scan_library(state: &AppState, library: i64) -> Result<ScanReport, &'st
         // Ordner weg oder nicht lesbar: nichts anfassen
         .map_err(|_| "library_not_found")?;
 
+    // Auch wenn das Einlesen gleich abbricht, soll zu sehen sein, was übergangen wurde
+    let skipped: Vec<_> = found.skipped.iter().take(SKIPPED_KEPT).collect();
+    sqlx::query("UPDATE libraries SET skipped = ? WHERE id = ?")
+        .bind(sqlx::types::Json(skipped))
+        .bind(library)
+        .execute(db)
+        .await
+        .map_err(|_| DB)?;
+
     // Ein nicht eingehängtes Laufwerk sieht aus wie ein leerer Ordner. Dann bleibt alles,
     // wie es ist, statt die ganze Bibliothek als verschwunden zu führen.
     let known: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM titles WHERE library_id = ?")
@@ -137,13 +150,7 @@ async fn scan_library(state: &AppState, library: i64) -> Result<ScanReport, &'st
         started,
         titles: found.titles.len() as i64,
         files: found.titles.iter().map(|t| t.files.len() as i64).sum(),
-        unrecognized: found.unrecognized.len() as i64,
-        unrecognized_names: found
-            .unrecognized
-            .iter()
-            .take(REPORT_NAMES)
-            .cloned()
-            .collect(),
+        unrecognized: found.skipped.len() as i64,
         ..Default::default()
     };
     store(db, library, kind, &root, found).await.map_err(|e| {
@@ -367,10 +374,11 @@ async fn store_title(
     );
     let (id, nfo_mtime, sidecar_mtime, locked): Known = sqlx::query_as(
         "INSERT INTO titles (library_id, kind, folder, title, year, tmdb_id, imdb_id, tvdb_id,
-                             poster, backdrop, added_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             poster, backdrop, logo, added_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(library_id, folder) DO UPDATE SET
-           poster = excluded.poster, backdrop = excluded.backdrop, missing_since = NULL,
+           poster = excluded.poster, backdrop = excluded.backdrop, logo = excluded.logo,
+           missing_since = NULL,
            tmdb_id = COALESCE(excluded.tmdb_id, tmdb_id),
            imdb_id = COALESCE(excluded.imdb_id, imdb_id),
            tvdb_id = COALESCE(excluded.tvdb_id, tvdb_id)
@@ -386,6 +394,7 @@ async fn store_title(
     .bind(&title.tvdb_id)
     .bind(&title.poster)
     .bind(&title.backdrop)
+    .bind(&title.logo)
     .bind(now())
     .fetch_one(&mut **tx)
     .await?;

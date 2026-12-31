@@ -21,6 +21,45 @@ String pictureLanguage(BuildContext context, Json picture) =>
 String pictureSource(Json picture) =>
     picture['source'] == 'tvdb' ? 'TheTVDB' : 'TMDB';
 
+/// Seitenverhältnis der Kacheln für Logos (sie sind meist etwa 2,5-mal so breit wie hoch)
+const logoRatio = 2.4;
+
+/// Ein Logo auf Karos: So sieht man, wo es durchsichtig ist.
+class LogoOnChecker extends StatelessWidget {
+  const LogoOnChecker(this.path, {super.key});
+
+  final String path;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _Checker(),
+    child: Padding(
+      padding: const EdgeInsets.all(10),
+      child: ApiImage(path, fit: BoxFit.contain),
+    ),
+  );
+}
+
+class _Checker extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const cell = 8.0;
+    final dark = Paint()..color = const Color(0xFF1F2024);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF2A2B30),
+    );
+    for (var y = 0; y * cell < size.height; y++) {
+      for (var x = y.isEven ? 0 : 1; x * cell < size.width; x += 2) {
+        canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell, cell), dark);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Checker old) => false;
+}
+
 /// Eine Kachel der Bildauswahl: das Bild, darunter eine oder zwei Zeilen.
 class PictureTile extends StatelessWidget {
   const PictureTile({
@@ -123,6 +162,7 @@ class PictureChoice extends StatelessWidget {
     required this.picked,
     required this.wide,
     required this.backdrop,
+    this.logo = false,
     required this.error,
     required this.onApply,
     required this.onCancel,
@@ -135,6 +175,7 @@ class PictureChoice extends StatelessWidget {
   final Json? picked;
   final bool wide;
   final bool backdrop;
+  final bool logo;
   final String? error;
   final VoidCallback? onApply;
   final VoidCallback? onCancel;
@@ -144,7 +185,7 @@ class PictureChoice extends StatelessWidget {
     final l = context.l;
     final skin = context.skin;
     final picked = this.picked;
-    final ratio = backdrop ? 16 / 9 : 2 / 3;
+    final ratio = logo ? logoRatio : (backdrop ? 16 / 9 : 2 / 3);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -157,12 +198,14 @@ class PictureChoice extends StatelessWidget {
           if (picked != null)
             Center(
               child: SizedBox(
-                width: backdrop ? 280 : 200,
+                width: backdrop || logo ? 280 : 200,
                 child: AspectRatio(
                   aspectRatio: ratio,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
-                    child: ApiImage(picturePreview(picked)),
+                    child: logo
+                        ? LogoOnChecker(picturePreview(picked))
+                        : ApiImage(picturePreview(picked)),
                   ),
                 ),
               ),
@@ -227,7 +270,11 @@ class PictureChoice extends StatelessWidget {
         if (wide) const Spacer() else const SizedBox(height: 12),
         FilledButton(
           onPressed: onApply,
-          child: Text(backdrop ? l.picturesApplyBackdrop : l.picturesApply),
+          child: Text(
+            logo
+                ? l.picturesApplyLogo
+                : (backdrop ? l.picturesApplyBackdrop : l.picturesApply),
+          ),
         ),
         const SizedBox(height: 8),
         OutlinedButton(

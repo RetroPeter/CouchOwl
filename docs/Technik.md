@@ -279,6 +279,41 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   Benachrichtigung, das X an der Musikleiste und „Musik beenden“ in „Jetzt läuft“ beenden die
   Musik.
 
+## Nach 0.1.0
+
+- **Erkennung (`scan.rs`):** Filmordner ohne Video werden bis zu drei Ebenen tief durchsucht
+  (Sammlungen); DVD- und Blu-ray-Ordner (`VIDEO_TS`, `BDMV`) bleiben außen vor. Mehrere Videos
+  in einem Ordner sind Fassungen, wenn alle mit dem Ordnernamen beginnen, sonst eigene Filme;
+  Teile (`cd1`, `part2` …) bleiben ein Titel. Alles Übergangene steht mit Grund in
+  `libraries.skipped` (Migration 0016, höchstens 10 000) und unter `GET /libraries/{id}/skipped`.
+- **Automatischer Abgleich (`meta/auto.rs`):** Aufgabe `auto_match`, startet nach jedem
+  Einlesen und nimmt in weiteren Runden mit, was währenddessen dazukommt. Einstellungen je
+  Bibliothek in `libraries.auto_match` (JSON, Migration 0017). Mit Nummer aus der NFO ohne
+  Suche; sonst TMDB, bei Serien danach TheTVDB. Punkte: Titel gleich 40 / ähnlich 20, Jahr 25
+  / ±1 10, Originaltitel 15, Laufzeit ±5 Min. bzw. gleiche Zahl der Staffeln 10. Übernommen
+  wird nur über dem Mindestwert und mit Vorsprung vor dem zweiten Treffer, und nur in leere
+  Felder (`only_empty`); gesperrte Felder, `matched_at` und `auto_never` schützen. Sonst ein
+  Eintrag in `auto_review` (Grund `close`, `no_year`, `below_min`, `none`). Von Hand gestartet,
+  prüft die Aufgabe auch die Prüfliste neu.
+- **Logos:** `titles.logo` (Datei `logo`/`clearlogo` neben dem Titel) und `titles.logo_dl`;
+  TMDB `images.logos` (SVG als PNG), TheTVDB ClearLogo (Art 23/25). Ausgeliefert unverkleinert
+  (`/titles/{id}/logo`), weil die JPG-Fassungen keine Durchsicht kennen. Entfernen sperrt das
+  Feld; dann gilt auch die Datei neben dem Titel nicht.
+- **Musik (`music.rs`):** Sampler-Kennzeichen (`compilation`/`TCMP`) und Ordner, deren Alben
+  meist „Künstler - Album (Jahr)“ heißen (Sammelordner), ergeben „Verschiedene Interpreten“.
+  Stücke ohne Albumkünstler im selben Ordner mit gleichem Albumnamen werden ein Album
+  (`tracks.own_album_artist`, Migration 0018, die alle Stücke einmal neu lesen lässt).
+- **Für dich gemischt (`routes/mixes.rs`):** `track_plays` je Konto (die App meldet ein Stück ab
+  30 s oder der Hälfte). Mischungen Genre, oft gehört (90 Tage), lange nicht gehört (seit 60
+  Tagen), noch nie gehört; je höchstens 50 Stücke, ab 10 angeboten, Reihenfolge je Tag.
+- **Bild-Ablage der App (`image_store.dart`):** Dateien im Cache-Ordner der App bzw. Cache
+  Storage im Browser, Verzeichnis mit Größe, letzter Nutzung, ETag und Last-Modified.
+  Angezeigt wird sofort; im Hintergrund fragt die App mit `If-None-Match`/`If-Modified-Since`
+  nach. Grenze 0/256/512/1024/2048 MB, Vorgabe 512. Im Arbeitsspeicher höchstens 2000 Bilder
+  oder 200 MB. Die Bibliothek baut Kacheln 800 Punkte unterhalb des Bildschirms vorab.
+- **Sprachen:** Die App nimmt jede Datei `app_<code>.arb` als Sprache; die Server-Liste
+  `meta::LANGUAGES` ordnet Kürzel, TMDB- und TheTVDB-Sprache zu.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

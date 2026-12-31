@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../core/texts.dart';
 import 'player_panels.dart';
@@ -18,10 +19,11 @@ const playerRates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
 /// „1×“, „1,25×“
 String rateName(BuildContext context, double rate) {
-  final text = rate == rate.roundToDouble()
-      ? rate.toStringAsFixed(0)
-      : rate.toString();
-  return '${Localizations.localeOf(context).languageCode == 'de' ? text.replaceAll('.', ',') : text}×';
+  // Dezimalzeichen der Sprache: „1,25×“ auf Deutsch, „1.25×“ auf Englisch
+  final number = NumberFormat.decimalPattern(
+    Localizations.localeOf(context).toString(),
+  ).format(rate);
+  return '$number×';
 }
 
 String fitName(BuildContext context, PlayerFit fit) => switch (fit) {

@@ -5,6 +5,7 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
+import 'auto_review_page.dart';
 import 'libraries_page.dart';
 import 'login_settings_page.dart';
 import 'settings_admin.dart';
@@ -22,6 +23,7 @@ enum SettingsArea {
   libraries,
   sources,
   matching,
+  review,
   users,
   userDefaults,
   loginPage,
@@ -34,6 +36,7 @@ enum SettingsArea {
     libraries,
     sources,
     matching,
+    review,
     users,
     userDefaults,
     loginPage,
@@ -50,6 +53,7 @@ enum SettingsArea {
     userDefaults => const UserDefaultsPanel(),
     sources => const SourcesPanel(),
     matching => const MatchingPanel(),
+    review => const AutoReviewPanel(),
     users => const UsersPanel(),
     tasks => const TasksPanel(),
     backup => const BackupPanel(),
@@ -244,6 +248,7 @@ class _Areas extends StatelessWidget {
           area(SettingsArea.libraries, l.menuLibraries),
           area(SettingsArea.sources, l.navMetadataSources),
           area(SettingsArea.matching, l.navMatching),
+          area(SettingsArea.review, l.reviewTitle),
         ],
         _Section(l.sectionServer),
         area(SettingsArea.users, l.navUsers),

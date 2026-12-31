@@ -85,6 +85,17 @@ pub fn app(state: state::AppState) -> Router {
         .route("/libraries/folders", get(libraries::folders))
         .route("/libraries/{id}", delete(libraries::delete))
         .route("/libraries/{id}/scan", post(libraries::scan))
+        .route("/libraries/{id}/skipped", get(libraries::skipped))
+        .route(
+            "/libraries/{id}/auto-match",
+            get(routes::auto_match::get_settings).put(routes::auto_match::put_settings),
+        )
+        .route("/auto-match/review", get(routes::auto_match::review))
+        .route(
+            "/auto-match/review/{title}/accept",
+            post(routes::auto_match::accept),
+        )
+        .route("/titles/{id}/auto-never", put(routes::auto_match::never))
         .route("/titles", get(titles::list))
         .route(
             "/titles/{id}",
@@ -143,6 +154,10 @@ pub fn app(state: state::AppState) -> Router {
         .route("/backups/{name}/restore", post(backups::restore))
         .route("/titles/{id}/poster", get(titles::poster))
         .route("/titles/{id}/backdrop", get(titles::backdrop))
+        .route(
+            "/titles/{id}/logo",
+            get(titles::logo).delete(routes::pictures::remove_logo),
+        )
         .route("/episodes/{id}/thumb", get(titles::episode_thumb))
         .route("/files/{id}/stream", get(titles::stream))
         .route("/files/{id}/download", get(routes::download::file))
@@ -166,6 +181,9 @@ pub fn app(state: state::AppState) -> Router {
         )
         .route("/tracks/{id}/lyrics", get(routes::music::lyrics))
         .route("/music/favorites", get(routes::lists::favorite_tracks))
+        .route("/music/mixes", get(routes::mixes::list))
+        .route("/music/mixes/{kind}", get(routes::mixes::one))
+        .route("/tracks/{id}/played", post(routes::mixes::played))
         .route(
             "/music/playlists",
             get(routes::lists::playlists).post(routes::lists::create_playlist),

@@ -8,6 +8,7 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
+import 'auto_match_page.dart';
 
 /// Verwalter: Bibliotheken anlegen, neu einlesen, entfernen. Ein Bereich der Einstellungen.
 class LibrariesPanel extends StatefulWidget {
@@ -225,11 +226,28 @@ class _LibraryLine extends StatelessWidget {
                     style: muted.copyWith(color: skin.body),
                   ),
                   if (scan.unrecognized > 0)
-                    Tooltip(
-                      message: scan.unrecognizedNames.join('\n'),
-                      child: Text(
-                        l.scanUnrecognized(scan.unrecognized),
-                        style: muted,
+                    InkWell(
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => _SkippedDialog(library),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l.scanUnrecognized(scan.unrecognized),
+                              style: muted.copyWith(
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: skin.muted,
+                          ),
+                        ],
                       ),
                     ),
                   if (!scan.ffprobe) Text(l.scanNoFfprobe, style: muted),
@@ -237,6 +255,13 @@ class _LibraryLine extends StatelessWidget {
               ],
             ),
           ),
+          // Musik hat keinen Abgleich mit dem Netz
+          if (library.kind != 'music')
+            IconButton(
+              tooltip: l.libraryEdit,
+              onPressed: () => openLibraryEdit(context, library),
+              icon: const Icon(Icons.tune, size: 20),
+            ),
           IconButton(
             tooltip: l.libraryScan,
             onPressed: scan.running ? null : onScan,
@@ -249,6 +274,71 @@ class _LibraryLine extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Alles, was das letzte Einlesen übergangen hat, mit Grund
+class _SkippedDialog extends StatelessWidget {
+  const _SkippedDialog(this.library);
+
+  final Library library;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final list = context.app.session.api.get<List<dynamic>>(
+      '/libraries/${library.id}/skipped',
+    );
+    return AlertDialog(
+      title: Text(l.skippedTitle(library.name)),
+      content: SizedBox(
+        width: 640,
+        height: 480,
+        child: FutureBuilder(
+          future: list,
+          builder: (context, snapshot) {
+            final items = snapshot.data;
+            if (snapshot.hasError) return Text(l.scanErrorOther);
+            if (items == null) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            return ListView.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const Divider(height: 16),
+              itemBuilder: (context, i) {
+                final item = items[i] as Json;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectableText(
+                      item['path'] as String? ?? '',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(switch (item['reason']) {
+                      'unreadable' => l.skipUnreadable,
+                      'bad_name' => l.skipBadName,
+                      'no_video' => l.skipNoVideo,
+                      'disc' => l.skipDisc,
+                      'too_deep' => l.skipTooDeep,
+                      'loose_file' => l.skipLooseFile,
+                      _ => l.skipNoEpisode,
+                    }, style: TextStyle(fontSize: 12, color: skin.muted)),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.close),
+        ),
+      ],
     );
   }
 }

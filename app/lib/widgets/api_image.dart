@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart' show ResponseType;
 import 'package:flutter/material.dart';
 
-import '../core/api_exception.dart';
+import '../core/api.dart';
+import '../core/image_store.dart';
 import '../core/scope.dart';
 import '../theme/skin.dart';
 
@@ -19,20 +20,31 @@ class ApiImage extends StatefulWidget {
     this.path, {
     super.key,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+    this.imageHeight,
     this.fallback,
   });
 
   /// Pfad unter `/api/v1`, z. B. `/titles/3/poster`
   final String path;
   final BoxFit fit;
+  final AlignmentGeometry alignment;
+
+  /// Feste Höhe des Bilds (die Breite folgt dem Seitenverhältnis); gilt nicht für [fallback]
+  final double? imageHeight;
 
   /// Solange das Bild lädt oder wenn es fehlt
   final Widget? fallback;
 
-  // shortcut: einfacher Zwischenspeicher im Arbeitsspeicher, älteste Einträge fallen heraus.
-  // Reicht für Plakate; für große Bibliotheken später eine Ablage auf dem Gerät.
+  /// Zwischenspeicher im Arbeitsspeicher; die am längsten nicht gebrauchten fallen heraus.
+  /// Dahinter liegt die Ablage auf dem Gerät ([ImageStore]).
   static final _cache = <String, Future<Uint8List?>>{};
-  static const _maxEntries = 300;
+  static final _sizes = <String, int>{};
+  static const _maxEntries = 2000;
+  static const _maxBytes = 200 * 1024 * 1024;
+
+  /// Nach einer Änderung an Bildern erst beim Server nachfragen, dann die Ablage zeigen
+  static bool _verifyFirst = false;
 
   /// Zählt hoch, wenn die gemerkten Bilder nicht mehr gelten
   static final _revision = ValueNotifier<int>(0);
@@ -41,7 +53,24 @@ class ApiImage extends StatefulWidget {
   /// gerade zu sehen sind, laden neu; ihre Adresse bleibt ja dieselbe.
   static void clear() {
     _cache.clear();
+    _sizes.clear();
+    _verifyFirst = true;
     _revision.value++;
+  }
+
+  static void _remember(String key, Future<Uint8List?> bytes) {
+    _cache[key] = bytes;
+    unawaited(
+      bytes.then((b) {
+        if (b != null && identical(_cache[key], bytes)) _sizes[key] = b.length;
+        var total = _sizes.values.fold(0, (sum, n) => sum + n);
+        while (_cache.length > _maxEntries || total > _maxBytes) {
+          final oldest = _cache.keys.first;
+          _cache.remove(oldest);
+          total -= _sizes.remove(oldest) ?? 0;
+        }
+      }),
+    );
   }
 
   @override
@@ -105,30 +134,39 @@ class _ApiImageState extends State<ApiImage> {
     final path = _path;
     final key = '${api.baseUrl}$path';
     final cached = ApiImage._cache.remove(key);
-    final bytes = cached ?? _fetch(key, path);
+    final bytes = cached ?? _fetch(api, key, path);
     // Wieder hinten anstellen: zuletzt benutzt bleibt am längsten
-    ApiImage._cache[key] = bytes;
-    if (ApiImage._cache.length > ApiImage._maxEntries) {
-      ApiImage._cache.remove(ApiImage._cache.keys.first);
-    }
+    ApiImage._remember(key, bytes);
     return bytes;
   }
 
-  Future<Uint8List?> _fetch(String key, String path) async {
-    final api = context.app.session.api;
+  /// Aus der Ablage, wenn da, und im Hintergrund beim Server nachfragen; sonst vom Server
+  /// und in die Ablage.
+  Future<Uint8List?> _fetch(Api api, String key, String path) async {
+    final store = await ImageStore.open();
+    final stored = await store?.read(key);
+    if (stored != null && !ApiImage._verifyFirst) {
+      unawaited(_refresh(api, store!, key, path, stored));
+      return stored.bytes;
+    }
     // Ein zweiter Versuch fängt kurze Aussetzer ab, wenn viele Bilder zugleich laden
+    var gone = false;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        final data = await api.request<List<int>>(
-          'GET',
+        final got = await api.image(
           path,
-          type: ResponseType.bytes,
+          etag: stored?.etag,
+          modified: stored?.modified,
         );
-        return Uint8List.fromList(data);
+        if (got.unchanged && stored != null) return stored.bytes;
+        final bytes = got.bytes!;
+        await store?.write(key, bytes, etag: got.etag, modified: got.modified);
+        return bytes;
       } on ApiException catch (e) {
         // Nur ohne Antwort oder bei Serverfehlern lohnt ein zweiter Versuch; ein fehlendes
         // Bild (404) bleibt fehlend
         final retry = e.status == null || e.status! >= 500;
+        gone = e.status == 404;
         if (attempt > 0 || !retry || !mounted) break;
         await Future<void>.delayed(const Duration(seconds: 2));
         if (!mounted) break;
@@ -136,9 +174,42 @@ class _ApiImageState extends State<ApiImage> {
         break;
       }
     }
+    // Ohne Netz gilt, was auf dem Gerät liegt; ein entferntes Bild geht auch dort
+    if (stored != null && !gone) return stored.bytes;
+    if (gone) await store?.remove(key);
     // Fehlendes Bild oder kein Netz: nicht merken, beim nächsten Mal neu versuchen
     ApiImage._cache.remove(key);
     return null;
+  }
+
+  /// Fragt nach, ob das gemerkte Bild noch gilt. Hat es sich geändert, kommt das neue in
+  /// Ablage und Arbeitsspeicher und erscheint beim nächsten Aufbau.
+  static Future<void> _refresh(
+    Api api,
+    ImageStore store,
+    String key,
+    String path,
+    StoredImage stored,
+  ) async {
+    try {
+      final got = await api.image(
+        path,
+        etag: stored.etag,
+        modified: stored.modified,
+      );
+      if (got.unchanged) return;
+      final bytes = got.bytes!;
+      await store.write(key, bytes, etag: got.etag, modified: got.modified);
+      ApiImage._remember(key, Future.value(bytes));
+    } on ApiException catch (e) {
+      // Kein Netz: Das gemerkte Bild bleibt; ein entferntes verschwindet beim nächsten Mal
+      if (e.status == 404) {
+        ApiImage._cache.remove(key);
+        await store.remove(key);
+      }
+    } on Object {
+      // Kein Netz: Das gemerkte Bild bleibt
+    }
   }
 
   @override
@@ -164,6 +235,8 @@ class _ApiImageState extends State<ApiImage> {
         final bytes => Image.memory(
           bytes,
           fit: widget.fit,
+          alignment: widget.alignment,
+          height: widget.imageHeight,
           gaplessPlayback: true,
           excludeFromSemantics: true,
           errorBuilder: (_, _, _) => fallback,

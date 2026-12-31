@@ -39,7 +39,7 @@ fn sources(keys: &Keys) -> Sources {
         tvdb_key_set: !keys.tvdb_key.trim().is_empty(),
         tvdb_builtin: Keys::builtin_tvdb().is_some(),
         tvdb_pin_set: !keys.tvdb_pin.trim().is_empty(),
-        language: if keys.english() { "en" } else { "de" }.into(),
+        language: keys.code().into(),
     }
 }
 
@@ -78,7 +78,7 @@ pub async fn put_sources(
         *target = value.to_owned();
     }
     if let Some(language) = new.language {
-        if !["de", "en"].contains(&language.as_str()) {
+        if !meta::LANGUAGES.iter().any(|l| l.0 == language) {
             return Err(ApiError::bad_request("invalid_setting"));
         }
         keys.language = language;
@@ -264,6 +264,13 @@ pub async fn match_apply(
             Ok(list.into_iter().collect::<HashSet<_>>())
         })
         .transpose()?;
+    let fields = fields.map(|mut f| {
+        // Mit dem Cover kommen die Cover der Staffeln, wie bisher
+        if f.contains("cover") {
+            f.insert("seasons".to_owned());
+        }
+        f
+    });
     let (details, episodes) = load_remote(&state, title, &req.source, &req.id).await?;
     apply::apply(
         &state,
@@ -273,6 +280,7 @@ pub async fn match_apply(
         &apply::Options {
             fields,
             only_empty: false,
+            folder_title_empty: false,
         },
     )
     .await?;

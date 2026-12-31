@@ -195,9 +195,21 @@ async fn movies_shows_images_and_files() {
         (&library["titles"], &library["scan"]["files"]),
         (&json!(1), &json!(3))
     );
+    assert_eq!(library["scan"]["unrecognized"], json!(1));
+    let (s, v) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/libraries/{shows}/skipped"),
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(
-        library["scan"]["unrecognized_names"],
-        json!(["Akte X (1993)/Staffel 11/ohne nummer.mkv"])
+        (s, v),
+        (
+            StatusCode::OK,
+            json!([{"path": "Akte X (1993)/Staffel 11/ohne nummer.mkv", "reason": "no_episode"}])
+        )
     );
 
     // Ein gewöhnliches Konto sieht die Titel, darf aber nichts verwalten

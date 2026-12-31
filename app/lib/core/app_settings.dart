@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_localizations.dart';
 import 'api.dart';
+import 'image_store.dart';
 import 'models.dart';
 
 /// Intro oder Abspann: Knopf zeigen, von selbst springen oder nichts tun.
@@ -68,6 +70,7 @@ class AppSettings extends ChangeNotifier {
   static const _seenAtKey = 'seen_at';
   static const _wifiKey = 'downloads_wifi_only';
   static const _downloadLimitKey = 'downloads_limit_gb';
+  static const _imageCacheKey = 'image_cache_mb';
   static const _textScaleKey = 'text_scale';
   static const _motionKey = 'reduce_motion';
   static const _normalizeKey = 'normalize';
@@ -125,7 +128,27 @@ class AppSettings extends ChangeNotifier {
 
   /// Stärke des Farbscheins, wenn nichts eingestellt ist (so wie im Entwurf)
   static const defaultGlow = .7;
-  static const supportedLanguages = ['de', 'en'];
+
+  /// Sprachen der App: jede Datei `lib/l10n/app_<code>.arb` ist eine; eine neue Sprache
+  /// braucht hier nichts
+  static List<String> get supportedLanguages => [
+    for (final locale in L.supportedLocales) locale.languageCode,
+  ];
+
+  /// Name jeder Sprache in ihr selbst, für die Auswahl. Fehlt eine, steht ihr Kürzel da.
+  static const languageNames = {
+    'de': 'Deutsch',
+    'en': 'English',
+    'fr': 'Français',
+    'es': 'Español',
+    'it': 'Italiano',
+    'nl': 'Nederlands',
+    'pl': 'Polski',
+    'pt': 'Português',
+    'sv': 'Svenska',
+    'cs': 'Čeština',
+    'tr': 'Türkçe',
+  };
 
   /// Sprachen für Ton und Untertitel, wie die Dateien sie nennen; leer = keine Vorgabe
   static const trackLanguages = ['', 'de', 'en'];
@@ -133,8 +156,11 @@ class AppSettings extends ChangeNotifier {
   final SharedPreferences _prefs;
   Api? _api;
 
-  static Future<AppSettings> load() async =>
-      AppSettings._(await SharedPreferences.getInstance());
+  static Future<AppSettings> load() async {
+    final settings = AppSettings._(await SharedPreferences.getInstance());
+    ImageStore.limitMb = settings.imageCacheMb;
+    return settings;
+  }
 
   Appearance get appearance =>
       Appearance.values.asNameMap()[_prefs.getString(_appearanceKey)] ??
@@ -187,6 +213,12 @@ class AppSettings extends ChangeNotifier {
   int get downloadLimitGb => switch (_prefs.getInt(_downloadLimitKey)) {
     final gb? when downloadLimits.contains(gb) => gb,
     _ => 0,
+  };
+
+  /// Größe der Bild-Ablage auf dem Gerät in MB; 0 = aus. Gilt je Gerät.
+  int get imageCacheMb => switch (_prefs.getInt(_imageCacheKey)) {
+    final mb? when ImageStore.sizes.contains(mb) => mb,
+    _ => ImageStore.defaultMb,
   };
 
   /// Textgröße der App als Faktor, 0,8 bis 1,4
@@ -316,6 +348,14 @@ class AppSettings extends ChangeNotifier {
   // Downloads gelten je Gerät und wandern nicht mit dem Konto
   Future<void> setDownloadsWifiOnly(bool value) async {
     await _prefs.setBool(_wifiKey, value);
+    notifyListeners();
+  }
+
+  Future<void> setImageCacheMb(int mb) async {
+    await _prefs.setInt(_imageCacheKey, mb);
+    ImageStore.limitMb = mb;
+    // Kleiner gestellt: gleich auf die neue Größe bringen
+    await (await ImageStore.open())?.trim();
     notifyListeners();
   }
 

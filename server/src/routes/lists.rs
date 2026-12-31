@@ -22,10 +22,10 @@ pub struct OnRequest {
 /// Ein Stück in einer Liste, mit dem Album für das Cover
 #[derive(Serialize, sqlx::FromRow)]
 pub struct ListTrack {
-    id: i64,
+    pub id: i64,
     title: String,
     artist: String,
-    album_id: i64,
+    pub album_id: i64,
     album: String,
     duration_s: Option<f64>,
     codec: Option<String>,
@@ -33,7 +33,7 @@ pub struct ListTrack {
     album_gain: Option<f64>,
 }
 
-const LIST_TRACK: &str = "SELECT t.id, t.title, t.artist, t.album_id, a.name AS album,
+pub const LIST_TRACK: &str = "SELECT t.id, t.title, t.artist, t.album_id, a.name AS album,
     t.duration_s, t.codec, t.track_gain, t.album_gain
     FROM tracks t JOIN albums a ON a.id = t.album_id";
 

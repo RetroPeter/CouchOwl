@@ -221,6 +221,12 @@ class _MatchDialogState extends State<MatchDialog> {
         next: p['backdrop'] == null ? null : l.matchNewCover,
       ),
       (
+        field: 'logo',
+        label: l.fieldLogo,
+        now: title.hasLogo ? l.matchHasCover : '',
+        next: p['logo'] == null ? null : l.matchNewCover,
+      ),
+      (
         field: 'title',
         label: l.fieldTitle,
         now: title.title,

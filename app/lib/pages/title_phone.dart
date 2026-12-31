@@ -7,6 +7,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import '../widgets/title_logo.dart';
 import 'person_panel.dart';
 import 'play_actions.dart';
 import 'title_page.dart';
@@ -38,15 +39,20 @@ class PhoneTitle extends StatelessWidget {
     final rating = title.rating?.toStringAsFixed(1).replaceAll('.', ',');
     const side = EdgeInsets.symmetric(horizontal: 20);
 
-    final name = Text(
-      title.title,
-      maxLines: 3,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: show ? 40 : 34,
-        fontWeight: FontWeight.w800,
-        letterSpacing: show ? -1.2 : -1,
-        height: 1,
+    final name = TitleName(
+      title,
+      maxHeight: show ? 96 : 80,
+      maxWidth: show ? 300 : 220,
+      text: Text(
+        title.title,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: show ? 40 : 34,
+          fontWeight: FontWeight.w800,
+          letterSpacing: show ? -1.2 : -1,
+          height: 1,
+        ),
       ),
     );
     final facts = TextStyle(fontSize: 13, color: skin.body);

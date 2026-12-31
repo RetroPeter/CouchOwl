@@ -130,6 +130,11 @@ pub struct TitleDetail {
     /// Name der Bilddatei neben dem Titel, wenn sie gerade als Cover gilt
     poster_file: Option<String>,
     backdrop_file: Option<String>,
+    /// Es gibt ein Logo (`/titles/{id}/logo`)
+    has_logo: bool,
+    logo_file: Option<String>,
+    /// Der automatische Abgleich lässt den Titel aus
+    auto_never: bool,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -207,6 +212,7 @@ struct DetailRow {
     locked: sqlx::types::Json<Vec<String>>,
     has_nfo: bool,
     matched: bool,
+    auto_never: bool,
 }
 
 pub async fn get_one(
@@ -228,7 +234,7 @@ pub async fn get_one(
     let d: DetailRow = sqlx::query_as(
         "SELECT original_title, plot, tagline, rating, premiered, tmdb_id, imdb_id, tvdb_id,
                 ratings, studios, trailer, locked, nfo_mtime IS NOT NULL AS has_nfo,
-                matched_at IS NOT NULL AS matched
+                matched_at IS NOT NULL AS matched, auto_never != 0 AS auto_never
          FROM titles WHERE id = ?",
     )
     .bind(id)
@@ -322,17 +328,23 @@ pub async fn get_one(
         Option<String>,
         Option<String>,
         Option<String>,
+        Option<String>,
+        Option<String>,
     );
-    let (poster, poster_dl, backdrop, backdrop_dl): Shown =
-        sqlx::query_as("SELECT poster, poster_dl, backdrop, backdrop_dl FROM titles WHERE id = ?")
-            .bind(id)
-            .fetch_one(db)
-            .await?;
+    let (poster, poster_dl, backdrop, backdrop_dl, logo, logo_dl): Shown = sqlx::query_as(
+        "SELECT poster, poster_dl, backdrop, backdrop_dl, logo, logo_dl FROM titles WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(db)
+    .await?;
+    let (logo, logo_dl) = logo_shown(logo, logo_dl, &d.locked);
+    let has_logo = logo.is_some() || logo_dl.is_some();
     let beside = |local: Option<String>, stored: Option<String>, field: &str| {
         beside_file(local, stored.as_deref(), &d.locked, field).map(file_name)
     };
     let poster_file = beside(poster, poster_dl, "cover");
     let backdrop_file = beside(backdrop, backdrop_dl, "backdrop");
+    let logo_file = beside(logo, logo_dl, "logo");
     let mut seasons: Vec<Season> = Vec::new();
     for (episode_id, season, episode, name, plot, aired, has_thumb) in episodes {
         if seasons.last().is_none_or(|s| s.season != season) {
@@ -365,6 +377,9 @@ pub async fn get_one(
         summary,
         poster_file,
         backdrop_file,
+        has_logo,
+        logo_file,
+        auto_never: d.auto_never,
         original_title: d.original_title,
         plot: d.plot,
         tagline: d.tagline,
@@ -426,8 +441,8 @@ async fn serve_file(file: PathBuf, req: Request, cache: &'static str) -> ApiResu
 // erscheint so sofort
 const IMAGE_CACHE: &str = "private, no-cache";
 
-/// Das Bild neben der Datei, sonst das aus dem Netz geladene. `column` ist `poster` oder
-/// `backdrop`, nie etwas aus der Anfrage.
+/// Das Bild neben der Datei, sonst das aus dem Netz geladene. `column` ist `poster`,
+/// `backdrop` oder `logo`, nie etwas aus der Anfrage.
 async fn title_image(
     state: &AppState,
     id: i64,
@@ -447,19 +462,25 @@ async fn title_image(
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
-    let field = if column == "poster" {
-        "cover"
-    } else {
-        "backdrop"
+    let field = match column {
+        "poster" => "cover",
+        other => other,
     };
     let found = found.map(|(library, local, stored, locked)| {
+        let (local, stored) = if column == "logo" {
+            logo_shown(local, stored, &locked)
+        } else {
+            (local, stored)
+        };
         (
             library,
             beside_file(local, stored.as_deref(), &locked, field),
             stored,
         )
     });
-    local_or_stored(state, found, req, Some((column, id))).await
+    // Logos bleiben unverkleinert: Die Fassungen sind JPG und verlören die Durchsicht
+    let key = (column != "logo").then_some((column, id));
+    local_or_stored(state, found, req, key).await
 }
 
 /// Verkleinert alle Plakate vorab in die Kachelgrößen und entfernt die Fassungen von
@@ -517,6 +538,19 @@ pub(super) fn season_local(
     picked: bool,
 ) -> Option<String> {
     local.filter(|_| !(picked && stored.is_some()))
+}
+
+/// Ein entferntes Logo (gesperrt, nichts geladen) verbirgt auch das neben der Datei.
+fn logo_shown(
+    local: Option<String>,
+    stored: Option<String>,
+    locked: &[String],
+) -> (Option<String>, Option<String>) {
+    if stored.is_none() && locked.iter().any(|l| l == "logo") {
+        (None, None)
+    } else {
+        (local, stored)
+    }
 }
 
 /// Das Bild neben der Datei, solange kein von Hand gewähltes (abgelegt und gesperrt) gilt.
@@ -584,6 +618,16 @@ pub async fn backdrop(
 ) -> ApiResult<Response> {
     crate::access::title_visible(&state.db, &user, id).await?;
     title_image(&state, id, "backdrop", req).await
+}
+
+pub async fn logo(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+    req: Request,
+) -> ApiResult<Response> {
+    crate::access::title_visible(&state.db, &user, id).await?;
+    title_image(&state, id, "logo", req).await
 }
 
 pub async fn episode_thumb(

@@ -32,6 +32,8 @@ pub struct AudioTags {
     pub artist: Option<String>,
     pub album: Option<String>,
     pub album_artist: Option<String>,
+    /// Sampler-Kennzeichen (iTunes `cpil`, ID3 `TCMP`)
+    pub compilation: bool,
     pub track_no: Option<i64>,
     pub disc_no: Option<i64>,
     pub year: Option<i64>,
@@ -232,6 +234,8 @@ pub fn parse_tags(json: &str) -> Option<AudioTags> {
         artist: get(&["artist"]),
         album: get(&["album"]),
         album_artist: get(&["album_artist", "albumartist", "album artist"]),
+        compilation: get(&["compilation", "itunescompilation", "tcmp"])
+            .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
         track_no: number(&["track", "tracknumber"]),
         disc_no: number(&["disc", "discnumber"]),
         year: get(&["date", "year", "originaldate"])

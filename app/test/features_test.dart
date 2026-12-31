@@ -48,6 +48,17 @@ class _Server {
     'wall_min_titles': 10,
   };
   Map<String, Object?> preferences = {};
+  Map<String, Object?> autoMatch = {
+    'enabled': true,
+    'by_id': true,
+    'search': true,
+    'tmdb': true,
+    'tvdb': true,
+    'omdb': true,
+    'min_score': 80,
+    'lead': 15,
+    'fields': ['plot', 'cover'],
+  };
   Set<String> locked = {'title'};
 
   /// Wie oft die Serie geladen wurde
@@ -115,8 +126,13 @@ class _Server {
             'kind': 'movies',
             'path': 'Filme',
             'titles': 1,
-            'scan': {'running': false, 'finished': 1},
+            'scan': {'running': false, 'finished': 1, 'unrecognized': 2},
           },
+        ]);
+      case ('GET', '/libraries/1/skipped'):
+        json([
+          {'path': 'Gesperrt (2020)', 'reason': 'unreadable'},
+          {'path': 'Sammlung/Scheibe', 'reason': 'disc'},
         ]);
       case ('GET', '/people'):
         json({
@@ -492,6 +508,60 @@ class _Server {
             'username': 'kind',
             'display_name': 'Kind',
             'is_admin': false,
+          },
+        ]);
+      case ('GET' || 'PUT', '/libraries/1/auto-match'):
+        autoMatch = {...autoMatch, ...?(data as Map?)?.cast<String, Object?>()};
+        json(autoMatch);
+      case ('GET', '/auto-match/review'):
+        json({
+          'counts': {'unsure': 1, 'none': 0, 'never': 0},
+          'items': [
+            {
+              'title_id': 7,
+              'kind': 'movie',
+              'title': 'Rostrot',
+              'year': 2022,
+              'folder': 'Rostrot (2022)',
+              'library': 'Filme',
+              'has_poster': true,
+              'reason': 'close',
+              'best': {
+                'source': 'tmdb',
+                'id': '7',
+                'title': 'Rostrot',
+                'year': 2022,
+                'image': null,
+                'score': 72,
+                'runtime_min': 118,
+                'seasons': null,
+              },
+              'second': null,
+            },
+          ],
+        });
+      case ('POST', '/auto-match/review/7/accept'):
+        r.response.statusCode = 204;
+      case ('GET', '/music/mixes'):
+        json([
+          {
+            'kind': 'genre',
+            'genre': 'Synthwave',
+            'count': 12,
+            'albums': [1],
+            'color': '#3A6EA0',
+          },
+        ]);
+      case ('GET', '/music/mixes/genre'):
+        json([
+          {
+            'id': 11,
+            'title': 'Spiegelsee',
+            'artist': 'Vektor 84',
+            'album_id': 1,
+            'album': 'Blaue Stunde',
+            'duration_s': 239.0,
+            'codec': 'flac',
           },
         ]);
       default:
@@ -1322,6 +1392,98 @@ void main() {
       true,
     );
     expect(find.text('Bibliothek anlegen'), findsOneWidget);
+    // Übergangenes steht vollständig mit Grund in einem Fenster
+    await tester.tap(find.text('2 nicht eingelesen'));
+    await settle(tester);
+    expect(find.text('Gesperrt (2020)'), findsOneWidget);
+    expect(
+      find.text('Nicht lesbar – Leserechte des Benutzers prüfen'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('DVD- oder Blu-ray-Ordner, kann nicht abgespielt werden'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Automatischer Abgleich: Einstellung je Bibliothek', (tester) async {
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Bibliotheken').last);
+    await settle(tester);
+    await tester.tap(find.byTooltip('Bearbeiten'));
+    await settle(tester);
+    expect(find.text('Bibliothek bearbeiten · Filme'), findsOneWidget);
+    expect(find.text('So wird „passt zu“ gezählt'), findsOneWidget);
+    expect(find.text('Nummer aus der NFO (TMDB, IMDb, TVDB)'), findsOneWidget);
+    // Ein Schalter speichert sofort
+    await tester.tap(find.bySemanticsLabel('Titel ohne Nummer suchen').last);
+    await settle(tester);
+    expect(
+      (server.body('PUT', '/libraries/1/auto-match') as Map)['search'],
+      false,
+    );
+    // Ein Kästchen ebenso
+    await tester.ensureVisible(find.text('Logo'));
+    await tester.tap(find.text('Logo'));
+    await settle(tester);
+    expect((server.body('PUT', '/libraries/1/auto-match') as Map)['fields'], [
+      'plot',
+      'cover',
+      'logo',
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final size in [const Size(1440, 900), const Size(390, 844)]) {
+    appTest(
+      'Abgleich prüfen: Liste, Poster groß, Passt, ${size.width.round()}',
+      (tester) async {
+        await open(tester, size);
+        await tester.tap(find.byTooltip('Konto und Einstellungen'));
+        await settle(tester);
+        await tester.tap(find.text('Einstellungen').last);
+        await settle(tester);
+        await tester.ensureVisible(find.text('Abgleich prüfen').last);
+        await tester.tap(find.text('Abgleich prüfen').last);
+        await settle(tester);
+        expect(find.text('Zwei Treffer dicht beieinander'), findsOneWidget);
+        expect(find.text('72 %'), findsOneWidget);
+        // Das eigene Plakat kurz groß; ein Tipp irgendwo schließt es
+        await tester.tap(find.bySemanticsLabel('Rostrot').first);
+        await settle(tester);
+        expect(find.byType(ModalBarrier), findsWidgets);
+        await tester.tapAt(const Offset(20, 20));
+        await settle(tester);
+        expect(find.text('Zwei Treffer dicht beieinander'), findsOneWidget);
+        await tester.tap(find.text('Passt'));
+        await settle(tester);
+        expect(
+          server.sent.any(
+            (s) => s == ('POST', '/auto-match/review/7/accept', null),
+          ),
+          true,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  appTest('Für dich gemischt: Kachel spielt die Mischung', (tester) async {
+    _FakeEngine.opened.clear();
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.text('Musik').first);
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Mix: Synthwave'), findsOneWidget);
+    expect(find.text('12 Stücke · dein Lieblingsgenre'), findsOneWidget);
+    await tester.tap(find.text('Mix: Synthwave'));
+    await settle(tester);
+    expect(MusicPlayer.instance.current?.track.title, 'Spiegelsee');
+    await tester.runAsync(MusicPlayer.instance.end);
+    await settle(tester);
     expect(tester.takeException(), isNull);
   });
 

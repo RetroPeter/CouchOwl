@@ -136,9 +136,13 @@ class _PersonPanelState extends State<PersonPanel> {
   }
 
   /// „2. September 1964“; auf Englisch bleibt das Datum, wie der Server es schreibt.
+  /// Weitere Sprachen bekommen ihre eigene Schreibweise.
   String _date(DateTime day, String raw) {
     final language = Localizations.localeOf(context).languageCode;
-    return language == 'de' ? DateFormat('d. MMMM y', 'de').format(day) : raw;
+    return switch (language) {
+      'en' => raw,
+      _ => DateFormat.yMMMMd(language).format(day),
+    };
   }
 
   /// Volle Jahre von [from] bis [to]

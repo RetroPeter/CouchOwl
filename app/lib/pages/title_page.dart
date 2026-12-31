@@ -10,6 +10,7 @@ import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../widgets/title_logo.dart';
 import 'edit_title_page.dart';
 import 'home_sections.dart';
 import 'match_page.dart';
@@ -196,15 +197,20 @@ class _Body extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          title.title,
-          style: TextStyle(
-            // Hochkant wie im Entwurf der Serienseite; ein Filmtitel hat dort neben dem
-            // Plakat weniger Platz
-            fontSize: tablet ? (show ? 72 : 56) : (show ? 80 : 72),
-            fontWeight: FontWeight.w800,
-            letterSpacing: tablet ? -2.5 : (show ? -3.6 : -2.9),
-            height: show && !tablet ? .92 : .95,
+        TitleName(
+          title,
+          maxHeight: tablet ? 120 : 150,
+          maxWidth: tablet ? 440 : 560,
+          text: Text(
+            title.title,
+            style: TextStyle(
+              // Hochkant wie im Entwurf der Serienseite; ein Filmtitel hat dort neben dem
+              // Plakat weniger Platz
+              fontSize: tablet ? (show ? 72 : 56) : (show ? 80 : 72),
+              fontWeight: FontWeight.w800,
+              letterSpacing: tablet ? -2.5 : (show ? -3.6 : -2.9),
+              height: show && !tablet ? .92 : .95,
+            ),
           ),
         ),
         const SizedBox(height: 14),

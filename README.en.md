@@ -34,19 +34,29 @@
 **What works already**
 
 - **Libraries for movies and shows:** pick folders and have them scanned. The server changes
-  nothing in your files.
+  nothing in your files. It also finds movies in collection folders ("X-Files Collection/…")
+  and splits several movies in one folder. What it could not scan is listed with a reason
+  (e.g. "Not readable – check read permissions").
 - **Reuses existing metadata:** the server reads the NFO files and images Jellyfin placed next to
   the files (title, description, age rating, genres, poster, backdrop, episode images).
 - **Metadata from the internet:** matching against TMDB, TheTVDB and OMDb. You pick the result
   and tick field by field what gets applied: description, cast, ratings, images, trailer,
-  episode names. Titles with a known ID can be completed by the server on request, without
-  overwriting anything.
+  episode names.
+- **Automatic matching:** after every scan the server matches new titles itself: instantly
+  with the ID from the NFO, otherwise by name and year with points (title, year, original
+  title, runtime or seasons). Minimum score, lead, sources and the fields that are applied are
+  set per library. Only empty fields are filled; fields changed by hand or locked and titles
+  already matched stay untouched. Anything uncertain goes to "Review matches" with the best
+  suggestion.
 - **Edit and lock:** change details by hand. A locked field is no longer changed by matching.
 - **Own metadata file:** the server writes `couchowl.json` next to the movie or show and reads
   it again when scanning. The old NFO files can then be removed at the push of a button, with
   a preview.
 - **Music:** its own library, albums and artists from the tags in the files (for example
-  written by MusicBrainz Picard), queue, shuffle. In the apps it keeps playing in the
+  written by MusicBrainz Picard), otherwise from folder names like "Artist - Album (Year)".
+  Compilations become one album under "Various Artists". "Made for you" builds new mixes every
+  day (favourite genre, played often, not played in a while, never played). Queue, shuffle.
+  In the apps it keeps playing in the
   background, with controls on the lock screen and in the control centre (on iPhone and iPad
   without OGG and Opus). An X on the music bar stops the music.
 - **Search across everything:** movies, shows, episodes, people, albums and tracks.
@@ -79,15 +89,18 @@
 - **Appearance:** dark, OLED and light, four accent colours, and every title page takes its
   colour from its poster. Account picture, own background for the home and sign-in page,
   server name, text size.
+- **Images:** cover, backdrop, logo and a cover per season from everything TMDB and TheTVDB
+  have, or your own file. The logo replaces the title text on the title page; `logo.png` or
+  `clearlogo.png` in the folder (as with Jellyfin) is read too.
 - **Phone, tablet, browser:** separate layouts for phones, for tablets in portrait and for wide
-  screens.
+  screens. The app keeps posters on the device (size adjustable, 512 MB by default) and loads
+  the next rows ahead.
 - **German and English.**
 
 **What is still missing**
 
 - TV app
 - Online metadata for music (covers come from the folder or from the music file)
-- Mixes for music
 
 ## Installation
 
@@ -166,7 +179,10 @@ has entered keys for metadata sources, and then only to TMDB, TheTVDB and OMDb: 
 title or ID of a movie or show and fetches texts and images. The images are then served by
 your own server; the app loads nothing from other hosts. A trailer from the internet only opens
 on a tap, outside the app. On every sign-in and every failed attempt it writes user name and IP address to its
-log; the entries stay as long as Docker keeps the container log.
+log; the entries stay as long as Docker keeps the container log. For "Made for you" the server
+remembers per account which tracks were played; this stays in its database. The app keeps
+posters and images in its cache on the device; in the settings it can be made smaller, turned
+off and cleared.
 
 ## Build (GitHub Actions)
 

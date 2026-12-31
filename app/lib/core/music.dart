@@ -173,6 +173,9 @@ class MusicPlayer extends ChangeNotifier {
   Duration duration = Duration.zero;
   String? error;
 
+  /// Das laufende Stück ist dem Server schon als gehört gemeldet
+  bool _heard = false;
+
   /// Vor jedem Stück: Die Steuerung außerhalb der App bereitet sich vor (Freigaben, Cover)
   Future<void> Function(Api api)? onOpen;
 
@@ -195,7 +198,10 @@ class MusicPlayer extends ChangeNotifier {
         notifyListeners();
       }),
     );
-    on(engine.position, (v) => position = v);
+    on(engine.position, (v) {
+      position = v;
+      _reportHeard();
+    });
     on(engine.duration, (v) => duration = v);
     on(engine.playing, (v) => playing = v);
     on(engine.completed, (done) {
@@ -239,6 +245,7 @@ class MusicPlayer extends ChangeNotifier {
     if (item == null || api == null) return;
     error = null;
     position = duration = Duration.zero;
+    _heard = false;
     notifyListeners();
     try {
       await onOpen?.call(api);
@@ -259,6 +266,24 @@ class MusicPlayer extends ChangeNotifier {
     } on ApiException catch (e) {
       error = e.code;
       notifyListeners();
+    }
+  }
+
+  /// Ab 30 Sekunden oder der Hälfte gilt ein Stück als gehört; daraus macht der Server
+  /// „Für dich gemischt“. Geht die Meldung verloren, fehlt nur ein Eintrag.
+  void _reportHeard() {
+    final item = current;
+    final api = _api;
+    if (_heard || item == null || api == null || duration == Duration.zero) {
+      return;
+    }
+    if (position >= const Duration(seconds: 30) || position * 2 >= duration) {
+      _heard = true;
+      unawaited(
+        api
+            .post<void>('/tracks/${item.track.id}/played')
+            .then((_) {}, onError: (_) {}),
+      );
     }
   }
 

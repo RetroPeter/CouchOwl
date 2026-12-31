@@ -1,8 +1,8 @@
 //! The Movie Database (TMDB), Schnittstelle Version 3.
 
 use super::{
-    Candidate, Details, EpisodeMeta, Keys, Kind, MetaError, MetaResult, Person, PersonInfo, id,
-    json, list, text, year,
+    Art, Candidate, Details, EpisodeMeta, Keys, Kind, MetaError, MetaResult, Person, PersonInfo,
+    id, json, list, text, year,
 };
 use crate::state::AppState;
 use serde_json::Value;
@@ -11,8 +11,7 @@ use serde_json::Value;
 const MAX_CAST: usize = 20;
 
 fn request(state: &AppState, keys: &Keys, path: &str) -> MetaResult<reqwest::RequestBuilder> {
-    let language = if keys.english() { "en-US" } else { "de-DE" };
-    request_in(state, keys, path, language)
+    request_in(state, keys, path, keys.tmdb_language())
 }
 
 fn request_in(
@@ -48,6 +47,42 @@ fn image(state: &AppState, size: &str, value: &Value, key: &str) -> Option<Strin
         state.cfg.tmdb_image_url,
         text(value, key)?
     ))
+}
+
+/// Logos liegen bei TMDB oft als SVG; der Bildrechner liefert sie unter `.png` als PNG.
+fn logo_image(state: &AppState, size: &str, value: &Value) -> Option<String> {
+    let path = text(value, "file_path")?;
+    let path = match path.strip_suffix(".svg") {
+        Some(stem) => format!("{stem}.png"),
+        None => path,
+    };
+    Some(format!("{}/{size}{path}", state.cfg.tmdb_image_url))
+}
+
+/// Rang der Sprache eines Bilds: die eingestellte zuerst, dann Englisch, dann ohne
+fn language_rank(language: Option<&str>, wanted: &str) -> i64 {
+    match language {
+        Some(l) if l == wanted => 0,
+        Some("en") => 1,
+        None => 2,
+        _ => 3,
+    }
+}
+
+/// Das Logo in der passenden Sprache mit der besten Bewertung.
+fn logo(state: &AppState, v: &Value, wanted: &str) -> Option<String> {
+    let logos = list(v.get("images")?, "logos");
+    let best = logos.iter().min_by(|a, b| {
+        let rank = |p: &Value| language_rank(p.get("iso_639_1").and_then(Value::as_str), wanted);
+        let score = |p: &Value| p.get("vote_average").and_then(Value::as_f64).unwrap_or(0.0);
+        rank(a).cmp(&rank(b)).then(score(b).total_cmp(&score(a)))
+    })?;
+    logo_image(state, "w500", best)
+}
+
+/// Bilder in der eingestellten Sprache, auf Englisch und ohne Schrift
+fn images_in(keys: &Keys) -> String {
+    format!("{},en,null", keys.code())
 }
 
 fn title_of(v: &Value) -> Option<String> {
@@ -207,7 +242,7 @@ pub async fn person(state: &AppState, keys: &Keys, tmdb_id: &str) -> MetaResult<
     let v = json(request(state, keys, &path)?).await?;
     let bio = match text(&v, "biography") {
         Some(bio) => Some(bio),
-        None if !keys.english() => text(
+        None if keys.code() != "en" => text(
             &json(request_in(state, keys, &path, "en-US")?).await?,
             "biography",
         ),
@@ -234,9 +269,8 @@ fn textless(state: &AppState, v: &Value) -> Option<String> {
     image(state, "w780", best, "file_path")
 }
 
-fn trailer(v: &Value, english: bool) -> Option<String> {
+fn trailer(v: &Value, wanted: &str) -> Option<String> {
     let videos = list(v.get("videos")?, "results");
-    let wanted = if english { "en" } else { "de" };
     let trailers: Vec<&Value> = videos
         .iter()
         .filter(|t| {
@@ -268,8 +302,8 @@ pub async fn details(
     let v = json(
         request(state, keys, &format!("/{}/{tmdb_id}", part(kind)))?.query(&[
             ("append_to_response", extras),
-            ("include_image_language", "de,en,null"),
-            ("include_video_language", "de,en"),
+            ("include_image_language", &images_in(keys)),
+            ("include_video_language", &format!("{},en", keys.code())),
         ]),
     )
     .await?;
@@ -309,7 +343,8 @@ pub async fn details(
         poster: image(state, "w780", &v, "poster_path"),
         textless: textless(state, &v),
         backdrop: image(state, "w1280", &v, "backdrop_path"),
-        trailer: trailer(&v, keys.english()),
+        logo: logo(state, &v, keys.code()),
+        trailer: trailer(&v, keys.code()),
         tmdb_id: Some(tmdb_id.to_owned()),
         imdb_id: text(&v, "imdb_id").or_else(|| text(&external, "imdb_id")),
         tvdb_id: id(&external, "tvdb_id"),
@@ -322,6 +357,7 @@ pub async fn details(
                 ))
             })
             .collect(),
+        seasons: v.get("number_of_seasons").and_then(Value::as_i64),
     })
 }
 
@@ -366,10 +402,10 @@ pub async fn pictures(
     keys: &Keys,
     kind: Kind,
     tmdb_id: &str,
-    backdrop: bool,
+    art: Art,
 ) -> MetaResult<Vec<super::Picture>> {
     let path = format!("/{}/{tmdb_id}/images", part(kind));
-    listed(state, keys, &path, backdrop).await
+    listed(state, keys, &path, art).await
 }
 
 /// Die Cover einer Staffel.
@@ -380,21 +416,21 @@ pub async fn season_pictures(
     season: i64,
 ) -> MetaResult<Vec<super::Picture>> {
     let path = format!("/tv/{tmdb_id}/season/{season}/images");
-    listed(state, keys, &path, false).await
+    listed(state, keys, &path, Art::Poster).await
 }
 
 async fn listed(
     state: &AppState,
     keys: &Keys,
     path: &str,
-    backdrop: bool,
+    art: Art,
 ) -> MetaResult<Vec<super::Picture>> {
-    let v = json(request(state, keys, path)?.query(&[("include_image_language", "de,en,null")]))
+    let v = json(request(state, keys, path)?.query(&[("include_image_language", images_in(keys))]))
         .await?;
-    let (key, small) = if backdrop {
-        ("backdrops", "w780")
-    } else {
-        ("posters", "w342")
+    let (key, small) = match art {
+        Art::Backdrop => ("backdrops", "w780"),
+        Art::Poster => ("posters", "w342"),
+        Art::Logo => ("logos", "w300"),
     };
     let mut found: Vec<(i64, super::Picture)> = list(&v, key)
         .iter()
@@ -409,8 +445,14 @@ async fn listed(
                 rank,
                 super::Picture {
                     source: "tmdb",
-                    url: image(state, "original", p, "file_path")?,
-                    preview: image(state, small, p, "file_path")?,
+                    url: match art {
+                        Art::Logo => logo_image(state, "w500", p)?,
+                        _ => image(state, "original", p, "file_path")?,
+                    },
+                    preview: match art {
+                        Art::Logo => logo_image(state, small, p)?,
+                        _ => image(state, small, p, "file_path")?,
+                    },
                     language,
                     width: p.get("width").and_then(Value::as_i64).unwrap_or(0),
                     height: p.get("height").and_then(Value::as_i64).unwrap_or(0),

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/app_settings.dart';
+import '../core/image_store.dart';
 import '../core/media.dart';
 import '../core/models.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
+import '../widgets/api_image.dart';
 import '../widgets/setting_parts.dart';
 import 'settings_panels.dart' show say;
 
@@ -91,8 +93,8 @@ class MorePanel extends StatelessWidget {
                 '',
                 control: choice(settings.locale?.languageCode ?? '', {
                   '': l.themeSystem,
-                  'de': 'Deutsch',
-                  'en': 'English',
+                  for (final code in AppSettings.supportedLanguages)
+                    code: AppSettings.languageNames[code] ?? code,
                 }, settings.setLanguage),
               ),
               SettingLine(
@@ -129,6 +131,8 @@ class MorePanel extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          const _ImageCache(),
           const SizedBox(height: 16),
           SettingCard(
             title: l.navMusic,
@@ -294,6 +298,69 @@ class _UserDefaultsPanelState extends State<UserDefaultsPanel> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Bild-Zwischenspeicher auf dem Gerät: Größe wählen, belegten Platz sehen, leeren
+class _ImageCache extends StatefulWidget {
+  const _ImageCache();
+
+  @override
+  State<_ImageCache> createState() => _ImageCacheState();
+}
+
+class _ImageCacheState extends State<_ImageCache> {
+  late Future<ImageStore?> _store = ImageStore.open();
+
+  String _size(int mb) => mb == 0
+      ? context.l.imageCacheOff
+      : mb >= 1024
+      ? '${mb ~/ 1024} GB'
+      : '$mb MB';
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final settings = context.app.settings;
+    return FutureBuilder(
+      future: _store,
+      builder: (context, snapshot) {
+        final store = snapshot.data;
+        final used = ((store?.usedBytes ?? 0) / (1024 * 1024)).round();
+        return SettingCard(
+          title: l.imageCacheHeading,
+          children: [
+            SettingLine(
+              l.imageCache,
+              l.imageCacheHint,
+              control: choice(
+                settings.imageCacheMb,
+                {for (final mb in ImageStore.sizes) mb: _size(mb)},
+                (mb) async {
+                  await settings.setImageCacheMb(mb);
+                  if (mounted) setState(() => _store = ImageStore.open());
+                },
+              ),
+            ),
+            SettingLine(
+              l.imageCacheUsed(used),
+              l.imageCacheClearHint,
+              last: true,
+              control: OutlinedButton(
+                onPressed: store == null || used == 0
+                    ? null
+                    : () async {
+                        await store.clear();
+                        ApiImage.clear();
+                        if (mounted) setState(() {});
+                      },
+                child: Text(l.imageCacheClear),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

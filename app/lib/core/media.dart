@@ -5,6 +5,14 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 import 'models.dart';
 
 /// Eine Bibliothek des Servers (`/libraries`).
+/// „#RRGGBB“ vom Server; alles andere gilt als keine Farbe
+Color? colorFromHex(String? hex) {
+  final rgb = hex != null && hex.length == 7 && hex.startsWith('#')
+      ? int.tryParse(hex.substring(1), radix: 16)
+      : null;
+  return rgb == null ? null : Color(0xFF000000 | rgb);
+}
+
 class Library {
   Library.fromJson(Json j)
     : id = j['id'] as int,
@@ -34,8 +42,6 @@ class ScanReport {
       titles = j['titles'] as int? ?? 0,
       files = j['files'] as int? ?? 0,
       unrecognized = j['unrecognized'] as int? ?? 0,
-      unrecognizedNames = (j['unrecognized_names'] as List? ?? const [])
-          .cast<String>(),
       ffprobe = j['ffprobe'] as bool? ?? false,
       error = j['error'] as String?;
 
@@ -43,8 +49,9 @@ class ScanReport {
   final int? finished;
   final int titles;
   final int files;
+
+  /// Übergangene Ordner und Dateien; die Liste holt [SkippedDialog]
   final int unrecognized;
-  final List<String> unrecognizedNames;
   final bool ffprobe;
 
   /// `library_not_found`, `library_empty` oder ein anderer Fehler
@@ -61,7 +68,7 @@ class TitleSummary {
       year = j['year'] as int?,
       age = j['age'] as int?,
       runtimeMin = j['runtime_min'] as int?,
-      color = _color(j['color'] as String?),
+      color = colorFromHex(j['color'] as String?),
       genres = (j['genres'] as List? ?? const []).cast<String>(),
       addedAt = j['added_at'] as int? ?? 0,
       hasPoster = j['has_poster'] as bool,
@@ -111,14 +118,6 @@ class TitleSummary {
     return null;
   }
 
-  /// „#RRGGBB“ vom Server; alles andere gilt als keine Farbe
-  static Color? _color(String? hex) {
-    final rgb = hex != null && hex.length == 7 && hex.startsWith('#')
-        ? int.tryParse(hex.substring(1), radix: 16)
-        : null;
-    return rgb == null ? null : Color(0xFF000000 | rgb);
-  }
-
   String get posterPath => '/titles/$id/poster';
   String get backdropPath => '/titles/$id/backdrop';
 }
@@ -143,6 +142,9 @@ class TitleDetail extends TitleSummary {
       locked = (j['locked'] as List? ?? const []).cast<String>().toSet(),
       posterFile = j['poster_file'] as String?,
       backdropFile = j['backdrop_file'] as String?,
+      hasLogo = j['has_logo'] as bool? ?? false,
+      logoFile = j['logo_file'] as String?,
+      autoNever = j['auto_never'] as bool? ?? false,
       hasNfo = j['has_nfo'] as bool? ?? false,
       matched = j['matched'] as bool? ?? false,
       people = [
@@ -183,11 +185,20 @@ class TitleDetail extends TitleSummary {
   /// Name der Bilddatei neben dem Titel, wenn sie gerade als Cover oder Hintergrundbild gilt
   final String? posterFile;
   final String? backdropFile;
+
+  /// Es gibt ein Logo (Schriftzug mit durchsichtigem Hintergrund)
+  final bool hasLogo;
+  final String? logoFile;
+
+  /// Der automatische Abgleich lässt den Titel aus
+  final bool autoNever;
   final bool hasNfo;
 
   /// Schon einmal mit einer Quelle abgeglichen
   final bool matched;
   final List<Person> people;
+
+  String get logoPath => '/titles/$id/logo';
 
   /// Trailer und Zusatzmaterial neben den Dateien
   final List<Extra> extras;

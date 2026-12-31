@@ -3,7 +3,7 @@
 
 use crate::auth::{Admin, CurrentUser, random_token};
 use crate::error::{ApiError, ApiResult};
-use crate::meta::{self, Keys, Kind, PersonInfo, Picture, SourceError, images, tmdb};
+use crate::meta::{self, Art, Keys, Kind, PersonInfo, Picture, SourceError, images, tmdb};
 use crate::now;
 use crate::state::AppState;
 use axum::Json;
@@ -17,8 +17,20 @@ use serde::{Deserialize, Serialize};
 pub enum Slot {
     Poster,
     Backdrop,
+    Logo,
     /// Cover einer Staffel; die Nummer steht daneben in der Anfrage
     Season,
+}
+
+impl Slot {
+    /// Spalte in `titles` und Name der Sperre; beides feste Wörter
+    const fn column(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Backdrop => ("backdrop_dl", "backdrop"),
+            Self::Logo => ("logo_dl", "logo"),
+            Self::Poster | Self::Season => ("poster_dl", "cover"),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -58,7 +70,11 @@ pub async fn list(
             .ok_or(ApiError::not_found("not_found"))?;
     let kind = Kind::of(&kind);
     let keys = Keys::load(&state.db).await?;
-    let backdrop = q.kind == Slot::Backdrop;
+    let art = match q.kind {
+        Slot::Backdrop => Art::Backdrop,
+        Slot::Logo => Art::Logo,
+        Slot::Poster | Slot::Season => Art::Poster,
+    };
     let season = season_of(q.kind, q.season)?;
     let mut out = Pictures {
         pictures: Vec::new(),
@@ -76,7 +92,7 @@ pub async fn list(
             "tmdb",
             match season {
                 Some(n) => meta::tmdb::season_pictures(&state, &keys, &id, n).await,
-                None => meta::tmdb::pictures(&state, &keys, kind, &id, backdrop).await,
+                None => meta::tmdb::pictures(&state, &keys, kind, &id, art).await,
             },
         );
     }
@@ -85,7 +101,7 @@ pub async fn list(
             "tvdb",
             match season {
                 Some(n) => meta::tvdb::season_pictures(&state, &keys, &id, n).await,
-                None => meta::tvdb::pictures(&state, &keys, kind, &id, backdrop).await,
+                None => meta::tvdb::pictures(&state, &keys, kind, &id, art).await,
             },
         );
     }
@@ -127,12 +143,7 @@ async fn apply(
         }
         return Ok(StatusCode::NO_CONTENT);
     }
-    // Spalte in `titles` und Name der Sperre; beides feste Wörter
-    let (column, lock) = if slot == Slot::Poster {
-        ("poster_dl", "cover")
-    } else {
-        ("backdrop_dl", "backdrop")
-    };
+    let (column, lock) = slot.column();
     let old: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT {column} FROM titles WHERE id = ?"
     )))
@@ -184,6 +195,7 @@ fn stem(title: i64, slot: Slot, season: Option<i64>) -> String {
     let kind = match (slot, season) {
         (_, Some(n)) => format!("season{n}"),
         (Slot::Backdrop, _) => "backdrop".to_owned(),
+        (Slot::Logo, _) => "logo".to_owned(),
         _ => "poster".to_owned(),
     };
     let salt: String = random_token()
@@ -231,6 +243,35 @@ pub async fn upload(
         .await
         .ok_or(ApiError::INTERNAL)?;
     apply(&state, id, q.kind, season, name).await
+}
+
+/// Entfernt das Logo: Das geladene geht, und gesperrt ohne geladenes gilt auch keins neben
+/// der Datei (`titles::logo_shown`). Der Abgleich lädt danach keins mehr.
+pub async fn remove_logo(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    exists(&state, id).await?;
+    let old: Option<String> = sqlx::query_scalar("SELECT logo_dl FROM titles WHERE id = ?")
+        .bind(id)
+        .fetch_one(&state.db)
+        .await?;
+    sqlx::query(
+        "UPDATE titles SET logo_dl = NULL,
+            locked = (SELECT json_group_array(value) FROM (
+                SELECT value FROM json_each(titles.locked) UNION SELECT 'logo'))
+         WHERE id = ?",
+    )
+    .bind(id)
+    .execute(&state.db)
+    .await?;
+    if let Some(old) = old {
+        tokio::fs::remove_file(images::dir(&state).join(old))
+            .await
+            .ok();
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]

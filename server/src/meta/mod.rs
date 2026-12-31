@@ -2,6 +2,7 @@
 //! ([`Candidate`], [`Details`]); was davon in die Datenbank kommt, entscheidet `apply`.
 
 pub mod apply;
+pub mod auto;
 pub mod images;
 pub mod omdb;
 pub mod tmdb;
@@ -15,6 +16,9 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 const SETTING: &str = "metadata";
+/// Sprachen der Texte aus dem Netz: Kürzel wie in der App, bei TMDB und bei TheTVDB. Die
+/// erste gilt, wenn nichts eingestellt ist; eine neue Sprache ist eine Zeile mehr.
+pub const LANGUAGES: [(&str, &str, &str); 2] = [("de", "de-DE", "deu"), ("en", "en-US", "eng")];
 /// Der Schlüssel des Projekts für TheTVDB, beim Bauen des Abbilds mitgegeben. Ein eigener
 /// Schlüssel in den Einstellungen hat Vorrang.
 const BUILTIN_TVDB_KEY: Option<&str> = option_env!("COUCHOWL_TVDB_KEY");
@@ -30,6 +34,16 @@ pub struct Keys {
     pub tvdb_pin: String,
     /// „de“ oder „en“: Sprache der Texte
     pub language: String,
+    /// Quellen, die der automatische Abgleich einer Bibliothek nicht fragen soll
+    #[serde(skip)]
+    pub off: Off,
+}
+
+#[derive(Default, Clone, Copy, PartialEq, Debug)]
+pub struct Off {
+    pub tmdb: bool,
+    pub tvdb: bool,
+    pub omdb: bool,
 }
 
 impl Keys {
@@ -59,6 +73,9 @@ impl Keys {
 
     /// Der eigene Schlüssel, sonst der mitgelieferte
     pub fn tvdb(&self) -> Option<&str> {
+        if self.off.tvdb {
+            return None;
+        }
         let own = self.tvdb_key.trim();
         if own.is_empty() {
             Self::builtin_tvdb()
@@ -68,15 +85,32 @@ impl Keys {
     }
 
     pub fn tmdb(&self) -> Option<&str> {
-        Some(self.tmdb_key.trim()).filter(|k| !k.is_empty())
+        Some(self.tmdb_key.trim()).filter(|k| !k.is_empty() && !self.off.tmdb)
     }
 
     pub fn omdb(&self) -> Option<&str> {
-        Some(self.omdb_key.trim()).filter(|k| !k.is_empty())
+        Some(self.omdb_key.trim()).filter(|k| !k.is_empty() && !self.off.omdb)
     }
 
-    pub fn english(&self) -> bool {
-        self.language == "en"
+    fn language(&self) -> (&'static str, &'static str, &'static str) {
+        LANGUAGES
+            .iter()
+            .find(|l| l.0 == self.language)
+            .copied()
+            .unwrap_or(LANGUAGES[0])
+    }
+
+    /// Kürzel der eingestellten Sprache, z. B. „de“
+    pub fn code(&self) -> &'static str {
+        self.language().0
+    }
+
+    pub fn tmdb_language(&self) -> &'static str {
+        self.language().1
+    }
+
+    pub fn tvdb_language(&self) -> &'static str {
+        self.language().2
     }
 }
 
@@ -96,7 +130,16 @@ impl Kind {
     }
 }
 
-/// Ein Bild zur Auswahl (Cover oder Hintergrundbild)
+/// Welche Art Bild eines Titels
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Art {
+    Poster,
+    Backdrop,
+    /// Schriftzug mit durchsichtigem Hintergrund
+    Logo,
+}
+
+/// Ein Bild zur Auswahl (Cover, Hintergrundbild oder Logo)
 #[derive(Debug, Clone, Serialize)]
 pub struct Picture {
     pub source: &'static str,
@@ -205,6 +248,7 @@ pub struct Details {
     /// Plakat ohne Schriftzug
     pub textless: Option<String>,
     pub backdrop: Option<String>,
+    pub logo: Option<String>,
     pub trailer: Option<String>,
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
@@ -212,6 +256,9 @@ pub struct Details {
     /// Bei Serien: Staffel und Adresse ihres Covers
     #[serde(skip)]
     pub season_posters: Vec<(i64, String)>,
+    /// Bei Serien: Zahl der Staffeln ohne Specials (für den automatischen Abgleich)
+    #[serde(skip)]
+    pub seasons: Option<i64>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]

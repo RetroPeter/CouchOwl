@@ -1,9 +1,11 @@
+pub mod auto_match;
 pub mod backups;
 pub mod download;
 pub mod libraries;
 pub mod lists;
 pub mod login_page;
 pub mod metadata;
+pub mod mixes;
 pub mod music;
 pub mod own_images;
 pub mod pictures;

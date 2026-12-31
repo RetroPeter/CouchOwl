@@ -22,7 +22,9 @@ const FILES: &str = "files";
 pub const SEGMENTS: &str = "segments";
 /// Plakate in den Kachelgrößen vorab verkleinern (`thumbs.rs`)
 pub const THUMBS: &str = "thumbs";
-const ALL: [&str; 5] = [SCAN, ENRICH, FILES, SEGMENTS, THUMBS];
+/// Automatischer Abgleich (`meta::auto`); startet nach jedem Einlesen
+pub const AUTO: &str = "auto_match";
+const ALL: [&str; 6] = [SCAN, ENRICH, AUTO, FILES, SEGMENTS, THUMBS];
 /// Pause zwischen zwei Titeln, damit die Quellen den Server nicht ausbremsen
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -72,11 +74,25 @@ pub async fn run(
         .iter()
         .find(|id| **id == name)
         .ok_or(ApiError::not_found("not_found"))?;
+    // Von Hand gestartet, prüft der Abgleich auch die Titel der Prüfliste neu (z. B. nach
+    // einem neuen Schlüssel oder anderen Einstellungen)
+    if id == AUTO && !running(&state, AUTO) {
+        sqlx::query("DELETE FROM auto_review")
+            .execute(&state.db)
+            .await?;
+    }
     if start(&state, id) {
         Ok(StatusCode::ACCEPTED)
     } else {
         Err(ApiError::new(StatusCode::CONFLICT, "task_running"))
     }
+}
+
+fn running(state: &AppState, id: &'static str) -> bool {
+    state
+        .tasks
+        .lock()
+        .is_ok_and(|t| t.get(id).is_some_and(|s| s.running))
 }
 
 /// Startet die Aufgabe im Hintergrund; `false`, wenn sie schon läuft.
@@ -100,6 +116,16 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
         let error = match id {
             SCAN => scan_all(&state).await,
             ENRICH => enrich(&state).await,
+            AUTO => {
+                crate::meta::auto::run(&state, |done, total, skipped| {
+                    update(&state, AUTO, |s| {
+                        s.done = done;
+                        s.total = total;
+                        s.skipped = skipped;
+                    })
+                })
+                .await
+            }
             SEGMENTS => crate::segments::run(&state, |done, total| {
                 update(&state, SEGMENTS, |s| {
                     s.done = done;
@@ -198,6 +224,7 @@ async fn enrich(state: &AppState) -> TaskResult {
                 let options = Options {
                     fields: None,
                     only_empty: true,
+                    folder_title_empty: false,
                 };
                 if apply::apply(state, id, &details, &episodes, &options)
                     .await

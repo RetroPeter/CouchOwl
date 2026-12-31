@@ -151,11 +151,13 @@ pub async fn details(state: &AppState, keys: &Keys, imdb_id: &str) -> MetaResult
         poster: poster(&v),
         textless: None,
         backdrop: None,
+        logo: None,
         trailer: None,
         tmdb_id: None,
         imdb_id: Some(imdb_id.to_owned()),
         tvdb_id: None,
         season_posters: Vec::new(),
+        seasons: None,
     })
 }
 

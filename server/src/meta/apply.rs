@@ -7,7 +7,7 @@ use crate::state::AppState;
 use std::collections::{BTreeMap, HashSet};
 
 /// Felder, die sich einzeln übernehmen und sperren lassen.
-pub const FIELDS: [&str; 16] = [
+pub const FIELDS: [&str; 17] = [
     "title",
     "original_title",
     "year",
@@ -23,6 +23,7 @@ pub const FIELDS: [&str; 16] = [
     "cast",
     "cover",
     "backdrop",
+    "logo",
     "episodes",
 ];
 /// So viele Darsteller bekommen ein Bild
@@ -33,6 +34,8 @@ pub struct Options {
     pub fields: Option<HashSet<String>>,
     /// Nur füllen, was noch leer ist (Ergänzen ohne Nachfrage)
     pub only_empty: bool,
+    /// Ein Titel nur aus dem Ordnernamen (ohne NFO und eigene Datei) gilt als leer
+    pub folder_title_empty: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -54,6 +57,10 @@ struct Current {
     poster_dl: Option<String>,
     backdrop_dl: Option<String>,
     textless_dl: Option<String>,
+    logo: Option<String>,
+    logo_dl: Option<String>,
+    /// Name und Jahr stammen nur aus dem Ordner
+    from_folder: bool,
 }
 
 pub async fn apply(
@@ -67,16 +74,21 @@ pub async fn apply(
     let cur: Current = sqlx::query_as(
         "SELECT title, original_title, year, plot, tagline, age, runtime_min, premiered,
                 genres, studios, trailer, ratings, locked, poster, poster_dl, backdrop_dl,
-                textless_dl
+                textless_dl, logo, logo_dl,
+                nfo_mtime IS NULL AND sidecar_mtime IS NULL AS from_folder
          FROM titles WHERE id = ?",
     )
     .bind(title_id)
     .fetch_optional(db)
     .await?
     .ok_or(ApiError::not_found("not_found"))?;
-    let wanted = |field: &str| {
-        options.fields.as_ref().is_none_or(|f| f.contains(field))
-            && !cur.locked.iter().any(|l| l == field)
+    let has = |field: &str| options.fields.as_ref().is_none_or(|f| f.contains(field));
+    let wanted = |field: &str| has(field) && !cur.locked.iter().any(|l| l == field);
+    // Der automatische Abgleich wählt die Teile der Folgen einzeln (`episode_names`,
+    // `episode_plots`, `episode_images`); `episodes` schließt alle ein, und seine Sperre gilt
+    // für alle
+    let episode_part = |part: &str| {
+        wanted("episodes") || (has(part) && !cur.locked.iter().any(|l| l == "episodes"))
     };
     // Der neue Wert, wenn das Feld dran ist; beim Ergänzen nur in leere Felder
     let pick = |field: &str, current: Option<String>, new: &Option<String>| match new {
@@ -125,10 +137,19 @@ pub async fn apply(
             .await
             .or(backdrop_dl);
     }
+    let mut logo_dl = cur.logo_dl.clone();
+    if wanted("logo")
+        && let Some(url) = &d.logo
+        && !(options.only_empty && (cur.logo.is_some() || logo_dl.is_some()))
+    {
+        logo_dl = images::store(state, url, &format!("t{title_id}-logo"))
+            .await
+            .or(logo_dl);
+    }
 
     // Cover der Staffeln, die es hier gibt; ein von Hand gewähltes bleibt
     let mut season_covers = Vec::new();
-    if options.fields.as_ref().is_none_or(|f| f.contains("cover")) && !d.season_posters.is_empty() {
+    if has("seasons") && !d.season_posters.is_empty() {
         let have: Vec<(i64, bool, bool)> = sqlx::query_as(
             "SELECT e.season, COALESCE(a.picked, 0),
                     a.local IS NOT NULL OR a.cover_dl IS NOT NULL
@@ -174,7 +195,12 @@ pub async fn apply(
         }
     }
     let mut stills = Vec::new();
-    let take_episodes = wanted("episodes") && !episodes.is_empty();
+    let (names, plots, take_stills) = (
+        episode_part("episode_names"),
+        episode_part("episode_plots"),
+        episode_part("episode_images"),
+    );
+    let take_episodes = (names || plots || take_stills) && !episodes.is_empty();
     if take_episodes {
         let known: Vec<(i64, i64, i64, bool)> = sqlx::query_as(
             "SELECT id, season, episode, thumb IS NULL AND thumb_dl IS NULL FROM episodes
@@ -191,7 +217,7 @@ pub async fn apply(
                 continue;
             };
             let still = match &meta.still {
-                Some(url) if needs_image => {
+                Some(url) if needs_image && take_stills => {
                     images::store(state, url, &format!("e{id}-thumb")).await
                 }
                 _ => None,
@@ -215,8 +241,9 @@ pub async fn apply(
         .copied();
     let genres = pick_list("genres", cur.genres.0.clone(), &d.genres);
     let studios = pick_list("studios", cur.studios.0.clone(), &d.studios);
+    let title_empty = options.folder_title_empty && cur.from_folder;
     let title = match &d.title {
-        Some(new) if wanted("title") && !options.only_empty => new.clone(),
+        Some(new) if wanted("title") && (!options.only_empty || title_empty) => new.clone(),
         _ => cur.title.clone(),
     };
 
@@ -225,7 +252,7 @@ pub async fn apply(
         "UPDATE titles SET title = ?, original_title = ?, year = ?, plot = ?, tagline = ?,
                 age = ?, runtime_min = ?, premiered = ?, genres = ?, studios = ?, trailer = ?,
                 ratings = ?, rating = COALESCE(?, rating), poster_dl = ?, textless_dl = ?,
-                backdrop_dl = ?, tmdb_id = COALESCE(?, tmdb_id), imdb_id = COALESCE(?, imdb_id),
+                backdrop_dl = ?, logo_dl = ?, tmdb_id = COALESCE(?, tmdb_id), imdb_id = COALESCE(?, imdb_id),
                 tvdb_id = COALESCE(?, tvdb_id), matched_at = ?
          WHERE id = ?",
     )
@@ -249,6 +276,7 @@ pub async fn apply(
     .bind(&poster_dl)
     .bind(&textless_dl)
     .bind(&backdrop_dl)
+    .bind(&logo_dl)
     .bind(&d.tmdb_id)
     .bind(&d.imdb_id)
     .bind(&d.tvdb_id)
@@ -302,14 +330,19 @@ pub async fn apply(
                     aired = COALESCE(?, aired), thumb_dl = COALESCE(?, thumb_dl) WHERE id = ?"
         };
         sqlx::query(sql)
-            .bind(&meta.name)
-            .bind(&meta.plot)
-            .bind(&meta.aired)
+            .bind(meta.name.as_ref().filter(|_| names))
+            .bind(meta.plot.as_ref().filter(|_| plots))
+            .bind(meta.aired.as_ref().filter(|_| names || plots))
             .bind(still)
             .bind(id)
             .execute(&mut *tx)
             .await?;
     }
+    // Abgeglichen: Die Prüfliste des automatischen Abgleichs braucht den Titel nicht mehr
+    sqlx::query("DELETE FROM auto_review WHERE title_id = ?")
+        .bind(title_id)
+        .execute(&mut *tx)
+        .await?;
     tx.commit().await?;
 
     // Ohne Plakat neben der Datei bestimmt das geladene die Farbe der Seite

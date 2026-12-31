@@ -137,6 +137,7 @@ pub async fn sweep(state: &AppState) -> sqlx::Result<usize> {
         "SELECT poster_dl FROM titles WHERE poster_dl IS NOT NULL
          UNION SELECT backdrop_dl FROM titles WHERE backdrop_dl IS NOT NULL
          UNION SELECT textless_dl FROM titles WHERE textless_dl IS NOT NULL
+         UNION SELECT logo_dl FROM titles WHERE logo_dl IS NOT NULL
          UNION SELECT thumb_dl FROM episodes WHERE thumb_dl IS NOT NULL
          UNION SELECT image_dl FROM people WHERE image_dl IS NOT NULL
          UNION SELECT cover_dl FROM season_art WHERE cover_dl IS NOT NULL

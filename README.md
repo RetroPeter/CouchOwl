@@ -34,21 +34,31 @@
 **Was schon geht**
 
 - **Bibliotheken für Filme und Serien:** Ordner auswählen, einlesen lassen. Der Server ändert an
-  deinen Dateien nichts.
+  deinen Dateien nichts. Er findet Filme auch in Sammlungsordnern („Akte X Sammlung/…“) und
+  trennt mehrere Filme in einem Ordner. Was er nicht einlesen konnte, steht mit Grund in einer
+  Liste (z. B. „Nicht lesbar – Leserechte prüfen“).
 - **Vorhandene Metadaten weiternutzen:** Der Server liest die NFO-Dateien und Bilder, die
   Jellyfin neben die Dateien gelegt hat (Titel, Beschreibung, Freigabe, Genres, Plakat,
   Hintergrundbild, Folgenbilder).
 - **Metadaten aus dem Netz:** Abgleich mit TMDB, TheTVDB und OMDb. Du wählst den Treffer und
   hakst Feld für Feld an, was übernommen wird: Beschreibung, Besetzung, Bewertungen, Bilder,
-  Trailer, Namen der Folgen. Titel mit bekannter Nummer ergänzt der Server auf Wunsch selbst,
-  ohne etwas zu überschreiben.
+  Trailer, Namen der Folgen.
+- **Automatischer Abgleich:** Nach jedem Einlesen gleicht der Server neue Titel selbst ab: mit
+  der Nummer aus der NFO sofort, sonst über Name und Jahr mit Punkten (Titel, Jahr,
+  Originaltitel, Laufzeit oder Staffeln). Mindestwert, Vorsprung, Quellen und die Felder, die
+  übernommen werden, stellst du je Bibliothek ein. Gefüllt werden nur leere Felder; von Hand
+  geänderte oder gesperrte Felder und schon abgeglichene Titel bleiben unberührt. Was nicht
+  sicher ist, landet in „Abgleich prüfen“ mit dem besten Vorschlag.
 - **Bearbeiten und sperren:** Angaben von Hand ändern. Ein gesperrtes Feld ändert kein Abgleich
   mehr.
 - **Eigene Metadaten-Datei:** Der Server schreibt `couchowl.json` neben Film oder Serie und liest
   sie beim Einlesen wieder. Die alten NFO-Dateien lassen sich danach auf Knopfdruck entfernen,
   mit Vorschau.
 - **Musik:** eigene Bibliothek, Alben und Künstler aus den Angaben in den Dateien (zum Beispiel
-  von MusicBrainz Picard eingetragen), Warteschlange, Zufall. In den Apps läuft sie im
+  von MusicBrainz Picard eingetragen), sonst aus Ordnernamen wie „Künstler - Album (Jahr)“.
+  Sampler werden ein Album unter „Verschiedene Interpreten“. „Für dich gemischt“ stellt
+  täglich neue Mischungen zusammen (Lieblingsgenre, oft gehört, lange nicht gehört, noch nie
+  gehört). Warteschlange, Zufall. In den Apps läuft sie im
   Hintergrund weiter, mit Bedienung auf dem Sperrbildschirm und im Kontrollzentrum (auf iPhone
   und iPad ohne OGG und Opus). Ein X an der Musikleiste beendet die Musik.
 - **Suche über alles:** Filme, Serien, Folgen, Personen, Alben und Stücke.
@@ -62,8 +72,9 @@
   In den Apps steuern Kopfhörertasten und Kontrollzentrum auch den laufenden Film.
 - **Favoriten und Playlists:** Titel und Lieder mit Herz, eigene Playlists je Konto,
   Liedtexte (auch zeitgenau aus `.lrc`-Dateien), Wiederholen eines Stücks oder der Liste.
-- **Bilder wählen:** Cover, Hintergrundbild und ein Cover je Staffel aus allem, was TMDB und
-  TheTVDB haben, oder eine eigene Datei. Die Serienseite zeigt die Staffeln als Reihe mit
+- **Bilder wählen:** Cover, Hintergrundbild, Logo und ein Cover je Staffel aus allem, was TMDB
+  und TheTVDB haben, oder eine eigene Datei. Das Logo steht auf der Titelseite statt der
+  Schrift; `logo.png` oder `clearlogo.png` im Ordner (wie bei Jellyfin) wird mitgelesen. Die Serienseite zeigt die Staffeln als Reihe mit
   ihren Covern; der Abgleich holt sie mit, ein Bild im Staffelordner gilt vor dem geholten.
 - **Besetzung:** Ein Klick auf einen Kopf zeigt, in welchen deiner Filme, Serien und Alben er
   noch vorkommt.
@@ -88,14 +99,14 @@
 - **Verwaltung:** Benutzer, Hintergrund-Aufgaben mit Fortschritt, tägliche Sicherung der
   Datenbank, Zurückspielen einer Sicherung aus der App.
 - **Handy, Tablet, Browser:** eigene Aufteilung für das Handy, für das Tablet hochkant und für
-  breite Bildschirme.
+  breite Bildschirme. Plakate merkt sich die App auf dem Gerät (Größe einstellbar, Vorgabe
+  512 MB) und lädt die nächsten Reihen vorab.
 - **Deutsch und Englisch.**
 
 **Was noch fehlt**
 
 - App für den Fernseher
 - Metadaten für Musik aus dem Netz (Cover kommen aus dem Ordner oder aus der Musikdatei)
-- Mischungen bei der Musik
 
 ## Installieren
 
@@ -192,6 +203,9 @@ schickt den Titel oder die Nummer eines Films oder einer Serie und holt Texte un
 Bilder liefert danach der eigene Server aus; die App lädt nichts von fremden Rechnern. Der
 Trailer aus dem Netz öffnet sich erst auf einen Tipp, außerhalb der App. Bei jeder Anmeldung und jedem Fehlversuch schreibt er Benutzername und IP-Adresse in sein
 Protokoll; die Einträge bleiben so lange, wie Docker das Container-Protokoll aufbewahrt.
+Für „Für dich gemischt“ merkt sich der Server je Konto, welche Stücke gehört wurden; das
+bleibt in seiner Datenbank. Die App legt Plakate und Bilder in ihrem Zwischenspeicher auf dem
+Gerät ab; in den Einstellungen lässt er sich verkleinern, ausschalten und leeren.
 
 ## Build (GitHub Actions)
 

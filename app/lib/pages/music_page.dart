@@ -7,6 +7,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import 'album_page.dart';
+import 'music_mixes.dart';
 import 'now_playing.dart';
 import 'playlists_page.dart';
 
@@ -141,23 +142,8 @@ class _MusicViewState extends State<MusicView> {
           final discover = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              RowHeading(l.musicMixes),
-              const SizedBox(height: 14),
-              // Mischungen brauchen erst eine Hörgeschichte
-              NotYet(
-                child: Row(
-                  children: [
-                    for (var i = 0; i < (layout == Layout.phone ? 2 : 4); i++)
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(left: i == 0 ? 0 : 16),
-                          child: const Blank(width: 400, height: 150),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 28),
+              const MusicMixes(),
+              const SizedBox(height: 16),
               RowHeading(
                 l.musicNew,
                 trailing: TextButton(

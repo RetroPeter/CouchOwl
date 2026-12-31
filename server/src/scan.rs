@@ -50,6 +50,8 @@ pub struct FoundTitle {
     pub nfo: Option<String>,
     pub poster: Option<String>,
     pub backdrop: Option<String>,
+    /// Schriftzug mit durchsichtigem Hintergrund (`logo`, `clearlogo` wie bei Jellyfin)
+    pub logo: Option<String>,
     /// Cover je Staffel: im Staffelordner (`folder`, `poster`, `cover`) oder im Ordner der
     /// Serie (`season01-poster`, `season-specials-poster`)
     pub seasons: Vec<(i64, String)>,
@@ -93,8 +95,74 @@ pub struct FoundFile {
 #[derive(Debug, Default)]
 pub struct Found {
     pub titles: Vec<FoundTitle>,
-    /// Videodateien, die sich keinem Titel oder keiner Folge zuordnen ließen
-    pub unrecognized: Vec<String>,
+    /// Was das Einlesen übergeht, mit Grund; nichts fällt still weg
+    pub skipped: Vec<Skipped>,
+}
+
+/// Ein übergangener Ordner oder eine übergangene Datei. `reason` übersetzt die App:
+/// `unreadable` (nicht lesbar, meist Rechte), `bad_name` (Name nicht lesbar), `no_video`,
+/// `disc` (DVD- oder Blu-ray-Ordner), `too_deep`, `no_episode` (Staffel und Folge nicht
+/// erkannt), `loose_file` (Video ohne Serienordner).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Skipped {
+    pub path: String,
+    pub reason: String,
+}
+
+impl Found {
+    fn skip(&mut self, path: impl Into<String>, reason: &str) {
+        self.skipped.push(Skipped {
+            path: path.into(),
+            reason: reason.to_owned(),
+        });
+    }
+}
+
+fn join(rel: &str, name: &str) -> String {
+    if rel.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{rel}/{name}")
+    }
+}
+
+/// Einträge eines Ordners wie [`entries`]; was sich nicht lesen lässt, steht mit Grund in
+/// `found`. `None`: Der Ordner selbst ist nicht lesbar.
+fn list(root: &Path, rel: &str, found: &mut Found) -> Option<Vec<(String, bool)>> {
+    let Ok(read) = std::fs::read_dir(root.join(rel)) else {
+        found.skip(rel, "unreadable");
+        return None;
+    };
+    let mut out = Vec::new();
+    for entry in read.filter_map(Result::ok) {
+        let Ok(name) = entry.file_name().into_string() else {
+            found.skip(join(rel, &entry.file_name().to_string_lossy()), "bad_name");
+            continue;
+        };
+        if skipped(&name) {
+            continue;
+        }
+        // Verknüpfungen folgen, damit eingehängte Ordner zählen
+        match std::fs::metadata(entry.path()) {
+            Ok(meta) => out.push((name, meta.is_dir())),
+            Err(_) => found.skip(join(rel, &name), "unreadable"),
+        }
+    }
+    out.sort();
+    Some(out)
+}
+
+/// DVD- und Blu-ray-Ordner kann der Server nicht abspielen
+fn is_disc(name: &str) -> bool {
+    name.eq_ignore_ascii_case("VIDEO_TS") || name.eq_ignore_ascii_case("BDMV")
+}
+
+/// Teil eines Films auf mehreren Dateien: „Film cd1“, „Film - Part 2“ gehören zusammen
+fn without_part(stem: &str) -> &str {
+    static PART: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)[ ._-]*(?:cd|dvd|part|pt|disc|disk)[ ._-]*\d+$").unwrap()
+    });
+    PART.find(stem).map_or(stem, |m| &stem[..m.start()])
 }
 
 /// Synology legt überall `@eaDir` und `#recycle` an; Punkt-Ordner sind versteckt.
@@ -277,6 +345,9 @@ fn season_of_poster(stem: &str) -> Option<i64> {
     number.parse().ok().filter(|n| (0..=999).contains(n))
 }
 
+/// Namen des Logos im Ordner eines Titels
+const LOGO: [&str; 2] = ["logo", "clearlogo"];
+
 /// Erste vorhandene Datei aus `names` (ohne Endung) mit einer Bildendung.
 fn image(present: &[(String, bool)], prefix: &str, names: &[&str]) -> Option<String> {
     names.iter().find_map(|wanted| {
@@ -298,65 +369,83 @@ fn nfo(present: &[(String, bool)], prefix: &str, wanted: &str) -> Option<String>
 
 pub fn walk(root: &Path, kind: LibraryKind) -> std::io::Result<Found> {
     let mut found = Found::default();
-    let top = entries(root)?;
-    for (name, is_dir) in &top {
-        match (kind, is_dir) {
-            (LibraryKind::Movies, true) => movie_folder(root, name, &mut found),
-            (LibraryKind::Movies, false) if extension_in(name, &VIDEO) && !is_extra(name) => {
-                // Film ohne eigenen Ordner: Bilder und NFO tragen seinen Namen
-                let base = stem(name);
-                let mut title = parse_name(base);
-                title.folder = name.clone();
-                title.nfo = nfo(&top, "", base);
-                title.poster = image(&top, "", &[&format!("{base}-poster"), base]);
-                title.backdrop = image(
-                    &top,
-                    "",
-                    &[&format!("{base}-fanart"), &format!("{base}-backdrop")],
-                );
-                title.sidecar = sidecar(&top, "", &format!("{base}.{}", crate::sidecar::FILE));
-                title.extras = top
-                    .iter()
-                    .filter(|(n, d)| {
-                        !d && extension_in(n, &VIDEO)
-                            && stem(n).eq_ignore_ascii_case(&format!("{base}-trailer"))
-                    })
-                    .filter_map(|(n, _)| extra(root, n.clone(), "trailer", "Trailer"))
-                    .collect();
-                title.files.extend(file(root, name.clone()));
-                found.titles.push(title);
+    let top = list(root, "", &mut found)
+        .ok_or_else(|| std::io::Error::other("Ordner der Bibliothek nicht lesbar"))?;
+    match kind {
+        LibraryKind::Movies => {
+            let loose: Vec<&String> = top
+                .iter()
+                .filter(|(n, d)| !d && extension_in(n, &VIDEO) && !is_extra(n))
+                .map(|(n, _)| n)
+                .collect();
+            loose_movies(root, &top, "", &loose, &mut found);
+            for (name, _) in top.iter().filter(|(_, d)| *d) {
+                movie_folder(root, name, 1, &mut found);
             }
-            (LibraryKind::Shows, true) => show_folder(root, name, &mut found),
-            (LibraryKind::Shows, false) if extension_in(name, &VIDEO) => {
-                found.unrecognized.push(name.clone());
+        }
+        LibraryKind::Shows => {
+            for (name, is_dir) in &top {
+                if *is_dir {
+                    show_folder(root, name, &mut found);
+                } else if extension_in(name, &VIDEO) {
+                    found.skip(name.clone(), "loose_file");
+                }
             }
-            _ => {}
         }
     }
     Ok(found)
 }
 
-fn movie_folder(root: &Path, name: &str, found: &mut Found) {
-    let Ok(inside) = entries(&root.join(name)) else {
+/// Ein Ordner mit Video ist ein Film. Ohne eigenes Video ist er eine Sammlung
+/// („Akte X - Der Film Sammlung“), und jeder Unterordner wird für sich angesehen.
+fn movie_folder(root: &Path, rel: &str, depth: usize, found: &mut Found) {
+    let Some(inside) = list(root, rel, found) else {
         return;
     };
-    let prefix = format!("{name}/");
+    let prefix = format!("{rel}/");
     let videos: Vec<&String> = inside
         .iter()
         .filter(|(n, is_dir)| !is_dir && extension_in(n, &VIDEO) && !is_extra(n))
         .map(|(n, _)| n)
         .collect();
-    let Some(first) = videos.first() else {
+    if videos.is_empty() {
+        let below: Vec<&String> = inside
+            .iter()
+            .filter(|(n, is_dir)| *is_dir && !is_extra_folder(n))
+            .map(|(n, _)| n)
+            .collect();
+        if inside.iter().any(|(n, is_dir)| *is_dir && is_disc(n)) {
+            found.skip(rel, "disc");
+        } else if below.is_empty() {
+            found.skip(rel, "no_video");
+        } else if depth >= MAX_DEPTH {
+            found.skip(rel, "too_deep");
+        } else {
+            for name in below {
+                movie_folder(root, &format!("{prefix}{name}"), depth + 1, found);
+            }
+        }
         return;
-    };
-    let mut title = parse_name(name);
-    title.folder = name.to_owned();
-    title.nfo = nfo(&inside, &prefix, "movie").or_else(|| nfo(&inside, &prefix, stem(first)));
+    }
+    let name = rel.rsplit('/').next().unwrap_or(rel).to_lowercase();
+    // Mehrere Videos sind Fassungen desselben Films, wenn alle mit dem Ordnernamen beginnen
+    // („Avatar (2009) - 4K“); sonst liegen hier mehrere Filme
+    if videos.len() > 1
+        && !videos
+            .iter()
+            .all(|v| stem(v).to_lowercase().starts_with(&name))
+    {
+        loose_movies(root, &inside, &prefix, &videos, found);
+        return;
+    }
+    let mut title = parse_name(rel.rsplit('/').next().unwrap_or(rel));
+    title.folder = rel.to_owned();
+    title.nfo = nfo(&inside, &prefix, "movie").or_else(|| nfo(&inside, &prefix, stem(videos[0])));
     title.poster = image(&inside, &prefix, &["folder", "poster", "cover", "movie"]);
     title.backdrop = image(&inside, &prefix, &["backdrop", "fanart"]);
+    title.logo = image(&inside, &prefix, &LOGO);
     title.sidecar = sidecar(&inside, &prefix, crate::sidecar::FILE);
     title.extras = extras(root, &prefix, &inside);
-    // Mehrere Videodateien im Ordner sind Fassungen desselben Films
     title.files = videos
         .iter()
         .filter_map(|v| file(root, format!("{prefix}{v}")))
@@ -364,16 +453,69 @@ fn movie_folder(root: &Path, name: &str, found: &mut Found) {
     found.titles.push(title);
 }
 
+/// Filme ohne eigenen Ordner: Bilder und NFO tragen ihren Namen. Teile eines Films
+/// („cd1“, „cd2“) werden ein Titel.
+fn loose_movies(
+    root: &Path,
+    inside: &[(String, bool)],
+    prefix: &str,
+    videos: &[&String],
+    found: &mut Found,
+) {
+    let mut groups: Vec<(String, Vec<&String>)> = Vec::new();
+    for video in videos {
+        let key = without_part(stem(video)).to_lowercase();
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, files)) => files.push(video),
+            None => groups.push((key, vec![video])),
+        }
+    }
+    for (_, files) in groups {
+        let first = files[0];
+        let base = stem(first);
+        let mut title = parse_name(without_part(base));
+        title.folder = format!("{prefix}{first}");
+        title.nfo = nfo(inside, prefix, base);
+        title.poster = image(inside, prefix, &[&format!("{base}-poster"), base]);
+        title.backdrop = image(
+            inside,
+            prefix,
+            &[&format!("{base}-fanart"), &format!("{base}-backdrop")],
+        );
+        title.logo = image(
+            inside,
+            prefix,
+            &[&format!("{base}-logo"), &format!("{base}-clearlogo")],
+        );
+        title.sidecar = sidecar(inside, prefix, &format!("{base}.{}", crate::sidecar::FILE));
+        title.extras = inside
+            .iter()
+            .filter(|(n, d)| {
+                !d && extension_in(n, &VIDEO)
+                    && stem(n).eq_ignore_ascii_case(&format!("{base}-trailer"))
+            })
+            .filter_map(|(n, _)| extra(root, format!("{prefix}{n}"), "trailer", "Trailer"))
+            .collect();
+        title.files = files
+            .iter()
+            .filter_map(|f| file(root, format!("{prefix}{f}")))
+            .collect();
+        found.titles.push(title);
+    }
+}
+
 fn show_folder(root: &Path, name: &str, found: &mut Found) {
-    let Ok(inside) = entries(&root.join(name)) else {
+    let Some(inside) = list(root, name, found) else {
         return;
     };
+    let before = found.skipped.len();
     let prefix = format!("{name}/");
     let mut title = parse_name(name);
     title.folder = name.to_owned();
     title.nfo = nfo(&inside, &prefix, "tvshow");
     title.poster = image(&inside, &prefix, &["folder", "poster", "cover"]);
     title.backdrop = image(&inside, &prefix, &["backdrop", "fanart"]);
+    title.logo = image(&inside, &prefix, &LOGO);
     title.sidecar = sidecar(&inside, &prefix, crate::sidecar::FILE);
     title.extras = extras(root, &prefix, &inside);
     for (file, is_dir) in &inside {
@@ -391,6 +533,9 @@ fn show_folder(root: &Path, name: &str, found: &mut Found) {
     if !title.files.is_empty() {
         title.files.sort_by_key(|f| f.episode);
         found.titles.push(title);
+    } else if found.skipped.len() == before {
+        // Keine Folge und nichts Übergangenes darunter: hier liegt kein Video
+        found.skip(name, "no_video");
     }
 }
 
@@ -410,9 +555,9 @@ fn episodes(
             if is_extra_folder(name) {
                 continue;
             }
-            if depth < MAX_DEPTH
-                && let Ok(below) = entries(&root.join(&path))
-            {
+            if depth >= MAX_DEPTH {
+                found.skip(path, "too_deep");
+            } else if let Some(below) = list(root, &path, found) {
                 let own = parse_season(name);
                 if let Some(number) = own
                     && let Some(cover) =
@@ -437,8 +582,12 @@ fn episodes(
             continue;
         }
         let numbers = parse_episode(name).or_else(|| Some((season?, parse_bare_episode(name)?)));
-        let (Some(numbers), Some(mut entry)) = (numbers, file(root, path.clone())) else {
-            found.unrecognized.push(path);
+        let Some(numbers) = numbers else {
+            found.skip(path, "no_episode");
+            continue;
+        };
+        let Some(mut entry) = file(root, path.clone()) else {
+            found.skip(path, "unreadable");
             continue;
         };
         let base = stem(name);
@@ -488,6 +637,100 @@ fn music_folder(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn touch(root: &Path, files: &[&str]) {
+        for f in files {
+            let path = root.join(f);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"x").unwrap();
+        }
+    }
+
+    #[test]
+    fn movies_in_collections_mixed_folders_and_parts() {
+        let dir = tempfile::tempdir().unwrap();
+        touch(
+            dir.path(),
+            &[
+                "Aladdin (1992)/Aladdin (1992).mkv",
+                "Avatar (2009)/Avatar (2009) - 4K.mkv",
+                "Avatar (2009)/Avatar (2009) - 1080p.mkv",
+                "Akte X - Der Film Sammlung/Akte X - Der Film/Akte X - Der Film.mkv",
+                "Akte X - Der Film Sammlung/Akte X - Jenseits der Wahrheit/film.mkv",
+                "Gemischt/Erster Film (2001).mkv",
+                "Gemischt/Zweiter Film (2003).mkv",
+                "Gemischt/Zweiter Film (2003)-poster.jpg",
+                "Lang/Lang cd1.avi",
+                "Lang/Lang cd2.avi",
+                "Leer/folder.jpg",
+                "Scheibe/VIDEO_TS/VTS_01_1.VOB",
+            ],
+        );
+        let found = walk(dir.path(), LibraryKind::Movies).unwrap();
+        let mut titles: Vec<(&str, usize)> = found
+            .titles
+            .iter()
+            .map(|t| (t.name.as_str(), t.files.len()))
+            .collect();
+        titles.sort();
+        assert_eq!(
+            titles,
+            [
+                ("Akte X - Der Film", 1),
+                ("Akte X - Jenseits der Wahrheit", 1),
+                ("Aladdin", 1),
+                ("Avatar", 2),
+                ("Erster Film", 1),
+                ("Lang", 2),
+                ("Zweiter Film", 1),
+            ]
+        );
+        let second = found
+            .titles
+            .iter()
+            .find(|t| t.name == "Zweiter Film")
+            .unwrap();
+        assert_eq!(second.folder, "Gemischt/Zweiter Film (2003).mkv");
+        assert_eq!(
+            second.poster.as_deref(),
+            Some("Gemischt/Zweiter Film (2003)-poster.jpg")
+        );
+        let skipped: Vec<(&str, &str)> = found
+            .skipped
+            .iter()
+            .map(|s| (s.path.as_str(), s.reason.as_str()))
+            .collect();
+        assert_eq!(skipped, [("Leer", "no_video"), ("Scheibe", "disc")]);
+    }
+
+    #[test]
+    fn shows_report_what_they_skip() {
+        let dir = tempfile::tempdir().unwrap();
+        touch(
+            dir.path(),
+            &[
+                "Billions (2016)/Staffel 1/S01E01 - Pilot.mkv",
+                "Billions (2016)/Staffel 1/ohne nummer.mkv",
+                "Nur Bilder/folder.jpg",
+                "lose.mkv",
+            ],
+        );
+        let found = walk(dir.path(), LibraryKind::Shows).unwrap();
+        assert_eq!(found.titles.len(), 1);
+        let skipped: Vec<(&str, &str)> = found
+            .skipped
+            .iter()
+            .map(|s| (s.path.as_str(), s.reason.as_str()))
+            .collect();
+        assert_eq!(
+            skipped,
+            [
+                ("Billions (2016)/Staffel 1/ohne nummer.mkv", "no_episode"),
+                ("Nur Bilder", "no_video"),
+                ("lose.mkv", "loose_file"),
+            ]
+        );
+    }
 
     #[test]
     fn names() {

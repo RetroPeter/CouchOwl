@@ -100,6 +100,21 @@ async fn load(state: &AppState, id: i64) -> ApiResult<Library> {
     row.map(library).ok_or(ApiError::not_found("not_found"))
 }
 
+/// Was das letzte Einlesen übergangen hat, mit Grund
+pub async fn skipped(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Vec<crate::scan::Skipped>>> {
+    let row: Option<(Option<sqlx::types::Json<Vec<crate::scan::Skipped>>>,)> =
+        sqlx::query_as("SELECT skipped FROM libraries WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?;
+    let (list,) = row.ok_or(ApiError::not_found("not_found"))?;
+    Ok(Json(list.map(|l| l.0).unwrap_or_default()))
+}
+
 /// Entfernt die Bibliothek aus dem Server. Die Dateien auf der Platte bleiben.
 pub async fn delete(
     State(state): State<AppState>,

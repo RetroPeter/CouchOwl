@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:convert';
 
@@ -229,6 +230,34 @@ class Api {
         ),
       );
       return r.data as T;
+    } on DioException catch (e) {
+      throw _toApiException(e);
+    }
+  }
+
+  /// Ein Bild mit seinen Kennzeichen. Mit [etag] oder [modified] fragt sie nur nach, ob
+  /// es noch dasselbe ist: dann `unchanged` und keine Daten.
+  Future<({Uint8List? bytes, String? etag, String? modified, bool unchanged})>
+  image(String path, {String? etag, String? modified}) async {
+    try {
+      final r = await _dio.get<List<int>>(
+        path,
+        options: Options(
+          extra: {'auth': true},
+          responseType: ResponseType.bytes,
+          headers: {'if-none-match': ?etag, 'if-modified-since': ?modified},
+          validateStatus: (s) => s == 200 || s == 304,
+        ),
+      );
+      if (r.statusCode == 304) {
+        return (bytes: null, etag: etag, modified: modified, unchanged: true);
+      }
+      return (
+        bytes: Uint8List.fromList(r.data!),
+        etag: r.headers.value('etag'),
+        modified: r.headers.value('last-modified'),
+        unchanged: false,
+      );
     } on DioException catch (e) {
       throw _toApiException(e);
     }

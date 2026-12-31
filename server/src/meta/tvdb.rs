@@ -2,18 +2,14 @@
 //! Abo des Nutzers, kommt dessen Nummer (PIN) dazu.
 
 use super::{
-    Candidate, Details, EpisodeMeta, Keys, Kind, MetaError, MetaResult, Person, id, json, list,
-    text, year,
+    Art, Candidate, Details, EpisodeMeta, Keys, Kind, MetaError, MetaResult, Person, id, json,
+    list, text, year,
 };
 use crate::state::AppState;
 use serde_json::{Value, json as object};
 
 /// Mehr Seiten mit Folgen fragt der Server nicht ab (je Seite 500 Folgen)
 const MAX_PAGES: usize = 10;
-
-fn language(keys: &Keys) -> &'static str {
-    if keys.english() { "eng" } else { "deu" }
-}
 
 /// Meldet sich an und merkt sich das Token, solange Schlüssel und PIN dieselben sind.
 async fn token(state: &AppState, keys: &Keys, fresh: bool) -> MetaResult<String> {
@@ -91,7 +87,7 @@ pub async fn search(
         params.push(("year", year.to_string()));
     }
     let found = get(state, keys, "/search", &params).await?;
-    let language = language(keys);
+    let language = keys.tvdb_language();
     Ok(list(&found, "data")
         .iter()
         .filter_map(|v| {
@@ -114,6 +110,30 @@ fn translation(v: &Value, block: &str, field: &str, language: &str) -> Option<St
         .iter()
         .find(|t| t.get("language").and_then(Value::as_str) == Some(language))
         .and_then(|t| text(t, field))
+}
+
+/// Art des Logos bei TheTVDB (ClearLogo)
+const fn logo_type(kind: Kind) -> i64 {
+    match kind {
+        Kind::Show => 23,
+        Kind::Movie => 25,
+    }
+}
+
+/// Das Logo in der eingestellten Sprache, sonst Englisch, sonst das beste
+fn logo(v: &Value, kind: Kind, language: &str) -> Option<String> {
+    list(v, "artworks")
+        .iter()
+        .filter(|a| a.get("type").and_then(Value::as_i64) == Some(logo_type(kind)))
+        .min_by_key(|a| {
+            let rank = match a.get("language").and_then(Value::as_str) {
+                Some(l) if l == language => 0,
+                Some("eng") => 1,
+                _ => 2,
+            };
+            (rank, -a.get("score").and_then(Value::as_i64).unwrap_or(0))
+        })
+        .and_then(|a| text(a, "image"))
 }
 
 fn artwork(v: &Value, kind: i64, textless: bool) -> Option<String> {
@@ -143,7 +163,7 @@ pub async fn details(
     )
     .await?;
     let v = answer.get("data").ok_or(MetaError::NotFound)?;
-    let language = language(keys);
+    let language = keys.tvdb_language();
     let premiered = text(v, "firstAired").or_else(|| text(v.get("first_release")?, "date"));
     let remote = |source: &str| {
         list(v, "remoteIds")
@@ -227,6 +247,7 @@ pub async fn details(
         poster: artwork(v, poster_type, false).or_else(|| text(v, "image")),
         textless: artwork(v, poster_type, true),
         backdrop: artwork(v, backdrop_type, false),
+        logo: logo(v, kind, language),
         trailer: list(v, "trailers")
             .iter()
             .find_map(|t| text(t, "url"))
@@ -239,6 +260,14 @@ pub async fn details(
             .filter(|s| aired_order(s))
             .filter_map(|s| Some((s.get("number")?.as_i64()?, text(s, "image")?)))
             .collect(),
+        seasons: Some(
+            list(v, "seasons")
+                .iter()
+                .filter(|s| aired_order(s))
+                .filter(|s| s.get("number").and_then(Value::as_i64).unwrap_or(0) > 0)
+                .count() as i64,
+        )
+        .filter(|n| *n > 0),
     })
 }
 
@@ -248,7 +277,7 @@ pub async fn episodes(
     keys: &Keys,
     tvdb_id: &str,
 ) -> MetaResult<Vec<EpisodeMeta>> {
-    let language = language(keys);
+    let language = keys.tvdb_language();
     let mut out = Vec::new();
     for page in 0..MAX_PAGES {
         let answer = get(
@@ -288,13 +317,21 @@ pub async fn pictures(
     keys: &Keys,
     kind: Kind,
     tvdb_id: &str,
-    backdrop: bool,
+    art: Art,
 ) -> MetaResult<Vec<super::Picture>> {
-    let (part, wanted) = match (kind, backdrop) {
-        (Kind::Show, false) => ("series", 2),
-        (Kind::Show, true) => ("series", 3),
-        (Kind::Movie, false) => ("movies", 14),
-        (Kind::Movie, true) => ("movies", 15),
+    let (part, wanted) = match (kind, art) {
+        (Kind::Show, Art::Poster) => ("series", 2),
+        (Kind::Show, Art::Backdrop) => ("series", 3),
+        (Kind::Movie, Art::Poster) => ("movies", 14),
+        (Kind::Movie, Art::Backdrop) => ("movies", 15),
+        (_, Art::Logo) => (
+            if kind == Kind::Show {
+                "series"
+            } else {
+                "movies"
+            },
+            logo_type(kind),
+        ),
     };
     let answer = get(state, keys, &format!("/{part}/{tvdb_id}/extended"), &[]).await?;
     let v = answer.get("data").ok_or(MetaError::NotFound)?;

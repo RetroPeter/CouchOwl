@@ -67,7 +67,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
   /// Je Art („poster“, „backdrop“) und je Staffel die Antwort des Servers
   final _found = <String, Future<Json>>{};
 
-  /// „poster“, „backdrop“ oder „season“
+  /// „poster“, „backdrop“, „logo“ oder „season“
   late String _kind = widget.backdrop ? 'backdrop' : 'poster';
 
   /// Für welche Staffel der Reiter „Staffeln“ gerade wählt; zuerst die erste richtige
@@ -82,7 +82,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
   void initState() {
     super.initState();
     // Beide Arten gleich holen: Die Reiter nennen ihre Anzahl
-    for (final kind in ['poster', 'backdrop']) {
+    for (final kind in ['poster', 'backdrop', 'logo']) {
       _load(kind).then((found) {
         if (mounted) {
           setState(() => _counts[kind] = (found['pictures'] as List).length);
@@ -103,6 +103,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
   String? _error;
 
   bool get _backdrop => _kind == 'backdrop';
+  bool get _logo => _kind == 'logo';
 
   /// Art und, beim Cover einer Staffel, deren Nummer: so fragt und schreibt die App
   Map<String, String> _slot(String kind) => {
@@ -150,6 +151,9 @@ class _PicturesDialogState extends State<PicturesDialog> {
     }),
   );
 
+  Future<void> _removeLogo() =>
+      _run(() => _api.delete<void>('/titles/${widget.title.id}/logo'));
+
   Future<void> _upload() async {
     final bytes = await pickImage();
     if (bytes == null || !mounted) return;
@@ -169,7 +173,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
     final l = context.l;
     final skin = context.skin;
     final title = widget.title;
-    final ratio = _backdrop ? 16 / 9 : 2 / 3;
+    final ratio = _logo ? logoRatio : (_backdrop ? 16 / 9 : 2 / 3);
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final season = _kind == 'season' ? _season : null;
     String seasonName(Season s) =>
@@ -183,6 +187,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
         season.coverFile,
       ),
       'backdrop' => (title.hasBackdrop, title.backdropPath, title.backdropFile),
+      'logo' => (title.hasLogo, title.logoPath, title.logoFile),
       _ => (title.hasPoster, title.posterPath, title.posterFile),
     };
     // Ein eben gesetztes Bild gilt vor dem neben der Datei
@@ -330,6 +335,12 @@ class _PicturesDialogState extends State<PicturesDialog> {
                     ),
                   ),
                 ),
+                if (_logo && current != null)
+                  TextButton.icon(
+                    onPressed: _busy ? null : _removeLogo,
+                    icon: const Icon(Icons.hide_image_outlined, size: 18),
+                    label: Text(l.logoRemove),
+                  ),
                 if (wide)
                   Text(
                     l.picturesSources,
@@ -345,6 +356,14 @@ class _PicturesDialogState extends State<PicturesDialog> {
                   style: const TextStyle(color: Color(0xFFE5484D)),
                 ),
               ),
+            if (_logo)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  l.logoHint,
+                  style: TextStyle(fontSize: 13, color: skin.muted),
+                ),
+              ),
             if (all.isEmpty && errors.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -357,11 +376,13 @@ class _PicturesDialogState extends State<PicturesDialog> {
             Expanded(
               child: GridView(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: _backdrop ? 300 : 160,
+                  maxCrossAxisExtent: _backdrop || _logo ? 300 : 160,
                   mainAxisSpacing: 14,
                   crossAxisSpacing: 16,
                   // Bild plus zwei Zeilen Text darunter
-                  childAspectRatio: _backdrop ? 300 / 224 : 160 / 300,
+                  childAspectRatio: _logo
+                      ? 300 / (300 / logoRatio + 49)
+                      : (_backdrop ? 300 / 224 : 160 / 300),
                 ),
                 children: [
                   tile(
@@ -389,7 +410,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
                           ? ''
                           : l.picturesBeside(currentFile),
                       badge: l.picturesCurrent,
-                      child: ApiImage(current),
+                      child: _logo ? LogoOnChecker(current) : ApiImage(current),
                     ),
                   for (final p in shown)
                     tile(
@@ -398,7 +419,9 @@ class _PicturesDialogState extends State<PicturesDialog> {
                           '${pictureLanguage(context, p)} · ${pictureSource(p)}\n${p['width']} × ${p['height']}',
                       selected: identical(p, _picked),
                       onTap: _busy ? null : () => setState(() => _picked = p),
-                      child: ApiImage(picturePreview(p)),
+                      child: _logo
+                          ? LogoOnChecker(picturePreview(p))
+                          : ApiImage(picturePreview(p)),
                     ),
                 ],
               ),
@@ -412,6 +435,7 @@ class _PicturesDialogState extends State<PicturesDialog> {
       picked: _picked,
       wide: wide,
       backdrop: _backdrop,
+      logo: _logo,
       error: _error,
       onApply: _picked == null || _busy ? null : _apply,
       saved: _changed,
@@ -473,16 +497,22 @@ class _PicturesDialogState extends State<PicturesDialog> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(28, 10, 28, 0),
-          child: Row(
-            children: [
-              tab('poster', l.fieldCover),
-              const SizedBox(width: 26),
-              tab('backdrop', l.fieldBackdrop),
-              if (_season != null) ...[
+          // Vier Reiter passen schmal nicht nebeneinander
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                tab('poster', l.fieldCover),
                 const SizedBox(width: 26),
-                tab('season', l.seasonsHeading),
+                tab('backdrop', l.fieldBackdrop),
+                const SizedBox(width: 26),
+                tab('logo', l.fieldLogo),
+                if (_season != null) ...[
+                  const SizedBox(width: 26),
+                  tab('season', l.seasonsHeading),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         Divider(height: 1, color: skin.text.withValues(alpha: .08)),

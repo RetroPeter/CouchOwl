@@ -1582,6 +1582,582 @@ abstract class L {
   /// **'Musik beenden'**
   String get musicEnd;
 
+  /// No description provided for @skippedTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht eingelesen: {name}'**
+  String skippedTitle(String name);
+
+  /// No description provided for @skipUnreadable.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht lesbar – Leserechte des Benutzers prüfen'**
+  String get skipUnreadable;
+
+  /// No description provided for @skipBadName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name nicht lesbar (Zeichen nicht als UTF-8 gespeichert)'**
+  String get skipBadName;
+
+  /// No description provided for @skipNoVideo.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Video gefunden'**
+  String get skipNoVideo;
+
+  /// No description provided for @skipDisc.
+  ///
+  /// In de, this message translates to:
+  /// **'DVD- oder Blu-ray-Ordner, kann nicht abgespielt werden'**
+  String get skipDisc;
+
+  /// No description provided for @skipTooDeep.
+  ///
+  /// In de, this message translates to:
+  /// **'Zu tief verschachtelt'**
+  String get skipTooDeep;
+
+  /// No description provided for @skipLooseFile.
+  ///
+  /// In de, this message translates to:
+  /// **'Liegt nicht in einem Serienordner'**
+  String get skipLooseFile;
+
+  /// No description provided for @skipNoEpisode.
+  ///
+  /// In de, this message translates to:
+  /// **'Staffel und Folge nicht erkannt'**
+  String get skipNoEpisode;
+
+  /// No description provided for @fieldLogo.
+  ///
+  /// In de, this message translates to:
+  /// **'Logo'**
+  String get fieldLogo;
+
+  /// No description provided for @logoRemove.
+  ///
+  /// In de, this message translates to:
+  /// **'Logo entfernen'**
+  String get logoRemove;
+
+  /// No description provided for @logoHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei Jellyfin) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.'**
+  String get logoHint;
+
+  /// No description provided for @picturesApplyLogo.
+  ///
+  /// In de, this message translates to:
+  /// **'Logo übernehmen'**
+  String get picturesApplyLogo;
+
+  /// No description provided for @libraryEdit.
+  ///
+  /// In de, this message translates to:
+  /// **'Bearbeiten'**
+  String get libraryEdit;
+
+  /// No description provided for @libraryEditTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bibliothek bearbeiten · {name}'**
+  String libraryEditTitle(String name);
+
+  /// No description provided for @libraryGeneral.
+  ///
+  /// In de, this message translates to:
+  /// **'Allgemein'**
+  String get libraryGeneral;
+
+  /// No description provided for @autoMatchTab.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatischer Abgleich'**
+  String get autoMatchTab;
+
+  /// No description provided for @autoSectionAuto.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatisch'**
+  String get autoSectionAuto;
+
+  /// No description provided for @autoEnabled.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach jedem Einlesen abgleichen'**
+  String get autoEnabled;
+
+  /// No description provided for @autoEnabledHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur neue Titel und Titel, die noch nie abgeglichen wurden'**
+  String get autoEnabledHint;
+
+  /// No description provided for @autoById.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel mit Nummer aus der NFO'**
+  String get autoById;
+
+  /// No description provided for @autoByIdHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Ohne Suche, gilt immer als sicher'**
+  String get autoByIdHint;
+
+  /// No description provided for @autoSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel ohne Nummer suchen'**
+  String get autoSearch;
+
+  /// No description provided for @autoSearchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Über Name und Jahr aus dem Ordner, mit Punkten'**
+  String get autoSearchHint;
+
+  /// No description provided for @autoSectionSources.
+  ///
+  /// In de, this message translates to:
+  /// **'Quellen'**
+  String get autoSectionSources;
+
+  /// No description provided for @autoTmdbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuerst gefragt'**
+  String get autoTmdbHint;
+
+  /// No description provided for @autoTvdbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Für Serien, wenn TMDB nichts Sicheres findet'**
+  String get autoTvdbHint;
+
+  /// No description provided for @autoOmdbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Bewertungen (IMDb, Rotten Tomatoes)'**
+  String get autoOmdbHint;
+
+  /// No description provided for @autoSectionSafety.
+  ///
+  /// In de, this message translates to:
+  /// **'Sicherheit'**
+  String get autoSectionSafety;
+
+  /// No description provided for @autoMin.
+  ///
+  /// In de, this message translates to:
+  /// **'Mindestwert'**
+  String get autoMin;
+
+  /// No description provided for @autoMinHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Darunter wird nichts übernommen'**
+  String get autoMinHint;
+
+  /// No description provided for @autoLead.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorsprung vor dem zweiten Treffer'**
+  String get autoLead;
+
+  /// No description provided for @autoLeadHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Sonst entscheidest du in „Abgleich prüfen“'**
+  String get autoLeadHint;
+
+  /// No description provided for @autoLeadValue.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Prozentpunkte'**
+  String autoLeadValue(int count);
+
+  /// No description provided for @autoInfoTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'So wird „passt zu“ gezählt'**
+  String get autoInfoTitle;
+
+  /// No description provided for @autoPointsIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Jeder Treffer der Quelle bekommt Punkte, höchstens 100:'**
+  String get autoPointsIntro;
+
+  /// No description provided for @autoPointTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel gleich (ohne Groß/Klein, Satzzeichen, „Der/Die/The“)'**
+  String get autoPointTitle;
+
+  /// No description provided for @autoPointSimilar.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel ähnlich (z. B. Untertitel fehlt)'**
+  String get autoPointSimilar;
+
+  /// No description provided for @autoPointYear.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahr gleich'**
+  String get autoPointYear;
+
+  /// No description provided for @autoPointYearNear.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahr ±1'**
+  String get autoPointYearNear;
+
+  /// No description provided for @autoPointOriginal.
+  ///
+  /// In de, this message translates to:
+  /// **'Originaltitel gleich (oder hier unbekannt und Titel gleich)'**
+  String get autoPointOriginal;
+
+  /// No description provided for @autoPointLength.
+  ///
+  /// In de, this message translates to:
+  /// **'Film: Laufzeit ±5 Min. · Serie: Zahl der Staffeln gleich'**
+  String get autoPointLength;
+
+  /// No description provided for @autoPointId.
+  ///
+  /// In de, this message translates to:
+  /// **'Nummer aus der NFO (TMDB, IMDb, TVDB)'**
+  String get autoPointId;
+
+  /// No description provided for @autoPointIdValue.
+  ///
+  /// In de, this message translates to:
+  /// **'sofort 100'**
+  String get autoPointIdValue;
+
+  /// No description provided for @autoExample.
+  ///
+  /// In de, this message translates to:
+  /// **'Beispiel: Ordner „Akte X - Der Film (1998)“\n1. „Akte X – Der Film“, 1998: Titel 40 + Jahr 25 + Originaltitel 15 + Laufzeit 10 = 90\n2. „Akte X – Jenseits der Wahrheit“, 2008: Titel ähnlich 20 = 20\n90 liegt über dem Mindestwert 80 und 70 Prozentpunkte vor dem zweiten Treffer: wird übernommen.\n\nVorsprung: Liegen zwei Treffer dicht beieinander (z. B. Neuverfilmung mit gleichem Titel), entscheidet CouchOwl nicht selbst. Der Titel kommt in „Abgleich prüfen“.'**
+  String get autoExample;
+
+  /// No description provided for @autoSectionFields.
+  ///
+  /// In de, this message translates to:
+  /// **'Was übernommen wird'**
+  String get autoSectionFields;
+
+  /// No description provided for @autoFieldCast.
+  ///
+  /// In de, this message translates to:
+  /// **'Besetzung und Stab'**
+  String get autoFieldCast;
+
+  /// No description provided for @fieldGenres.
+  ///
+  /// In de, this message translates to:
+  /// **'Genres'**
+  String get fieldGenres;
+
+  /// No description provided for @autoFieldSeasons.
+  ///
+  /// In de, this message translates to:
+  /// **'Staffelbilder'**
+  String get autoFieldSeasons;
+
+  /// No description provided for @autoFieldEpisodeNames.
+  ///
+  /// In de, this message translates to:
+  /// **'Folgennamen'**
+  String get autoFieldEpisodeNames;
+
+  /// No description provided for @autoFieldEpisodePlots.
+  ///
+  /// In de, this message translates to:
+  /// **'Folgentexte'**
+  String get autoFieldEpisodePlots;
+
+  /// No description provided for @autoFieldEpisodeImages.
+  ///
+  /// In de, this message translates to:
+  /// **'Folgenbilder'**
+  String get autoFieldEpisodeImages;
+
+  /// No description provided for @autoFieldMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere Angaben'**
+  String get autoFieldMore;
+
+  /// No description provided for @autoMoreHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Originaltitel, Jahr, Laufzeit, Erstausstrahlung, Studios, Untertitel des Films'**
+  String get autoMoreHint;
+
+  /// No description provided for @autoTitleHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel aus dem Ordnernamen gilt als leer'**
+  String get autoTitleHint;
+
+  /// No description provided for @autoProtection.
+  ///
+  /// In de, this message translates to:
+  /// **'Es werden nur leere Felder gefüllt. Was aus Jellyfins NFO kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.'**
+  String get autoProtection;
+
+  /// No description provided for @reviewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Abgleich prüfen'**
+  String get reviewTitle;
+
+  /// No description provided for @reviewIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Hier landet alles, was der automatische Abgleich nicht sicher zuordnen konnte. Nichts davon wurde verändert.'**
+  String get reviewIntro;
+
+  /// No description provided for @reviewUnsure.
+  ///
+  /// In de, this message translates to:
+  /// **'Unsicher'**
+  String get reviewUnsure;
+
+  /// No description provided for @reviewNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Treffer'**
+  String get reviewNone;
+
+  /// No description provided for @reviewNever.
+  ///
+  /// In de, this message translates to:
+  /// **'Nie abgleichen'**
+  String get reviewNever;
+
+  /// No description provided for @reviewAllLibraries.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Bibliotheken'**
+  String get reviewAllLibraries;
+
+  /// No description provided for @reviewEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Nichts zu prüfen.'**
+  String get reviewEmpty;
+
+  /// No description provided for @reviewFoot.
+  ///
+  /// In de, this message translates to:
+  /// **'„Anderen wählen“ öffnet die Trefferliste des Abgleichs. „Nie abgleichen“ sperrt den Titel für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Plakat (eigenes oder Vorschlag) zeigt es kurz groß.'**
+  String get reviewFoot;
+
+  /// No description provided for @reviewReasonClose.
+  ///
+  /// In de, this message translates to:
+  /// **'Zwei Treffer dicht beieinander'**
+  String get reviewReasonClose;
+
+  /// No description provided for @reviewReasonNoYear.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Jahr im Ordnernamen'**
+  String get reviewReasonNoYear;
+
+  /// No description provided for @reviewReasonBelowMin.
+  ///
+  /// In de, this message translates to:
+  /// **'Unter dem Mindestwert'**
+  String get reviewReasonBelowMin;
+
+  /// No description provided for @reviewReasonNone.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Treffer bei TMDB und TVDB'**
+  String get reviewReasonNone;
+
+  /// No description provided for @reviewAllowAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Wieder abgleichen'**
+  String get reviewAllowAgain;
+
+  /// No description provided for @reviewAccept.
+  ///
+  /// In de, this message translates to:
+  /// **'Passt'**
+  String get reviewAccept;
+
+  /// No description provided for @reviewOther.
+  ///
+  /// In de, this message translates to:
+  /// **'Anderen wählen'**
+  String get reviewOther;
+
+  /// No description provided for @reviewOtherShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Anderen'**
+  String get reviewOtherShort;
+
+  /// No description provided for @reviewSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Selbst suchen'**
+  String get reviewSearch;
+
+  /// No description provided for @reviewNeverMatch.
+  ///
+  /// In de, this message translates to:
+  /// **'Nie abgleichen'**
+  String get reviewNeverMatch;
+
+  /// No description provided for @reviewNoSuggestion.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Vorschlag'**
+  String get reviewNoSuggestion;
+
+  /// No description provided for @reviewSeasons.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Staffel} other{{count} Staffeln}}'**
+  String reviewSeasons(int count);
+
+  /// No description provided for @taskAutoMatch.
+  ///
+  /// In de, this message translates to:
+  /// **'Automatisch abgleichen'**
+  String get taskAutoMatch;
+
+  /// No description provided for @mixesDaily.
+  ///
+  /// In de, this message translates to:
+  /// **'ändert sich jeden Tag'**
+  String get mixesDaily;
+
+  /// No description provided for @mixGenreKicker.
+  ///
+  /// In de, this message translates to:
+  /// **'Mix'**
+  String get mixGenreKicker;
+
+  /// No description provided for @mixGenreTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mix: {genre}'**
+  String mixGenreTitle(String genre);
+
+  /// No description provided for @mixGenreSub.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Stücke · dein Lieblingsgenre'**
+  String mixGenreSub(int count);
+
+  /// No description provided for @mixOftenKicker.
+  ///
+  /// In de, this message translates to:
+  /// **'Oft gehört'**
+  String get mixOftenKicker;
+
+  /// No description provided for @mixOftenTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine Dauerbrenner'**
+  String get mixOftenTitle;
+
+  /// No description provided for @mixOftenSub.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Stücke · letzte 90 Tage'**
+  String mixOftenSub(int count);
+
+  /// No description provided for @mixOldKicker.
+  ///
+  /// In de, this message translates to:
+  /// **'Lange nicht gehört'**
+  String get mixOldKicker;
+
+  /// No description provided for @mixOldTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiederentdecken'**
+  String get mixOldTitle;
+
+  /// No description provided for @mixOldSub.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Stücke · seit 2 Monaten nicht gehört'**
+  String mixOldSub(int count);
+
+  /// No description provided for @mixNewKicker.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu entdecken'**
+  String get mixNewKicker;
+
+  /// No description provided for @mixNewTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nie gehört'**
+  String get mixNewTitle;
+
+  /// No description provided for @mixNewSub.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Stücke aus Alben, die du noch nie gehört hast'**
+  String mixNewSub(int count);
+
+  /// No description provided for @imageCacheHeading.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder'**
+  String get imageCacheHeading;
+
+  /// No description provided for @imageCache.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder auf dem Gerät merken'**
+  String get imageCache;
+
+  /// No description provided for @imageCacheHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Plakate und Bilder erscheinen sofort, auch nach dem Neustart. Neue Bilder vom Server kommen trotzdem an.'**
+  String get imageCacheHint;
+
+  /// No description provided for @imageCacheOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus'**
+  String get imageCacheOff;
+
+  /// No description provided for @imageCacheUsed.
+  ///
+  /// In de, this message translates to:
+  /// **'Belegt: {mb} MB'**
+  String imageCacheUsed(int mb);
+
+  /// No description provided for @imageCacheClearHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Löscht die gemerkten Bilder; sie laden beim nächsten Mal neu.'**
+  String get imageCacheClearHint;
+
+  /// No description provided for @imageCacheClear.
+  ///
+  /// In de, this message translates to:
+  /// **'Leeren'**
+  String get imageCacheClear;
+
   /// No description provided for @libraryAdd.
   ///
   /// In de, this message translates to:
@@ -1675,7 +2251,7 @@ abstract class L {
   /// No description provided for @scanUnrecognized.
   ///
   /// In de, this message translates to:
-  /// **'{count} Dateien nicht erkannt'**
+  /// **'{count} nicht eingelesen'**
   String scanUnrecognized(int count);
 
   /// No description provided for @scanNoFfprobe.

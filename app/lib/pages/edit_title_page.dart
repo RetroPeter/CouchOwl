@@ -214,6 +214,7 @@ class _EditTitleDialogState extends State<EditTitleDialog> {
               for (final (field, label) in [
                 ('cover', l.fieldCover),
                 ('backdrop', l.fieldBackdrop),
+                ('logo', l.fieldLogo),
                 ('cast', l.tabCast),
                 ('ratings', l.fieldRatings),
                 if (_t.isShow) ('episodes', l.fieldEpisodes),

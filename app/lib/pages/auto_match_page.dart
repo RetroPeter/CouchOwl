@@ -1,0 +1,497 @@
+import 'package:flutter/material.dart';
+
+import '../core/media.dart';
+import '../core/models.dart';
+import '../core/scope.dart';
+import '../core/texts.dart';
+import '../theme/skin.dart';
+import '../widgets/setting_parts.dart';
+
+/// Öffnet „Bibliothek bearbeiten“ mit den Reitern „Allgemein“ und „Automatischer Abgleich“.
+Future<void> openLibraryEdit(BuildContext context, Library library) =>
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => LibraryEditPage(library)));
+
+class LibraryEditPage extends StatefulWidget {
+  const LibraryEditPage(this.library, {super.key});
+
+  final Library library;
+
+  @override
+  State<LibraryEditPage> createState() => _LibraryEditPageState();
+}
+
+class _LibraryEditPageState extends State<LibraryEditPage> {
+  bool _auto = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final library = widget.library;
+    final under = MediaQuery.paddingOf(context).bottom;
+    Widget tab(bool auto, String label) {
+      final on = _auto == auto;
+      return GestureDetector(
+        onTap: () => setState(() => _auto = auto),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(
+            color: on ? skin.fill : Colors.transparent,
+            shape: const StadiumBorder(),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: on ? skin.onFill : skin.body,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: GlowBackground(
+        child: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 32 + under),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      style: TextButton.styleFrom(foregroundColor: skin.muted),
+                      icon: const Icon(Icons.chevron_left, size: 20),
+                      label: Text(l.back),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l.libraryEditTitle(library.name),
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.5,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: ShapeDecoration(
+                        color: skin.text.withValues(alpha: .05),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          tab(false, l.libraryGeneral),
+                          tab(true, l.autoMatchTab),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (_auto)
+                      AutoMatchSettings(library)
+                    else
+                      SettingCard(
+                        children: [
+                          SettingLine(
+                            l.libraryName,
+                            library.name,
+                            control: const SizedBox.shrink(),
+                          ),
+                          SettingLine(
+                            l.libraryKind,
+                            library.kind == 'shows'
+                                ? l.kindShows
+                                : l.kindMovies,
+                            control: const SizedBox.shrink(),
+                          ),
+                          SettingLine(
+                            l.libraryFolder,
+                            library.path,
+                            control: const SizedBox.shrink(),
+                            last: true,
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Felder, die sich übernehmen lassen, in der Reihenfolge der Einstellungen
+const _fields = [
+  'plot',
+  'cast',
+  'genres',
+  'age',
+  'ratings',
+  'cover',
+  'backdrop',
+  'logo',
+  'trailer',
+  'seasons',
+  'episode_names',
+  'episode_plots',
+  'episode_images',
+  'more',
+  'title',
+];
+
+/// Einstellungen des automatischen Abgleichs einer Bibliothek. Jede Änderung speichert
+/// sofort.
+class AutoMatchSettings extends StatefulWidget {
+  const AutoMatchSettings(this.library, {super.key});
+
+  final Library library;
+
+  @override
+  State<AutoMatchSettings> createState() => _AutoMatchSettingsState();
+}
+
+class _AutoMatchSettingsState extends State<AutoMatchSettings> {
+  Json? _s;
+  String? _error;
+  bool _info = true;
+
+  String get _path => '/libraries/${widget.library.id}/auto-match';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final s = await context.app.session.api.get<Json>(_path);
+      if (mounted) setState(() => _s = s);
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = errorText(context, e));
+    }
+  }
+
+  Future<void> _set(String key, Object value) async {
+    final old = _s!;
+    final next = {...old, key: value};
+    setState(() {
+      _s = next;
+      _error = null;
+    });
+    try {
+      await context.app.session.api.put<Json>(_path, next);
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _s = old;
+          _error = errorText(context, e);
+        });
+      }
+    }
+  }
+
+  String _fieldName(String field) {
+    final l = context.l;
+    return switch (field) {
+      'plot' => l.fieldPlot,
+      'cast' => l.autoFieldCast,
+      'genres' => l.fieldGenres,
+      'age' => l.fieldAge,
+      'ratings' => l.fieldRatings,
+      'cover' => l.fieldCover,
+      'backdrop' => l.fieldBackdrop,
+      'logo' => l.fieldLogo,
+      'trailer' => l.trailer,
+      'seasons' => l.autoFieldSeasons,
+      'episode_names' => l.autoFieldEpisodeNames,
+      'episode_plots' => l.autoFieldEpisodePlots,
+      'episode_images' => l.autoFieldEpisodeImages,
+      'more' => l.autoFieldMore,
+      _ => l.fieldTitle,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final s = _s;
+    if (s == null) {
+      return _error == null
+          ? const Center(child: CircularProgressIndicator())
+          : Text(_error!, style: const TextStyle(color: Skin.danger));
+    }
+    bool on(String key) => s[key] == true;
+    Widget toggle(String key, String title, String hint, {bool last = false}) =>
+        SettingLine(
+          title,
+          hint,
+          last: last,
+          control: SettingSwitch(
+            label: title,
+            on: on(key),
+            onTap: () => _set(key, !on(key)),
+          ),
+        );
+    final min = (s['min_score'] as num).toInt();
+    final lead = (s['lead'] as num).toInt();
+    final fields = (s['fields'] as List).cast<String>().toSet();
+    Widget slider(String key, int value, int max, String label) => SizedBox(
+      width: 300,
+      child: Row(
+        children: [
+          Expanded(
+            child: Slider(
+              value: value.toDouble(),
+              min: key == 'min_score' ? 50 : 0,
+              max: max.toDouble(),
+              divisions: 10,
+              onChanged: (v) => setState(() => _s = {...s, key: v.round()}),
+              onChangeEnd: (v) => _set(key, v.round()),
+            ),
+          ),
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(_error!, style: const TextStyle(color: Skin.danger)),
+          ),
+        SettingCard(
+          title: l.autoSectionAuto,
+          children: [
+            toggle('enabled', l.autoEnabled, l.autoEnabledHint),
+            toggle('by_id', l.autoById, l.autoByIdHint),
+            toggle('search', l.autoSearch, l.autoSearchHint, last: true),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SettingCard(
+          title: l.autoSectionSources,
+          children: [
+            toggle('tmdb', '1 · TMDB', l.autoTmdbHint),
+            toggle('tvdb', '2 · TVDB', l.autoTvdbHint),
+            toggle('omdb', '3 · OMDb', l.autoOmdbHint, last: true),
+          ],
+        ),
+        const SizedBox(height: 16),
+        SettingCard(
+          title: l.autoSectionSafety,
+          children: [
+            SettingLine(
+              l.autoMin,
+              l.autoMinHint,
+              control: slider('min_score', min, 100, '$min'),
+            ),
+            SettingLine(
+              l.autoLead,
+              l.autoLeadHint,
+              last: true,
+              control: slider('lead', lead, 50, l.autoLeadValue(lead)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _InfoBox(open: _info, onToggle: () => setState(() => _info = !_info)),
+        const SizedBox(height: 16),
+        SettingCard(
+          title: l.autoSectionFields,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Wrap(
+                spacing: 20,
+                runSpacing: 4,
+                children: [
+                  for (final field in _fields)
+                    SizedBox(
+                      width: 260,
+                      child: CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: fields.contains(field),
+                        title: Text(_fieldName(field)),
+                        subtitle: field == 'title'
+                            ? Text(l.autoTitleHint)
+                            : field == 'more'
+                            ? Text(l.autoMoreHint)
+                            : null,
+                        onChanged: (v) => _set('fields', [
+                          for (final f in _fields)
+                            if (f == field ? v == true : fields.contains(f)) f,
+                        ]),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.only(top: 12, bottom: 12),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: skin.text.withValues(alpha: .06)),
+                ),
+              ),
+              child: Text(
+                l.autoProtection,
+                style: TextStyle(fontSize: 12, height: 1.5, color: skin.muted),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// „So wird ‚passt zu‘ gezählt“: Punktetabelle und Beispiel, aufklappbar.
+class _InfoBox extends StatelessWidget {
+  const _InfoBox({required this.open, required this.onToggle});
+
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    final points = [
+      (l.autoPointTitle, '40'),
+      (l.autoPointSimilar, '20'),
+      (l.autoPointYear, '25'),
+      (l.autoPointYearNear, '10'),
+      (l.autoPointOriginal, '15'),
+      (l.autoPointLength, '10'),
+      (l.autoPointId, l.autoPointIdValue),
+    ];
+    final table = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l.autoPointsIntro,
+          style: TextStyle(fontSize: 12, color: skin.muted),
+        ),
+        const SizedBox(height: 4),
+        for (final (name, value) in points)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: skin.text.withValues(alpha: .06)),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    style: TextStyle(fontSize: 13, color: skin.body),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+    final example = Text(
+      l.autoExample,
+      style: TextStyle(fontSize: 13, height: 1.5, color: skin.body),
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+      decoration: BoxDecoration(
+        color: skin.accent.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: skin.accent.withValues(alpha: .35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onToggle,
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 12,
+                  backgroundColor: skin.accent,
+                  child: Text(
+                    'i',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: skin.onFill,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l.autoInfoTitle,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Icon(open ? Icons.expand_less : Icons.expand_more),
+              ],
+            ),
+          ),
+          if (open) ...[
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, box) => box.maxWidth < 640
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [table, const SizedBox(height: 16), example],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: table),
+                        const SizedBox(width: 26),
+                        Expanded(child: example),
+                      ],
+                    ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

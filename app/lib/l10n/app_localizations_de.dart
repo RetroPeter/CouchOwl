@@ -864,6 +864,335 @@ class LDe extends L {
   String get musicEnd => 'Musik beenden';
 
   @override
+  String skippedTitle(String name) {
+    return 'Nicht eingelesen: $name';
+  }
+
+  @override
+  String get skipUnreadable => 'Nicht lesbar – Leserechte des Benutzers prüfen';
+
+  @override
+  String get skipBadName =>
+      'Name nicht lesbar (Zeichen nicht als UTF-8 gespeichert)';
+
+  @override
+  String get skipNoVideo => 'Kein Video gefunden';
+
+  @override
+  String get skipDisc =>
+      'DVD- oder Blu-ray-Ordner, kann nicht abgespielt werden';
+
+  @override
+  String get skipTooDeep => 'Zu tief verschachtelt';
+
+  @override
+  String get skipLooseFile => 'Liegt nicht in einem Serienordner';
+
+  @override
+  String get skipNoEpisode => 'Staffel und Folge nicht erkannt';
+
+  @override
+  String get fieldLogo => 'Logo';
+
+  @override
+  String get logoRemove => 'Logo entfernen';
+
+  @override
+  String get logoHint =>
+      'Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei Jellyfin) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.';
+
+  @override
+  String get picturesApplyLogo => 'Logo übernehmen';
+
+  @override
+  String get libraryEdit => 'Bearbeiten';
+
+  @override
+  String libraryEditTitle(String name) {
+    return 'Bibliothek bearbeiten · $name';
+  }
+
+  @override
+  String get libraryGeneral => 'Allgemein';
+
+  @override
+  String get autoMatchTab => 'Automatischer Abgleich';
+
+  @override
+  String get autoSectionAuto => 'Automatisch';
+
+  @override
+  String get autoEnabled => 'Nach jedem Einlesen abgleichen';
+
+  @override
+  String get autoEnabledHint =>
+      'Nur neue Titel und Titel, die noch nie abgeglichen wurden';
+
+  @override
+  String get autoById => 'Titel mit Nummer aus der NFO';
+
+  @override
+  String get autoByIdHint => 'Ohne Suche, gilt immer als sicher';
+
+  @override
+  String get autoSearch => 'Titel ohne Nummer suchen';
+
+  @override
+  String get autoSearchHint => 'Über Name und Jahr aus dem Ordner, mit Punkten';
+
+  @override
+  String get autoSectionSources => 'Quellen';
+
+  @override
+  String get autoTmdbHint => 'Zuerst gefragt';
+
+  @override
+  String get autoTvdbHint => 'Für Serien, wenn TMDB nichts Sicheres findet';
+
+  @override
+  String get autoOmdbHint => 'Nur Bewertungen (IMDb, Rotten Tomatoes)';
+
+  @override
+  String get autoSectionSafety => 'Sicherheit';
+
+  @override
+  String get autoMin => 'Mindestwert';
+
+  @override
+  String get autoMinHint => 'Darunter wird nichts übernommen';
+
+  @override
+  String get autoLead => 'Vorsprung vor dem zweiten Treffer';
+
+  @override
+  String get autoLeadHint => 'Sonst entscheidest du in „Abgleich prüfen“';
+
+  @override
+  String autoLeadValue(int count) {
+    return '$count Prozentpunkte';
+  }
+
+  @override
+  String get autoInfoTitle => 'So wird „passt zu“ gezählt';
+
+  @override
+  String get autoPointsIntro =>
+      'Jeder Treffer der Quelle bekommt Punkte, höchstens 100:';
+
+  @override
+  String get autoPointTitle =>
+      'Titel gleich (ohne Groß/Klein, Satzzeichen, „Der/Die/The“)';
+
+  @override
+  String get autoPointSimilar => 'Titel ähnlich (z. B. Untertitel fehlt)';
+
+  @override
+  String get autoPointYear => 'Jahr gleich';
+
+  @override
+  String get autoPointYearNear => 'Jahr ±1';
+
+  @override
+  String get autoPointOriginal =>
+      'Originaltitel gleich (oder hier unbekannt und Titel gleich)';
+
+  @override
+  String get autoPointLength =>
+      'Film: Laufzeit ±5 Min. · Serie: Zahl der Staffeln gleich';
+
+  @override
+  String get autoPointId => 'Nummer aus der NFO (TMDB, IMDb, TVDB)';
+
+  @override
+  String get autoPointIdValue => 'sofort 100';
+
+  @override
+  String get autoExample =>
+      'Beispiel: Ordner „Akte X - Der Film (1998)“\n1. „Akte X – Der Film“, 1998: Titel 40 + Jahr 25 + Originaltitel 15 + Laufzeit 10 = 90\n2. „Akte X – Jenseits der Wahrheit“, 2008: Titel ähnlich 20 = 20\n90 liegt über dem Mindestwert 80 und 70 Prozentpunkte vor dem zweiten Treffer: wird übernommen.\n\nVorsprung: Liegen zwei Treffer dicht beieinander (z. B. Neuverfilmung mit gleichem Titel), entscheidet CouchOwl nicht selbst. Der Titel kommt in „Abgleich prüfen“.';
+
+  @override
+  String get autoSectionFields => 'Was übernommen wird';
+
+  @override
+  String get autoFieldCast => 'Besetzung und Stab';
+
+  @override
+  String get fieldGenres => 'Genres';
+
+  @override
+  String get autoFieldSeasons => 'Staffelbilder';
+
+  @override
+  String get autoFieldEpisodeNames => 'Folgennamen';
+
+  @override
+  String get autoFieldEpisodePlots => 'Folgentexte';
+
+  @override
+  String get autoFieldEpisodeImages => 'Folgenbilder';
+
+  @override
+  String get autoFieldMore => 'Weitere Angaben';
+
+  @override
+  String get autoMoreHint =>
+      'Originaltitel, Jahr, Laufzeit, Erstausstrahlung, Studios, Untertitel des Films';
+
+  @override
+  String get autoTitleHint => 'Titel aus dem Ordnernamen gilt als leer';
+
+  @override
+  String get autoProtection =>
+      'Es werden nur leere Felder gefüllt. Was aus Jellyfins NFO kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.';
+
+  @override
+  String get reviewTitle => 'Abgleich prüfen';
+
+  @override
+  String get reviewIntro =>
+      'Hier landet alles, was der automatische Abgleich nicht sicher zuordnen konnte. Nichts davon wurde verändert.';
+
+  @override
+  String get reviewUnsure => 'Unsicher';
+
+  @override
+  String get reviewNone => 'Kein Treffer';
+
+  @override
+  String get reviewNever => 'Nie abgleichen';
+
+  @override
+  String get reviewAllLibraries => 'Alle Bibliotheken';
+
+  @override
+  String get reviewEmpty => 'Nichts zu prüfen.';
+
+  @override
+  String get reviewFoot =>
+      '„Anderen wählen“ öffnet die Trefferliste des Abgleichs. „Nie abgleichen“ sperrt den Titel für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Plakat (eigenes oder Vorschlag) zeigt es kurz groß.';
+
+  @override
+  String get reviewReasonClose => 'Zwei Treffer dicht beieinander';
+
+  @override
+  String get reviewReasonNoYear => 'Kein Jahr im Ordnernamen';
+
+  @override
+  String get reviewReasonBelowMin => 'Unter dem Mindestwert';
+
+  @override
+  String get reviewReasonNone => 'Kein Treffer bei TMDB und TVDB';
+
+  @override
+  String get reviewAllowAgain => 'Wieder abgleichen';
+
+  @override
+  String get reviewAccept => 'Passt';
+
+  @override
+  String get reviewOther => 'Anderen wählen';
+
+  @override
+  String get reviewOtherShort => 'Anderen';
+
+  @override
+  String get reviewSearch => 'Selbst suchen';
+
+  @override
+  String get reviewNeverMatch => 'Nie abgleichen';
+
+  @override
+  String get reviewNoSuggestion => 'Kein Vorschlag';
+
+  @override
+  String reviewSeasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Staffeln',
+      one: '1 Staffel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskAutoMatch => 'Automatisch abgleichen';
+
+  @override
+  String get mixesDaily => 'ändert sich jeden Tag';
+
+  @override
+  String get mixGenreKicker => 'Mix';
+
+  @override
+  String mixGenreTitle(String genre) {
+    return 'Mix: $genre';
+  }
+
+  @override
+  String mixGenreSub(int count) {
+    return '$count Stücke · dein Lieblingsgenre';
+  }
+
+  @override
+  String get mixOftenKicker => 'Oft gehört';
+
+  @override
+  String get mixOftenTitle => 'Deine Dauerbrenner';
+
+  @override
+  String mixOftenSub(int count) {
+    return '$count Stücke · letzte 90 Tage';
+  }
+
+  @override
+  String get mixOldKicker => 'Lange nicht gehört';
+
+  @override
+  String get mixOldTitle => 'Wiederentdecken';
+
+  @override
+  String mixOldSub(int count) {
+    return '$count Stücke · seit 2 Monaten nicht gehört';
+  }
+
+  @override
+  String get mixNewKicker => 'Neu entdecken';
+
+  @override
+  String get mixNewTitle => 'Noch nie gehört';
+
+  @override
+  String mixNewSub(int count) {
+    return '$count Stücke aus Alben, die du noch nie gehört hast';
+  }
+
+  @override
+  String get imageCacheHeading => 'Bilder';
+
+  @override
+  String get imageCache => 'Bilder auf dem Gerät merken';
+
+  @override
+  String get imageCacheHint =>
+      'Plakate und Bilder erscheinen sofort, auch nach dem Neustart. Neue Bilder vom Server kommen trotzdem an.';
+
+  @override
+  String get imageCacheOff => 'Aus';
+
+  @override
+  String imageCacheUsed(int mb) {
+    return 'Belegt: $mb MB';
+  }
+
+  @override
+  String get imageCacheClearHint =>
+      'Löscht die gemerkten Bilder; sie laden beim nächsten Mal neu.';
+
+  @override
+  String get imageCacheClear => 'Leeren';
+
+  @override
   String get libraryAdd => 'Bibliothek anlegen';
 
   @override
@@ -915,7 +1244,7 @@ class LDe extends L {
 
   @override
   String scanUnrecognized(int count) {
-    return '$count Dateien nicht erkannt';
+    return '$count nicht eingelesen';
   }
 
   @override

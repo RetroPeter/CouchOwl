@@ -859,6 +859,334 @@ class LEn extends L {
   String get musicEnd => 'Stop music';
 
   @override
+  String skippedTitle(String name) {
+    return 'Not scanned: $name';
+  }
+
+  @override
+  String get skipUnreadable =>
+      'Not readable – check the user\'s read permissions';
+
+  @override
+  String get skipBadName =>
+      'Name not readable (characters not stored as UTF-8)';
+
+  @override
+  String get skipNoVideo => 'No video found';
+
+  @override
+  String get skipDisc => 'DVD or Blu-ray folder, cannot be played';
+
+  @override
+  String get skipTooDeep => 'Nested too deeply';
+
+  @override
+  String get skipLooseFile => 'Not inside a show folder';
+
+  @override
+  String get skipNoEpisode => 'Season and episode not recognised';
+
+  @override
+  String get fieldLogo => 'Logo';
+
+  @override
+  String get logoRemove => 'Remove logo';
+
+  @override
+  String get logoHint =>
+      'Checkered means transparent. A “logo.png” or “clearlogo.png” in the title\'s folder (as with Jellyfin) is read when scanning and comes before a downloaded logo. One picked here comes before both.';
+
+  @override
+  String get picturesApplyLogo => 'Use logo';
+
+  @override
+  String get libraryEdit => 'Edit';
+
+  @override
+  String libraryEditTitle(String name) {
+    return 'Edit library · $name';
+  }
+
+  @override
+  String get libraryGeneral => 'General';
+
+  @override
+  String get autoMatchTab => 'Automatic matching';
+
+  @override
+  String get autoSectionAuto => 'Automatic';
+
+  @override
+  String get autoEnabled => 'Match after every scan';
+
+  @override
+  String get autoEnabledHint =>
+      'Only new titles and titles that were never matched';
+
+  @override
+  String get autoById => 'Titles with an ID from the NFO';
+
+  @override
+  String get autoByIdHint => 'No search, always counts as certain';
+
+  @override
+  String get autoSearch => 'Search titles without an ID';
+
+  @override
+  String get autoSearchHint => 'By name and year from the folder, with points';
+
+  @override
+  String get autoSectionSources => 'Sources';
+
+  @override
+  String get autoTmdbHint => 'Asked first';
+
+  @override
+  String get autoTvdbHint => 'For shows, when TMDB finds nothing certain';
+
+  @override
+  String get autoOmdbHint => 'Ratings only (IMDb, Rotten Tomatoes)';
+
+  @override
+  String get autoSectionSafety => 'Safety';
+
+  @override
+  String get autoMin => 'Minimum score';
+
+  @override
+  String get autoMinHint => 'Nothing below this is applied';
+
+  @override
+  String get autoLead => 'Lead over the second match';
+
+  @override
+  String get autoLeadHint => 'Otherwise you decide in “Review matches”';
+
+  @override
+  String autoLeadValue(int count) {
+    return '$count percentage points';
+  }
+
+  @override
+  String get autoInfoTitle => 'How “matches” is scored';
+
+  @override
+  String get autoPointsIntro =>
+      'Every match from a source gets points, at most 100:';
+
+  @override
+  String get autoPointTitle => 'Same title (ignoring case, punctuation, “The”)';
+
+  @override
+  String get autoPointSimilar => 'Similar title (e.g. subtitle missing)';
+
+  @override
+  String get autoPointYear => 'Same year';
+
+  @override
+  String get autoPointYearNear => 'Year ±1';
+
+  @override
+  String get autoPointOriginal =>
+      'Same original title (or unknown here and same title)';
+
+  @override
+  String get autoPointLength =>
+      'Movie: runtime ±5 min · Show: same number of seasons';
+
+  @override
+  String get autoPointId => 'ID from the NFO (TMDB, IMDb, TVDB)';
+
+  @override
+  String get autoPointIdValue => 'instantly 100';
+
+  @override
+  String get autoExample =>
+      'Example: folder “The X Files - The Movie (1998)”\n1. “The X Files – The Movie”, 1998: title 40 + year 25 + original title 15 + runtime 10 = 90\n2. “The X Files – I Want to Believe”, 2008: similar title 20 = 20\n90 is above the minimum of 80 and 70 percentage points ahead of the second match: applied.\n\nLead: If two matches are close (e.g. a remake with the same title), CouchOwl doesn\'t decide on its own. The title goes to “Review matches”.';
+
+  @override
+  String get autoSectionFields => 'What is applied';
+
+  @override
+  String get autoFieldCast => 'Cast and crew';
+
+  @override
+  String get fieldGenres => 'Genres';
+
+  @override
+  String get autoFieldSeasons => 'Season images';
+
+  @override
+  String get autoFieldEpisodeNames => 'Episode names';
+
+  @override
+  String get autoFieldEpisodePlots => 'Episode descriptions';
+
+  @override
+  String get autoFieldEpisodeImages => 'Episode images';
+
+  @override
+  String get autoFieldMore => 'More details';
+
+  @override
+  String get autoMoreHint =>
+      'Original title, year, runtime, release date, studios, tagline';
+
+  @override
+  String get autoTitleHint => 'A title from the folder name counts as empty';
+
+  @override
+  String get autoProtection =>
+      'Only empty fields are filled. What comes from Jellyfin\'s NFO stays. Fields changed by hand or locked are never touched. A title that was matched before is not matched again.';
+
+  @override
+  String get reviewTitle => 'Review matches';
+
+  @override
+  String get reviewIntro =>
+      'Everything automatic matching couldn\'t assign with certainty ends up here. None of it was changed.';
+
+  @override
+  String get reviewUnsure => 'Uncertain';
+
+  @override
+  String get reviewNone => 'No match';
+
+  @override
+  String get reviewNever => 'Never match';
+
+  @override
+  String get reviewAllLibraries => 'All libraries';
+
+  @override
+  String get reviewEmpty => 'Nothing to review.';
+
+  @override
+  String get reviewFoot =>
+      '“Choose another” opens the match list. “Never match” excludes the title from automatic matching; matching by hand still works. Tap a poster (your own or the suggestion) to see it large.';
+
+  @override
+  String get reviewReasonClose => 'Two matches close together';
+
+  @override
+  String get reviewReasonNoYear => 'No year in the folder name';
+
+  @override
+  String get reviewReasonBelowMin => 'Below the minimum score';
+
+  @override
+  String get reviewReasonNone => 'No match at TMDB and TVDB';
+
+  @override
+  String get reviewAllowAgain => 'Match again';
+
+  @override
+  String get reviewAccept => 'Correct';
+
+  @override
+  String get reviewOther => 'Choose another';
+
+  @override
+  String get reviewOtherShort => 'Another';
+
+  @override
+  String get reviewSearch => 'Search yourself';
+
+  @override
+  String get reviewNeverMatch => 'Never match';
+
+  @override
+  String get reviewNoSuggestion => 'No suggestion';
+
+  @override
+  String reviewSeasons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seasons',
+      one: '1 season',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get taskAutoMatch => 'Match automatically';
+
+  @override
+  String get mixesDaily => 'changes every day';
+
+  @override
+  String get mixGenreKicker => 'Mix';
+
+  @override
+  String mixGenreTitle(String genre) {
+    return 'Mix: $genre';
+  }
+
+  @override
+  String mixGenreSub(int count) {
+    return '$count tracks · your favourite genre';
+  }
+
+  @override
+  String get mixOftenKicker => 'Played often';
+
+  @override
+  String get mixOftenTitle => 'Your heavy rotation';
+
+  @override
+  String mixOftenSub(int count) {
+    return '$count tracks · last 90 days';
+  }
+
+  @override
+  String get mixOldKicker => 'Not played in a while';
+
+  @override
+  String get mixOldTitle => 'Rediscover';
+
+  @override
+  String mixOldSub(int count) {
+    return '$count tracks · not played for 2 months';
+  }
+
+  @override
+  String get mixNewKicker => 'Discover';
+
+  @override
+  String get mixNewTitle => 'Never played';
+
+  @override
+  String mixNewSub(int count) {
+    return '$count tracks from albums you have never played';
+  }
+
+  @override
+  String get imageCacheHeading => 'Images';
+
+  @override
+  String get imageCache => 'Keep images on this device';
+
+  @override
+  String get imageCacheHint =>
+      'Posters and images appear instantly, even after a restart. New images from the server still arrive.';
+
+  @override
+  String get imageCacheOff => 'Off';
+
+  @override
+  String imageCacheUsed(int mb) {
+    return 'In use: $mb MB';
+  }
+
+  @override
+  String get imageCacheClearHint =>
+      'Deletes the kept images; they load again next time.';
+
+  @override
+  String get imageCacheClear => 'Clear';
+
+  @override
   String get libraryAdd => 'Add library';
 
   @override
@@ -910,7 +1238,7 @@ class LEn extends L {
 
   @override
   String scanUnrecognized(int count) {
-    return '$count files not recognised';
+    return '$count not scanned';
   }
 
   @override
