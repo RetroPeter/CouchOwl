@@ -83,7 +83,10 @@ pub fn app(state: state::AppState) -> Router {
         )
         .route("/libraries", get(libraries::list).post(libraries::create))
         .route("/libraries/folders", get(libraries::folders))
-        .route("/libraries/{id}", delete(libraries::delete))
+        .route(
+            "/libraries/{id}",
+            put(libraries::update).delete(libraries::delete),
+        )
         .route("/libraries/{id}/scan", post(libraries::scan))
         .route("/libraries/{id}/skipped", get(libraries::skipped))
         .route(

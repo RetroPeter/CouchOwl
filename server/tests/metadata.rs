@@ -446,6 +446,11 @@ async fn wait_task(ctx: &Ctx, token: &str, name: &str) -> Value {
     )
     .await;
     assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    idle(ctx, token, name).await
+}
+
+/// Wartet, bis die Aufgabe nicht mehr läuft, und gibt ihren Stand zurück
+async fn idle(ctx: &Ctx, token: &str, name: &str) -> Value {
     for _ in 0..200 {
         let (_, list) = call(ctx, "GET", "/api/v1/tasks", Some(token), None).await;
         let me = list
@@ -455,7 +460,7 @@ async fn wait_task(ctx: &Ctx, token: &str, name: &str) -> Value {
             .find(|t| t["id"] == name)
             .unwrap()
             .clone();
-        if me["running"] == false && me["finished"].is_number() {
+        if me["running"] == false {
             return me;
         }
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -863,6 +868,21 @@ async fn match_edit_lock_and_own_metadata_file() {
     assert_eq!(s, StatusCode::OK);
     let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
     assert_eq!((&t["locked"], &t["genres"]), (&json!([]), &json!(["Kult"])));
+    // Sortiertitel: gesperrt wie jedes Feld von Hand, in der Liste mitgeschickt
+    let (s, _) = call(
+        &ctx,
+        "PATCH",
+        &uri,
+        Some(&admin),
+        Some(json!({"sort_title": "Matrix 1"})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(
+        (&t["sort_title"], &t["locked"]),
+        (&json!("Matrix 1"), &json!(["sort_title"]))
+    );
 
     // Die eigene Datei liegt neben dem Film und trägt alles
     let media = ctx.dir.path().join("media");
@@ -877,6 +897,7 @@ async fn match_edit_lock_and_own_metadata_file() {
         )
     );
     assert_eq!(text["people"].as_array().unwrap().len(), 4);
+    assert_eq!(text["sort_title"], "Matrix 1");
 
     // Ein neuer Server mit leerer Datenbank liest sie wieder ein, samt Sperren
     let mut changed = text.clone();
@@ -953,7 +974,9 @@ async fn match_edit_lock_and_own_metadata_file() {
     .await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
 
-    // Ergänzen ohne Nachfrage: nur Titel mit bekannter Nummer, nur leere Felder
+    // Automatischer Abgleich: über die bekannte Nummer, nur leere Felder. Der Lauf nach
+    // dem Einlesen (noch ohne Schlüssel) muss erst durch sein.
+    idle(&fresh, &admin2, "auto_match").await;
     keys(
         &fresh,
         &admin2,
@@ -961,7 +984,7 @@ async fn match_edit_lock_and_own_metadata_file() {
     )
     .await;
     let rostrot = title_id(&fresh, &admin2, "Rostrot").await;
-    let done = wait_task(&fresh, &admin2, "enrich").await;
+    let done = wait_task(&fresh, &admin2, "auto_match").await;
     assert_eq!(
         (&done["error"], &done["total"], &done["done"]),
         (&Value::Null, &json!(2), &json!(2)),
@@ -1428,6 +1451,42 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
     .await;
     let (_, tokens) = login(&ctx, "gast", "geheim123").await;
     let guest = tokens["access_token"].as_str().unwrap();
+    // Den Ordner sehen nur Admins
+    let (_, mine) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(mine["folder"], "Serien/Akte X (1993)");
+    let (_, theirs) = call(&ctx, "GET", &uri, Some(guest), None).await;
+    assert!(theirs.get("folder").is_none(), "{theirs}");
+    // Cover auf der Titelseite: von Haus aus an, je Bibliothek abschaltbar
+    assert_eq!(mine["show_poster"], true);
+    let lib = format!("/api/v1/libraries/{shows}");
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        &lib,
+        Some(guest),
+        Some(json!({"show_poster": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        &lib,
+        Some(&admin),
+        Some(json!({"show_poster": false})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, mine) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(mine["show_poster"], false);
+    let (_, libraries) = call(&ctx, "GET", "/api/v1/libraries", Some(&admin), None).await;
+    assert!(
+        libraries
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l["id"] == shows && l["show_poster"] == false)
+    );
     let (s, _) = call(&ctx, "GET", &list, Some(guest), None).await;
     assert_eq!(s, StatusCode::NOT_FOUND, "fremde Playlist");
     let (_, theirs) = call(&ctx, "GET", "/api/v1/music/playlists", Some(guest), None).await;

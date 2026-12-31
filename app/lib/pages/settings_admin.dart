@@ -404,14 +404,6 @@ class _MatchingPanelState extends State<MatchingPanel> {
                   ),
                 ),
                 SettingLine(
-                  l.taskEnrich,
-                  l.taskEnrichHint,
-                  control: OutlinedButton(
-                    onPressed: _busy ? null : () => _task('enrich'),
-                    child: Text(l.taskRun),
-                  ),
-                ),
-                SettingLine(
                   l.taskFiles,
                   l.taskFilesHint,
                   control: OutlinedButton(
@@ -633,16 +625,17 @@ class _TasksPanelState extends State<TasksPanel> {
                       : task['finished'] == null
                       ? l.taskNever
                       : l.taskDone(done, skipped);
+                  final (name, info) = switch (id) {
+                    'scan' => (l.taskScan, l.taskScanInfo),
+                    'segments' => (l.taskSegments, l.taskSegmentsInfo),
+                    'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
+                    'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
+                    _ => (l.taskFiles, l.taskFilesInfo),
+                  };
                   return SettingLine(
-                    switch (id) {
-                      'scan' => l.taskScan,
-                      'enrich' => l.taskEnrich,
-                      'segments' => l.taskSegments,
-                      'thumbs' => l.taskThumbs,
-                      'auto_match' => l.taskAutoMatch,
-                      _ => l.taskFiles,
-                    },
+                    name,
                     state,
+                    info: info,
                     last: i == tasks.length - 1,
                     control: running
                         ? SizedBox(

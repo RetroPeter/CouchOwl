@@ -20,6 +20,7 @@ class Library {
       kind = j['kind'] as String,
       path = j['path'] as String,
       titles = j['titles'] as int,
+      showPoster = j['show_poster'] as bool? ?? true,
       scan = ScanReport.fromJson(j['scan'] as Json);
 
   final int id;
@@ -31,6 +32,9 @@ class Library {
   /// Ordner im Medienordner des Servers
   final String path;
   final int titles;
+
+  /// Cover auf der Titelseite zeigen
+  final bool showPoster;
   final ScanReport scan;
 }
 
@@ -65,6 +69,7 @@ class TitleSummary {
       libraryId = j['library_id'] as int,
       isShow = j['kind'] == 'show',
       title = j['title'] as String,
+      sortTitle = j['sort_title'] as String?,
       year = j['year'] as int?,
       age = j['age'] as int?,
       runtimeMin = j['runtime_min'] as int?,
@@ -84,6 +89,9 @@ class TitleSummary {
   final int libraryId;
   final bool isShow;
   final String title;
+
+  /// Danach sortiert die Bibliothek; fehlt er, gilt [title]
+  final String? sortTitle;
   final int? year;
 
   /// Altersfreigabe in Jahren
@@ -145,6 +153,8 @@ class TitleDetail extends TitleSummary {
       hasLogo = j['has_logo'] as bool? ?? false,
       logoFile = j['logo_file'] as String?,
       autoNever = j['auto_never'] as bool? ?? false,
+      folder = j['folder'] as String?,
+      showPoster = j['show_poster'] as bool? ?? true,
       hasNfo = j['has_nfo'] as bool? ?? false,
       matched = j['matched'] as bool? ?? false,
       people = [
@@ -192,6 +202,12 @@ class TitleDetail extends TitleSummary {
 
   /// Der automatische Abgleich lässt den Titel aus
   final bool autoNever;
+
+  /// Nur für Admins: Ordner ab dem Medienordner, z. B. `Filme/Alien (1979)`
+  final String? folder;
+
+  /// Die Bibliothek zeigt das Cover auf der Titelseite
+  final bool showPoster;
   final bool hasNfo;
 
   /// Schon einmal mit einer Quelle abgeglichen

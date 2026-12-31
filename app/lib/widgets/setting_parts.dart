@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/texts.dart';
 import '../theme/skin.dart';
 
 /// Überschrift und Einleitung eines Bereichs der Einstellungen.
@@ -72,28 +73,44 @@ class SettingCard extends StatelessWidget {
 }
 
 /// Zeile der Einstellungskarte: Name und Erklärung links, Bedienelement rechts.
-class SettingLine extends StatelessWidget {
+/// Zeile mit Titel, Hinweis und Bedienelement. Mit [info] steht ein „i“ am Titel, das
+/// eine Erklärung unter dem Hinweis auf- und zuklappt.
+class SettingLine extends StatefulWidget {
   const SettingLine(
     this.title,
     this.hint, {
     super.key,
     required this.control,
     this.last = false,
+    this.info,
   });
 
   final String title;
   final String hint;
   final Widget control;
   final bool last;
+  final String? info;
+
+  @override
+  State<SettingLine> createState() => _SettingLineState();
+}
+
+class _SettingLineState extends State<SettingLine> {
+  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final info = widget.info;
+    final title = Text(
+      widget.title,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
     return Container(
       constraints: const BoxConstraints(minHeight: 72),
       padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: last
+        border: widget.last
             ? null
             : Border(
                 bottom: BorderSide(color: skin.text.withValues(alpha: .06)),
@@ -105,15 +122,44 @@ class SettingLine extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+              if (info == null)
+                title
+              else
+                Row(
+                  children: [
+                    Flexible(child: title),
+                    const SizedBox(width: 8),
+                    _InfoButton(
+                      open: _open,
+                      onTap: () => setState(() => _open = !_open),
+                    ),
+                  ],
                 ),
-              ),
               const SizedBox(height: 3),
-              Text(hint, style: TextStyle(fontSize: 13, color: skin.muted)),
+              Text(
+                widget.hint,
+                style: TextStyle(fontSize: 13, color: skin.muted),
+              ),
+              if (info != null && _open)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: skin.fill.withValues(alpha: .08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    info,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: skin.text.withValues(alpha: .8),
+                    ),
+                  ),
+                ),
             ],
           );
           // Auf dem Handy rutscht das Bedienelement unter den Text
@@ -121,16 +167,58 @@ class SettingLine extends StatelessWidget {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: [text, const SizedBox(height: 8), control],
+                  children: [text, const SizedBox(height: 8), widget.control],
                 )
               : Row(
                   children: [
                     Expanded(child: text),
                     const SizedBox(width: 16),
-                    control,
+                    widget.control,
                   ],
                 );
         },
+      ),
+    );
+  }
+}
+
+/// Kleines „i“ im Kreis; orange, solange die Erklärung offen ist
+class _InfoButton extends StatelessWidget {
+  const _InfoButton({required this.open, required this.onTap});
+
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final color = open ? skin.fill : skin.muted;
+    return Semantics(
+      button: true,
+      expanded: open,
+      label: context.l.explanation,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 18,
+        child: Container(
+          width: 22,
+          height: 22,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: open ? skin.fill : skin.text.withValues(alpha: .3),
+            ),
+          ),
+          child: Text(
+            'i',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ),
       ),
     );
   }

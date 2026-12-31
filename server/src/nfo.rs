@@ -10,6 +10,7 @@ use regex::Regex;
 pub struct Nfo {
     pub title: Option<String>,
     pub original_title: Option<String>,
+    pub sort_title: Option<String>,
     pub year: Option<i64>,
     pub plot: Option<String>,
     pub tagline: Option<String>,
@@ -60,6 +61,7 @@ pub fn parse(text: &str, kind: Kind) -> Option<Nfo> {
     Some(Nfo {
         title: text("title"),
         original_title: text("originaltitle"),
+        sort_title: text("sorttitle"),
         year: number("year").filter(|y| (1870..=2200).contains(y)),
         plot: text("plot"),
         tagline: text("tagline"),
@@ -132,6 +134,16 @@ mod tests {
         assert_eq!(episode.title.as_deref(), Some("Dieses Leben, jenes Leben"));
         assert_eq!((episode.season, episode.episode), (Some(11), Some(2)));
         assert_eq!(episode.premiered.as_deref(), Some("2018-01-09"));
+    }
+
+    #[test]
+    fn sort_title() {
+        let movie = parse(
+            "<movie><title>American Pie</title><sorttitle>American Pie 1</sorttitle></movie>",
+            Kind::Movie,
+        )
+        .unwrap();
+        assert_eq!(movie.sort_title.as_deref(), Some("American Pie 1"));
     }
 
     #[test]

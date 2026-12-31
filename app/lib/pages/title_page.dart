@@ -8,6 +8,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import '../widgets/poster_beside.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/title_logo.dart';
@@ -278,6 +279,7 @@ class _Body extends StatelessWidget {
               icon: title.watchlist ? Icons.bookmark : Icons.add,
               label: title.watchlist ? l.watchlistRemove : l.watchlistAdd,
               size: 52,
+              iconSize: 26,
               active: title.watchlist,
               onTap: () => actions.setWatchlist(!title.watchlist),
             ),
@@ -298,6 +300,7 @@ class _Body extends StatelessWidget {
                 icon: Icons.check,
                 label: title.seen ? l.markUnseen : l.markSeen,
                 size: 52,
+                iconSize: 26,
                 active: title.seen,
                 onTap: () => actions.setSeen(!title.seen),
               ),
@@ -307,6 +310,7 @@ class _Body extends StatelessWidget {
                 icon: Icons.edit_outlined,
                 label: l.editMetadata,
                 size: 52,
+                iconSize: 26,
                 onTap: actions.edit,
               ),
           ],
@@ -430,23 +434,16 @@ class _Body extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 80),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (title.hasPoster && !show) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: SizedBox(
-                            width: 220,
-                            height: 330,
-                            child: ApiImage(title.posterPath),
-                          ),
-                        ),
-                        const SizedBox(width: 36),
-                      ],
-                      Expanded(child: framed),
-                    ],
-                  ),
+                  if (title.hasPoster && title.showPoster)
+                    PosterBeside(
+                      poster: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: ApiImage(title.posterPath),
+                      ),
+                      box: framed,
+                    )
+                  else
+                    framed,
                   const SizedBox(height: 60),
                   if (show && title.seasons.isNotEmpty)
                     ShowSections(title, library: library, actions: actions)

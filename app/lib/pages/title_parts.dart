@@ -395,6 +395,7 @@ class DetailsCard extends StatelessWidget {
       (l.studio, title.studios.join(', ')),
       (l.detailFile, [?media?.videoCodec, ?media?.resolution].join(' · ')),
       (l.sources, title.sourceNames),
+      if (title.folder case final folder?) (l.detailFolder, folder),
     ];
     return _Card(
       heading: l.details,

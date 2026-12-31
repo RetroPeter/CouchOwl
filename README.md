@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.1.2). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.1.3). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -50,7 +50,8 @@
   geänderte oder gesperrte Felder und schon abgeglichene Titel bleiben unberührt. Was nicht
   sicher ist, landet in „Abgleich prüfen“ mit dem besten Vorschlag.
 - **Bearbeiten und sperren:** Angaben von Hand ändern. Ein gesperrtes Feld ändert kein Abgleich
-  mehr.
+  mehr. Ein Sortiertitel (auch `<sorttitle>` aus der NFO) bestimmt die Reihenfolge in der
+  Bibliothek, etwa „American Pie 1“; ohne ihn gilt der Name.
 - **Eigene Metadaten-Datei:** Der Server schreibt `couchowl.json` neben Film oder Serie und liest
   sie beim Einlesen wieder. Die alten NFO-Dateien lassen sich danach auf Knopfdruck entfernen,
   mit Vorschau.
@@ -96,8 +97,9 @@
 - **Darstellung:** Dunkel, OLED und Hell, vier Akzentfarben, und jede Titelseite färbt sich nach
   ihrem Plakat. Kontobild, eigener Hintergrund für Startseite und Anmeldeseite, Servername,
   Textgröße. Auf Wunsch gelten die Einstellungen auf allen Geräten des Kontos.
-- **Verwaltung:** Benutzer, Hintergrund-Aufgaben mit Fortschritt, tägliche Sicherung der
-  Datenbank, Zurückspielen einer Sicherung aus der App.
+- **Verwaltung:** Benutzer, Hintergrund-Aufgaben mit Fortschritt und Erklärung, tägliche
+  Sicherung der Datenbank, Zurückspielen einer Sicherung aus der App. Unter Details sehen
+  Admins den Ordner des Titels; das Cover auf der Titelseite lässt sich je Bibliothek abschalten.
 - **Handy, Tablet, Browser:** eigene Aufteilung für das Handy, für das Tablet hochkant und für
   breite Bildschirme. Plakate merkt sich die App auf dem Gerät (Größe einstellbar, Vorgabe
   512 MB) und lädt die nächsten Reihen vorab.

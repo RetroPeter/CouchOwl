@@ -80,19 +80,16 @@ class DownloadBadge extends StatelessWidget {
       listenable: Downloads.instance,
       builder: (context, _) {
         final item = Downloads.instance.of(file.id);
-        final (icon, text, color) = switch (item?.state) {
+        // Kein Symbol: Es lädt noch, dann steht dort ein kleiner grüner Ring
+        final (IconData? icon, text, color) = switch (item?.state) {
           null => (Icons.download_rounded, null, skin.text),
-          DownloadState.done => (Icons.check, l.downloaded, skin.accent),
+          DownloadState.done => (Icons.check, l.downloaded, Skin.success),
           DownloadState.failed => (
             Icons.error_outline,
             l.downloadFailed,
             Skin.danger,
           ),
-          _ => (
-            Icons.downloading_rounded,
-            '${((item?.progress ?? 0) * 100).round()} %',
-            skin.text,
-          ),
+          _ => (null, '${((item?.progress ?? 0) * 100).round()} %', skin.text),
         };
         return Semantics(
           button: item == null,
@@ -117,7 +114,19 @@ class DownloadBadge extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 16, color: color),
+                  if (icon != null)
+                    Icon(icon, size: 16, color: color)
+                  else
+                    SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        value: item?.progress,
+                        strokeWidth: 2.5,
+                        strokeCap: StrokeCap.round,
+                        color: Skin.success,
+                        backgroundColor: skin.text.withValues(alpha: .25),
+                      ),
+                    ),
                   if (text != null) ...[
                     const SizedBox(width: 4),
                     Text(
@@ -139,43 +148,128 @@ class DownloadBadge extends StatelessWidget {
   }
 }
 
-/// Runder Knopf im Kopf der Filmseite
+/// Runder Knopf im Kopf der Filmseite: grüner Ring beim Laden, grün gefüllt mit Haken,
+/// wenn geladen, rot gefüllt mit Ausrufezeichen nach einem Fehler (ein Tipp lädt neu).
 class DownloadCircle extends StatelessWidget {
   const DownloadCircle({super.key, required this.title, required this.file});
 
   final TitleSummary title;
   final MediaFile file;
 
+  static const _size = 52.0;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l;
+    final skin = context.skin;
     return ListenableBuilder(
       listenable: Downloads.instance,
       builder: (context, _) {
         final item = Downloads.instance.of(file.id);
-        return GhostCircle(
-          icon: switch (item?.state) {
-            null || DownloadState.failed => Icons.download_rounded,
-            DownloadState.done => Icons.download_done_rounded,
-            _ => Icons.downloading_rounded,
-          },
-          label: switch (item?.state) {
-            null || DownloadState.failed => l.download,
-            DownloadState.done => l.downloaded,
-            _ => '${((item?.progress ?? 0) * 100).round()} %',
-          },
-          size: 52,
-          active: item?.state == DownloadState.done,
-          onTap: item == null || item.state == DownloadState.failed
-              ? () async {
-                  if (item != null) await Downloads.instance.remove(file.id);
-                  if (context.mounted) {
-                    await startDownload(context, title: title, file: file);
-                  }
-                }
-              : null,
-        );
+        Future<void> start() async {
+          if (item != null) await Downloads.instance.remove(file.id);
+          if (context.mounted) {
+            await startDownload(context, title: title, file: file);
+          }
+        }
+
+        return switch (item?.state) {
+          null => GhostCircle(
+            icon: Icons.download_rounded,
+            label: l.download,
+            size: _size,
+            iconSize: 26,
+            onTap: start,
+          ),
+          DownloadState.done => _FilledCircle(
+            color: Skin.success,
+            icon: Icons.check_rounded,
+            label: l.downloaded,
+          ),
+          DownloadState.failed => _FilledCircle(
+            color: Skin.danger,
+            icon: Icons.priority_high_rounded,
+            label: l.downloadFailed,
+            onTap: start,
+          ),
+          _ => Semantics(
+            label: '${((item?.progress ?? 0) * 100).round()} %',
+            child: SizedBox.square(
+              dimension: _size,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: skin.background.withValues(alpha: .35),
+                        border: Border.all(
+                          color: skin.text.withValues(alpha: .25),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: CircularProgressIndicator(
+                      value: item!.progress,
+                      strokeWidth: 3,
+                      strokeCap: StrokeCap.round,
+                      color: Skin.success,
+                      backgroundColor: Colors.transparent,
+                    ),
+                  ),
+                  // Wartet: noch kein Fortschritt, dann das Symbol statt 0 %
+                  if (item.state == DownloadState.waiting)
+                    Icon(Icons.download_rounded, size: 26, color: skin.text)
+                  else
+                    Text(
+                      '${(item.progress * 100).round()}\u202f%',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        };
       },
+    );
+  }
+}
+
+class _FilledCircle extends StatelessWidget {
+  const _FilledCircle({
+    required this.color,
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
+
+  final Color color;
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: onTap != null,
+      label: label,
+      child: Material(
+        color: color,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: DownloadCircle._size,
+            child: Icon(icon, size: 26, color: const Color(0xFF111214)),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -203,6 +297,17 @@ class DownloadSeasonButton extends StatelessWidget {
             if (e.file case final f? when Downloads.instance.of(f.id) == null)
               (e, f),
         ];
+        final loading = [
+          for (final e in season.episodes)
+            if (e.file case final f?) ?Downloads.instance.of(f.id),
+        ];
+        // Lädt noch etwas aus der Staffel, füllt sich der Knopf grün
+        if (loading.any(
+          (i) =>
+              i.state != DownloadState.done && i.state != DownloadState.failed,
+        )) {
+          return _SeasonProgress(season: season.number, items: loading);
+        }
         if (missing.isEmpty) return const SizedBox.shrink();
         final bytes = missing.fold<int>(0, (sum, m) => sum + m.$2.size);
         return Material(
@@ -245,6 +350,69 @@ class DownloadSeasonButton extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Staffelknopf beim Laden: grün gefüllt nach dem Anteil der schon geladenen Bytes
+class _SeasonProgress extends StatelessWidget {
+  const _SeasonProgress({required this.season, required this.items});
+
+  final int season;
+  final List<DownloadItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final total = items.fold<int>(0, (sum, i) => sum + i.size);
+    final loaded = items.fold<double>(
+      0,
+      (sum, i) =>
+          sum + (i.state == DownloadState.done ? 1 : i.progress) * i.size,
+    );
+    final share = total > 0 ? loaded / total : 0.0;
+    final done = items.where((i) => i.state == DownloadState.done).length;
+    return Container(
+      height: 42,
+      clipBehavior: Clip.antiAlias,
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(
+          side: BorderSide(color: skin.text.withValues(alpha: .2)),
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: share,
+              child: ColoredBox(color: Skin.success.withValues(alpha: .22)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.download_rounded, size: 18),
+                const SizedBox(width: 6),
+                Text(
+                  context.l.downloadSeasonLoading(
+                    season,
+                    done,
+                    items.length,
+                    (share * 100).round(),
+                  ),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

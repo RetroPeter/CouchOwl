@@ -7,8 +7,9 @@ use crate::state::AppState;
 use std::collections::{BTreeMap, HashSet};
 
 /// Felder, die sich einzeln übernehmen und sperren lassen.
-pub const FIELDS: [&str; 17] = [
+pub const FIELDS: [&str; 18] = [
     "title",
+    "sort_title",
     "original_title",
     "year",
     "plot",

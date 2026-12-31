@@ -42,6 +42,9 @@ class Skin extends ThemeExtension<Skin> {
 
   static const danger = Color(0xFFE5634A);
 
+  /// Fertig geladen und Fortschritt beim Herunterladen
+  static const success = Color(0xFF3FB950);
+
   /// Die festen Akzentfarben der Einstellungen. Die erste ist die des Entwurfs.
   static const accents = [
     Accent(

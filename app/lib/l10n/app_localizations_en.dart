@@ -807,6 +807,11 @@ class LEn extends L {
   }
 
   @override
+  String downloadSeasonLoading(int season, int done, int total, int percent) {
+    return 'Downloading season $season · $done of $total episodes · $percent %';
+  }
+
+  @override
   String get downloads => 'Downloads';
 
   @override
@@ -1187,6 +1192,36 @@ class LEn extends L {
   String get imageCacheClear => 'Clear';
 
   @override
+  String get explanation => 'Explanation';
+
+  @override
+  String get taskScanInfo =>
+      'Looks for new, changed and missing files in all libraries and reads the NFO files. Afterwards, automatic matching and poster shrinking start on their own.';
+
+  @override
+  String get taskAutoMatchInfo =>
+      'Fetches details from TMDB, TheTVDB and OMDb for titles that are not matched yet: by a known ID or by a search with points. Only fills empty fields. Anything not certain enough goes to “Review matches”. Runs on its own after every scan.';
+
+  @override
+  String get taskFilesInfo =>
+      'Puts a couchowl.json next to the media for every title, so the details survive a new setup. Needs write access to the media folders; it fails for folders mounted read-only (:ro).';
+
+  @override
+  String get taskSegmentsInfo =>
+      'Finds intros and credits so the app can skip them: first by chapter names, otherwise for shows by the sound of neighbouring episodes. Runs on its own every night at the set hour.';
+
+  @override
+  String get taskThumbsInfo =>
+      'Stores posters and backdrops in tile sizes in the data folder so the library and home page load faster. The originals stay untouched. Runs on its own after every scan.';
+
+  @override
+  String get libraryShowPoster => 'Cover on the title page';
+
+  @override
+  String get libraryShowPosterHint =>
+      'Shows the cover next to the box with title and plot.';
+
+  @override
   String get libraryAdd => 'Add library';
 
   @override
@@ -1376,6 +1411,9 @@ class LEn extends L {
 
   @override
   String get studio => 'Studio';
+
+  @override
+  String get detailFolder => 'Folder';
 
   @override
   String get detailFile => 'File';
@@ -1837,6 +1875,13 @@ class LEn extends L {
   String get fieldTitle => 'Title';
 
   @override
+  String get fieldSortTitle => 'Sort title';
+
+  @override
+  String get fieldSortTitleHint =>
+      'The library sorts by this, e.g. “American Pie 1”. Empty: by the title.';
+
+  @override
   String get fieldOriginalTitle => 'Original title';
 
   @override
@@ -2164,13 +2209,6 @@ class LEn extends L {
 
   @override
   String get taskScan => 'Scan all libraries';
-
-  @override
-  String get taskEnrich => 'Complete from known IDs';
-
-  @override
-  String get taskEnrichHint =>
-      'For titles whose TMDB, IMDb or TheTVDB ID is already known (from NFO or folder name). Only fills empty fields.';
 
   @override
   String get taskFiles => 'Write metadata files';

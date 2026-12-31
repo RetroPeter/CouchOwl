@@ -60,6 +60,34 @@ void main() {
     expect(names(q), ['glasberg', 'Rostrot', 'Ödland', '12 Uhr mittags']);
   });
 
+  test('Sortiertitel geht vor dem Namen', () {
+    final pies = [
+      TitleSummary.fromJson({
+        'id': 1,
+        'library_id': 1,
+        'kind': 'movie',
+        'title': 'American Pie',
+        'sort_title': 'American Pie 1',
+        'genres': const <String>[],
+        'added_at': 0,
+        'has_poster': false,
+        'has_backdrop': false,
+        'has_plot': true,
+      }),
+      title('American Pie 2'),
+      title('American Pie - Jetzt wird geheiratet'),
+    ];
+    final q = LibraryQuery()..sort = LibrarySort.title;
+    expect(
+      [for (final t in q.apply(pies)) t.title],
+      [
+        'American Pie - Jetzt wird geheiratet',
+        'American Pie',
+        'American Pie 2',
+      ],
+    );
+  });
+
   test('Filter einzeln und zusammen', () {
     final q = LibraryQuery()..sort = LibrarySort.title;
     expect(q.isAll, isTrue);

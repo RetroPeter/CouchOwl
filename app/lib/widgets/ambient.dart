@@ -196,6 +196,7 @@ class GhostCircle extends StatelessWidget {
     required this.icon,
     required this.label,
     this.size = 48,
+    this.iconSize = 20,
     this.onTap,
     this.active = false,
   });
@@ -205,6 +206,7 @@ class GhostCircle extends StatelessWidget {
   final IconData icon;
   final String label;
   final double size;
+  final double iconSize;
   final VoidCallback? onTap;
 
   @override
@@ -225,7 +227,7 @@ class GhostCircle extends StatelessWidget {
             dimension: size,
             child: Icon(
               icon,
-              size: 20,
+              size: iconSize,
               color: active ? skin.background : skin.text,
             ),
           ),

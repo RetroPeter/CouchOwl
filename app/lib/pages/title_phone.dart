@@ -140,56 +140,59 @@ class PhoneTitle extends StatelessWidget {
                       const SizedBox(height: 90),
                       Padding(
                         padding: side,
-                        child: show
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  name,
-                                  const SizedBox(height: 10),
-                                  Text.rich(
-                                    TextSpan(
-                                      text: [
-                                        l.showSeasons(
-                                          title.seasons
-                                              .where((s) => s.number > 0)
-                                              .length,
-                                        ),
-                                        ?title.year?.toString(),
-                                      ].join(' · '),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            if (title.hasPoster && title.showPoster) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: SizedBox(
+                                  width: 104,
+                                  height: 156,
+                                  child: ApiImage(title.posterPath),
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                            ],
+                            Expanded(
+                              child: show
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        if (rating != null) ...[
-                                          const TextSpan(text: ' · '),
+                                        name,
+                                        const SizedBox(height: 10),
+                                        Text.rich(
                                           TextSpan(
-                                            text: rating,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                              color: skin.text,
-                                            ),
+                                            text: [
+                                              l.showSeasons(
+                                                title.seasons
+                                                    .where((s) => s.number > 0)
+                                                    .length,
+                                              ),
+                                              ?title.year?.toString(),
+                                            ].join(' · '),
+                                            children: [
+                                              if (rating != null) ...[
+                                                const TextSpan(text: ' · '),
+                                                TextSpan(
+                                                  text: rating,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    color: skin.text,
+                                                  ),
+                                                ),
+                                                TextSpan(
+                                                  text: ' ${l.ratingFromNfo}',
+                                                ),
+                                              ],
+                                            ],
                                           ),
-                                          TextSpan(text: ' ${l.ratingFromNfo}'),
-                                        ],
+                                          style: facts,
+                                        ),
                                       ],
-                                    ),
-                                    style: facts,
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  if (title.hasPoster) ...[
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: SizedBox(
-                                        width: 104,
-                                        height: 156,
-                                        child: ApiImage(title.posterPath),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                  ],
-                                  Expanded(
-                                    child: Column(
+                                    )
+                                  : Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
@@ -224,9 +227,9 @@ class PhoneTitle extends StatelessWidget {
                                         TitleRatings(title),
                                       ],
                                     ),
-                                  ),
-                                ],
-                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 24),
                       Padding(
@@ -251,6 +254,7 @@ class PhoneTitle extends StatelessWidget {
                                     ? l.watchlistRemove
                                     : l.watchlistAdd,
                                 size: 52,
+                                iconSize: 26,
                                 active: title.watchlist,
                                 onTap: () =>
                                     actions.setWatchlist(!title.watchlist),
@@ -403,7 +407,7 @@ class _Action extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 19, color: color),
+              Icon(icon, size: 24, color: color),
               const SizedBox(height: 5),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),

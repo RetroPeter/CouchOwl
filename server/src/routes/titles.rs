@@ -20,6 +20,9 @@ pub struct TitleSummary {
     library_id: i64,
     kind: String,
     title: String,
+    /// Danach sortiert die Bibliothek; fehlt er, gilt der Name
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sort_title: Option<String>,
     year: Option<i64>,
     age: Option<i64>,
     runtime_min: Option<i64>,
@@ -50,7 +53,7 @@ fn summary(one: bool) -> String {
         ("", "")
     };
     format!(
-        "SELECT titles.id, library_id, kind, title, year, age, runtime_min, color, genres,
+        "SELECT titles.id, library_id, kind, title, sort_title, year, age, runtime_min, color, genres,
         added_at,
         (poster IS NOT NULL OR poster_dl IS NOT NULL) AS has_poster,
         (backdrop IS NOT NULL OR backdrop_dl IS NOT NULL) AS has_backdrop,
@@ -87,7 +90,7 @@ pub async fn list(
     Ok(Json(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "{} WHERE missing_since IS NULL AND (?2 IS NULL OR library_id = ?2) AND {}
-             ORDER BY title COLLATE NOCASE, year",
+             ORDER BY COALESCE(sort_title, title) COLLATE NOCASE, year",
             summary(false),
             user.sees_title("titles")
         )))
@@ -135,6 +138,11 @@ pub struct TitleDetail {
     logo_file: Option<String>,
     /// Der automatische Abgleich lässt den Titel aus
     auto_never: bool,
+    /// Die Bibliothek zeigt das Cover auf der Titelseite
+    show_poster: bool,
+    /// Nur für Admins: Ordner des Titels ab dem Medienordner, z. B. `Filme/Alien (1979)`
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -213,6 +221,9 @@ struct DetailRow {
     has_nfo: bool,
     matched: bool,
     auto_never: bool,
+    library_path: String,
+    folder: String,
+    show_poster: bool,
 }
 
 pub async fn get_one(
@@ -234,8 +245,9 @@ pub async fn get_one(
     let d: DetailRow = sqlx::query_as(
         "SELECT original_title, plot, tagline, rating, premiered, tmdb_id, imdb_id, tvdb_id,
                 ratings, studios, trailer, locked, nfo_mtime IS NOT NULL AS has_nfo,
-                matched_at IS NOT NULL AS matched, auto_never != 0 AS auto_never
-         FROM titles WHERE id = ?",
+                matched_at IS NOT NULL AS matched, auto_never != 0 AS auto_never,
+                l.path AS library_path, t.folder, l.show_poster != 0 AS show_poster
+         FROM titles t JOIN libraries l ON l.id = t.library_id WHERE t.id = ?",
     )
     .bind(id)
     .fetch_one(db)
@@ -280,6 +292,11 @@ pub async fn get_one(
     .bind(id)
     .fetch_all(db)
     .await?;
+    // Lose Filme tragen als Ordner den Pfad ihrer Datei
+    let loose = rows.iter().any(|r| r.path == d.folder);
+    let folder = user
+        .is_admin
+        .then(|| shown_folder(&d.library_path, &d.folder, loose));
     let mut files = Vec::new();
     let mut by_episode = std::collections::HashMap::<i64, Vec<File>>::new();
     for row in rows {
@@ -380,6 +397,8 @@ pub async fn get_one(
         has_logo,
         logo_file,
         auto_never: d.auto_never,
+        folder,
+        show_poster: d.show_poster,
         original_title: d.original_title,
         plot: d.plot,
         tagline: d.tagline,
@@ -525,6 +544,20 @@ pub async fn prepare_thumbs(state: &AppState, progress: impl Fn(i64, i64)) -> Ap
         crate::thumbs::sweep(state, kind, &known).await;
     }
     Ok(())
+}
+
+/// Ordner ab dem Medienordner; bei losen Filmen der Ordner, in dem die Datei liegt
+fn shown_folder(library: &str, folder: &str, loose: bool) -> String {
+    let folder = if loose {
+        folder.rsplit_once('/').map_or("", |(dir, _)| dir)
+    } else {
+        folder
+    };
+    [library, folder]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 fn file_name(path: String) -> String {
@@ -683,4 +716,23 @@ pub async fn extra_stream(
     .fetch_optional(&state.db)
     .await?;
     serve(&state, found, Request::from_parts(parts, body), "no-store").await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shown_folder;
+
+    #[test]
+    fn folder_from_the_media_root() {
+        assert_eq!(
+            shown_folder("Filme", "Alien (1979)", false),
+            "Filme/Alien (1979)"
+        );
+        // Lose Filme: der Ordner um die Datei, nicht die Datei
+        assert_eq!(
+            shown_folder("Filme", "Sammlung/Alien (1979).mkv", true),
+            "Filme/Sammlung"
+        );
+        assert_eq!(shown_folder("Filme", "Alien (1979).mkv", true), "Filme");
+    }
 }

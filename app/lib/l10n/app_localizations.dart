@@ -1498,6 +1498,12 @@ abstract class L {
   /// **'Staffel {season} herunterladen · {size}'**
   String downloadSeason(int season, String size);
 
+  /// No description provided for @downloadSeasonLoading.
+  ///
+  /// In de, this message translates to:
+  /// **'Staffel {season} wird geladen · {done} von {total} Folgen · {percent} %'**
+  String downloadSeasonLoading(int season, int done, int total, int percent);
+
   /// No description provided for @downloads.
   ///
   /// In de, this message translates to:
@@ -2158,6 +2164,54 @@ abstract class L {
   /// **'Leeren'**
   String get imageCacheClear;
 
+  /// No description provided for @explanation.
+  ///
+  /// In de, this message translates to:
+  /// **'Erklärung'**
+  String get explanation;
+
+  /// No description provided for @taskScanInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Sucht in allen Bibliotheken neue, geänderte und verschwundene Dateien und liest die NFO-Dateien. Danach starten der automatische Abgleich und das Verkleinern der Plakate von selbst.'**
+  String get taskScanInfo;
+
+  /// No description provided for @taskAutoMatchInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Holt für Titel, die noch nicht abgeglichen sind, Angaben von TMDB, TheTVDB und OMDb: über eine bekannte Nummer oder per Suche mit Punkten. Füllt nur leere Felder. Was nicht sicher genug ist, landet in „Abgleich prüfen“. Läuft nach jedem Einlesen von selbst.'**
+  String get taskAutoMatchInfo;
+
+  /// No description provided for @taskFilesInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Legt für jeden Titel eine couchowl.json neben die Medien, damit die Angaben eine neue Einrichtung überstehen. Braucht Schreibrecht auf den Medienordnern; bei Ordnern, die nur zum Lesen eingebunden sind (:ro), schlägt sie fehl.'**
+  String get taskFilesInfo;
+
+  /// No description provided for @taskSegmentsInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Findet Intro und Abspann, damit die App sie überspringen kann: zuerst über Kapitelnamen, bei Serien sonst über den Ton benachbarter Folgen. Läuft jede Nacht zur eingestellten Stunde von selbst.'**
+  String get taskSegmentsInfo;
+
+  /// No description provided for @taskThumbsInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Legt Plakate und Hintergründe in den Kachelgrößen im Datenordner ab, damit Bibliothek und Startseite schneller laden. Die Originale bleiben unberührt. Läuft nach jedem Einlesen von selbst.'**
+  String get taskThumbsInfo;
+
+  /// No description provided for @libraryShowPoster.
+  ///
+  /// In de, this message translates to:
+  /// **'Cover auf der Titelseite'**
+  String get libraryShowPoster;
+
+  /// No description provided for @libraryShowPosterHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigt das Cover neben dem Kasten mit Titel und Handlung.'**
+  String get libraryShowPosterHint;
+
   /// No description provided for @libraryAdd.
   ///
   /// In de, this message translates to:
@@ -2499,6 +2553,12 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Studio'**
   String get studio;
+
+  /// No description provided for @detailFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner'**
+  String get detailFolder;
 
   /// No description provided for @detailFile.
   ///
@@ -3256,6 +3316,18 @@ abstract class L {
   /// **'Titel'**
   String get fieldTitle;
 
+  /// No description provided for @fieldSortTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Sortiertitel'**
+  String get fieldSortTitle;
+
+  /// No description provided for @fieldSortTitleHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Danach sortiert die Bibliothek, z. B. „American Pie 1“. Leer: nach dem Titel.'**
+  String get fieldSortTitleHint;
+
   /// No description provided for @fieldOriginalTitle.
   ///
   /// In de, this message translates to:
@@ -3801,18 +3873,6 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Alle Bibliotheken einlesen'**
   String get taskScan;
-
-  /// No description provided for @taskEnrich.
-  ///
-  /// In de, this message translates to:
-  /// **'Mit bekannten Nummern ergänzen'**
-  String get taskEnrich;
-
-  /// No description provided for @taskEnrichHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Für Titel, deren Nummer bei TMDB, IMDb oder TheTVDB schon bekannt ist (aus NFO oder Ordnername). Füllt nur leere Felder.'**
-  String get taskEnrichHint;
 
   /// No description provided for @taskFiles.
   ///

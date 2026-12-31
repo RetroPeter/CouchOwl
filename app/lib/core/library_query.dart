@@ -55,8 +55,8 @@ class LibraryQuery extends ChangeNotifier {
             (_decade == null || decadeOf(t) == _decade))
           t,
     ];
-    int byTitle(TitleSummary a, TitleSummary b) =>
-        a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    String key(TitleSummary t) => (t.sortTitle ?? t.title).toLowerCase();
+    int byTitle(TitleSummary a, TitleSummary b) => key(a).compareTo(key(b));
     result.sort(switch (_sort) {
       LibrarySort.title => byTitle,
       // Gleichstand: nach Titel, damit die Reihenfolge fest bleibt

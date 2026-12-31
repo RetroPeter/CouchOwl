@@ -74,7 +74,7 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - **Musik:** `tracks` und `albums`; Angaben über `ffprobe`, ohne Angaben aus den Ordnern
   („Künstler/Album/Stück“).
 - **Karten:** je eine für Datei, Extra oder Musikstück; eine Karte öffnet nie etwas anderes.
-- **Aufgaben:** `scan`, `enrich`, `files` unter `/tasks`; Stand im Arbeitsspeicher.
+- **Aufgaben:** `scan`, `auto_match`, `files`, `segments`, `thumbs` unter `/tasks`; Stand im Arbeitsspeicher.
 - **Sicherung:** `VACUUM INTO` nach `backups` im Datenordner, täglich und auf Knopfdruck, die
   letzten zehn bleiben.
 
@@ -313,6 +313,18 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   oder 200 MB. Die Bibliothek baut Kacheln 800 Punkte unterhalb des Bildschirms vorab.
 - **Sprachen:** Die App nimmt jede Datei `app_<code>.arb` als Sprache; die Server-Liste
   `meta::LANGUAGES` ordnet Kürzel, TMDB- und TheTVDB-Sprache zu.
+
+## Seit 0.1.3
+
+- **Sortiertitel:** `titles.sort_title` (Migration 0019), aus `<sorttitle>` der NFO, in
+  `couchowl.json` und von Hand (Feld `sort_title`, sperrbar). `/titles` sortiert nach
+  `COALESCE(sort_title, title)`, die App ebenso.
+- **Cover je Bibliothek:** `libraries.show_poster` (Migration 0019, Vorgabe an),
+  `PUT /libraries/{id}`; die Titelseite bekommt `show_poster`. Das Cover ist so hoch wie der
+  Kasten daneben (`PosterBeside`, misst bis zu sechsmal nach, höchstens halbe Breite).
+- **Ordner:** `TitleDetail.folder` nur für Admins, ab dem Medienordner; bei losen Filmen der
+  Ordner um die Datei.
+- **Aufgaben:** `enrich` entfällt; der automatische Abgleich übernimmt Titel mit Nummer.
 
 ## Einlesen: was der Server schützt
 

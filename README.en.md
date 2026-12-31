@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.1.2). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.1.3). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -49,6 +49,8 @@
   already matched stay untouched. Anything uncertain goes to "Review matches" with the best
   suggestion.
 - **Edit and lock:** change details by hand. A locked field is no longer changed by matching.
+  A sort title (also `<sorttitle>` from the NFO) sets the order in the library, e.g.
+  “American Pie 1”; without it, the name counts.
 - **Own metadata file:** the server writes `couchowl.json` next to the movie or show and reads
   it again when scanning. The old NFO files can then be removed at the push of a button, with
   a preview.
@@ -62,8 +64,9 @@
 - **Search across everything:** movies, shows, episodes, people, albums and tracks.
 - **Trailers, chapters and extras:** trailer next to the movie or from the internet, jump to a
   chapter, bonus material from the usual folders (`Trailers`, `Featurettes` …).
-- **Administration:** users, background tasks with progress, daily backup of the database,
-  restoring a backup from the app.
+- **Administration:** users, background tasks with progress and explanations, daily backup of
+  the database, restoring a backup from the app. Admins see the title's folder under Details;
+  the cover on the title page can be turned off per library.
 - **Playback without conversion (direct play):** the file reaches the device unchanged. The app
   plays it with a built-in playback engine, with a choice of audio track and subtitles. In the
   browser text subtitles arrive as WebVTT. Version, audio and subtitles can be chosen on the

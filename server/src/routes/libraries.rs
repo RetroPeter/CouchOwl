@@ -19,22 +19,25 @@ pub struct Library {
     /// Titel, die es auf der Platte gibt; bei Musik die Alben
     titles: i64,
     scan: ScanReport,
+    /// Cover auf der Titelseite zeigen
+    show_poster: bool,
 }
 
-type Row = (i64, String, String, String, String, i64);
+type Row = (i64, String, String, String, String, bool, i64);
 
-const SELECT: &str = "SELECT l.id, l.name, l.kind, l.path, l.scan,
+const SELECT: &str = "SELECT l.id, l.name, l.kind, l.path, l.scan, l.show_poster != 0,
     (SELECT COUNT(*) FROM titles t WHERE t.library_id = l.id AND t.missing_since IS NULL)
     + (SELECT COUNT(*) FROM albums a WHERE a.library_id = l.id)
     FROM libraries l";
 
-fn library((id, name, kind, path, scan, titles): Row) -> Library {
+fn library((id, name, kind, path, scan, show_poster, titles): Row) -> Library {
     Library {
         id,
         name,
         kind,
         path,
         titles,
+        show_poster,
         scan: serde_json::from_str(&scan).unwrap_or_default(),
     }
 }
@@ -116,6 +119,30 @@ pub async fn skipped(
 }
 
 /// Entfernt die Bibliothek aus dem Server. Die Dateien auf der Platte bleiben.
+#[derive(Deserialize)]
+pub struct LibraryChange {
+    show_poster: bool,
+}
+
+/// Einstellungen einer Bibliothek ändern (bisher: Cover auf der Titelseite)
+pub async fn update(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(id): Path<i64>,
+    Json(change): Json<LibraryChange>,
+) -> ApiResult<StatusCode> {
+    let changed = sqlx::query("UPDATE libraries SET show_poster = ? WHERE id = ?")
+        .bind(change.show_poster)
+        .bind(id)
+        .execute(&state.db)
+        .await?
+        .rows_affected();
+    if changed == 0 {
+        return Err(ApiError::not_found("not_found"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn delete(
     State(state): State<AppState>,
     _: Admin,

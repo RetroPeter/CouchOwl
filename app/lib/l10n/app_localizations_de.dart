@@ -812,6 +812,11 @@ class LDe extends L {
   }
 
   @override
+  String downloadSeasonLoading(int season, int done, int total, int percent) {
+    return 'Staffel $season wird geladen · $done von $total Folgen · $percent %';
+  }
+
+  @override
   String get downloads => 'Downloads';
 
   @override
@@ -1193,6 +1198,36 @@ class LDe extends L {
   String get imageCacheClear => 'Leeren';
 
   @override
+  String get explanation => 'Erklärung';
+
+  @override
+  String get taskScanInfo =>
+      'Sucht in allen Bibliotheken neue, geänderte und verschwundene Dateien und liest die NFO-Dateien. Danach starten der automatische Abgleich und das Verkleinern der Plakate von selbst.';
+
+  @override
+  String get taskAutoMatchInfo =>
+      'Holt für Titel, die noch nicht abgeglichen sind, Angaben von TMDB, TheTVDB und OMDb: über eine bekannte Nummer oder per Suche mit Punkten. Füllt nur leere Felder. Was nicht sicher genug ist, landet in „Abgleich prüfen“. Läuft nach jedem Einlesen von selbst.';
+
+  @override
+  String get taskFilesInfo =>
+      'Legt für jeden Titel eine couchowl.json neben die Medien, damit die Angaben eine neue Einrichtung überstehen. Braucht Schreibrecht auf den Medienordnern; bei Ordnern, die nur zum Lesen eingebunden sind (:ro), schlägt sie fehl.';
+
+  @override
+  String get taskSegmentsInfo =>
+      'Findet Intro und Abspann, damit die App sie überspringen kann: zuerst über Kapitelnamen, bei Serien sonst über den Ton benachbarter Folgen. Läuft jede Nacht zur eingestellten Stunde von selbst.';
+
+  @override
+  String get taskThumbsInfo =>
+      'Legt Plakate und Hintergründe in den Kachelgrößen im Datenordner ab, damit Bibliothek und Startseite schneller laden. Die Originale bleiben unberührt. Läuft nach jedem Einlesen von selbst.';
+
+  @override
+  String get libraryShowPoster => 'Cover auf der Titelseite';
+
+  @override
+  String get libraryShowPosterHint =>
+      'Zeigt das Cover neben dem Kasten mit Titel und Handlung.';
+
+  @override
   String get libraryAdd => 'Bibliothek anlegen';
 
   @override
@@ -1381,6 +1416,9 @@ class LDe extends L {
 
   @override
   String get studio => 'Studio';
+
+  @override
+  String get detailFolder => 'Ordner';
 
   @override
   String get detailFile => 'Datei';
@@ -1844,6 +1882,13 @@ class LDe extends L {
   String get fieldTitle => 'Titel';
 
   @override
+  String get fieldSortTitle => 'Sortiertitel';
+
+  @override
+  String get fieldSortTitleHint =>
+      'Danach sortiert die Bibliothek, z. B. „American Pie 1“. Leer: nach dem Titel.';
+
+  @override
   String get fieldOriginalTitle => 'Originaltitel';
 
   @override
@@ -2172,13 +2217,6 @@ class LDe extends L {
 
   @override
   String get taskScan => 'Alle Bibliotheken einlesen';
-
-  @override
-  String get taskEnrich => 'Mit bekannten Nummern ergänzen';
-
-  @override
-  String get taskEnrichHint =>
-      'Für Titel, deren Nummer bei TMDB, IMDb oder TheTVDB schon bekannt ist (aus NFO oder Ordnername). Füllt nur leere Felder.';
 
   @override
   String get taskFiles => 'Metadaten-Dateien schreiben';

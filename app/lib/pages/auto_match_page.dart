@@ -6,6 +6,7 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
+import 'settings_panels.dart' show say;
 
 /// Öffnet „Bibliothek bearbeiten“ mit den Reitern „Allgemein“ und „Automatischer Abgleich“.
 Future<void> openLibraryEdit(BuildContext context, Library library) =>
@@ -24,6 +25,21 @@ class LibraryEditPage extends StatefulWidget {
 
 class _LibraryEditPageState extends State<LibraryEditPage> {
   bool _auto = true;
+  late bool _poster = widget.library.showPoster;
+
+  Future<void> _setPoster(bool on) async {
+    setState(() => _poster = on);
+    try {
+      await context.app.session.api.put<void>(
+        '/libraries/${widget.library.id}',
+        {'show_poster': on},
+      );
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _poster = !on);
+      say(context, errorText(context, e));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,8 +135,19 @@ class _LibraryEditPageState extends State<LibraryEditPage> {
                             l.libraryFolder,
                             library.path,
                             control: const SizedBox.shrink(),
-                            last: true,
+                            last: library.kind == 'music',
                           ),
+                          if (library.kind != 'music')
+                            SettingLine(
+                              l.libraryShowPoster,
+                              l.libraryShowPosterHint,
+                              last: true,
+                              control: SettingSwitch(
+                                on: _poster,
+                                label: l.libraryShowPoster,
+                                onTap: () => _setPoster(!_poster),
+                              ),
+                            ),
                         ],
                       ),
                   ],

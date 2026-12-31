@@ -369,6 +369,7 @@ pub async fn edit_title(
                 )),
             ),
             "original_title" => ("original_title", BoundValue::Text(text_field(value, 300)?)),
+            "sort_title" => ("sort_title", BoundValue::Text(text_field(value, 300)?)),
             "plot" => ("plot", BoundValue::Text(text_field(value, 10_000)?)),
             "tagline" => ("tagline", BoundValue::Text(text_field(value, 500)?)),
             "premiered" => ("premiered", BoundValue::Text(text_field(value, 10)?)),

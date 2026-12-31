@@ -469,13 +469,6 @@ class _Server {
             'skipped': 0,
           },
           {
-            'id': 'enrich',
-            'running': false,
-            'done': 0,
-            'total': 0,
-            'skipped': 0,
-          },
-          {
             'id': 'files',
             'running': false,
             'done': 0,
@@ -483,7 +476,7 @@ class _Server {
             'skipped': 0,
           },
         ]);
-      case ('POST', '/tasks/enrich'):
+      case ('POST', '/tasks/files'):
         r.response.statusCode = 202;
       case ('POST', '/backups/couchowl-1798560000.db/restore'):
         r.response.statusCode = 202;
@@ -787,6 +780,9 @@ void main() {
     await tester.tap(find.text('Mehr lesen'));
     await settle(tester);
     expect(find.text('Weniger'), findsOneWidget);
+    // Die Plakate im Kasten sind jetzt breiter; der Kopf kann aus dem Bild gerutscht sein
+    await tester.ensureVisible(find.text('Alba Ruiz').first);
+    await settle(tester);
     await tester.tap(find.text('Alba Ruiz').first);
     await settle(tester);
     expect(find.textContaining('spielt hier Inés'), findsNothing);
@@ -1250,10 +1246,10 @@ void main() {
     await tester.tap(find.text('Laufende Aufgaben'));
     await settle(tester);
     expect(find.text('Fertig: 2 erledigt'), findsOneWidget);
-    expect(find.text('Noch nicht gelaufen'), findsNWidgets(2));
+    expect(find.text('Noch nicht gelaufen'), findsOneWidget);
     await tester.tap(find.text('Starten').at(1));
     await settle(tester);
-    expect(server.sent.last.$2, '/tasks/enrich');
+    expect(server.sent.last.$2, '/tasks/files');
 
     await tester.ensureVisible(find.text('Sicherung'));
     await tester.tap(find.text('Sicherung'));

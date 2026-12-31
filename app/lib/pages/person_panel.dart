@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -55,6 +57,9 @@ class _PersonPanelState extends State<PersonPanel> {
   void _open(Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
+  /// Grundbreite einer Kachel; breiter wird sie, wenn die Reihe sonst nicht füllt
+  static const _tileWidth = 120.0;
+
   Widget _tile({
     required String image,
     required bool hasImage,
@@ -64,47 +69,41 @@ class _PersonPanelState extends State<PersonPanel> {
     required VoidCallback onTap,
   }) {
     final skin = context.skin;
-    return SizedBox(
-      width: 120,
-      child: Semantics(
-        button: true,
-        label: title,
-        excludeSemantics: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 120,
-                  height: height,
-                  child: hasImage
-                      ? ApiImage(image)
-                      : ColoredBox(color: skin.text.withValues(alpha: .08)),
-                ),
+    // Die Breite setzt _group; height gilt für die Grundbreite (Seitenverhältnis)
+    return Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AspectRatio(
+                aspectRatio: _tileWidth / height,
+                child: hasImage
+                    ? ApiImage(image)
+                    : ColoredBox(color: skin.text.withValues(alpha: .08)),
               ),
-              const SizedBox(height: 8),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            if (line.isNotEmpty)
               Text(
-                title,
+                line,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(fontSize: 12, color: skin.muted),
               ),
-              if (line.isNotEmpty)
-                Text(
-                  line,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: skin.muted),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -277,7 +276,25 @@ class _PersonPanelState extends State<PersonPanel> {
           ),
         ),
         const SizedBox(height: 10),
-        Wrap(spacing: 14, runSpacing: 14, children: tiles),
+        // So viele Kacheln je Reihe, wie mit Grundbreite passen; dann gleichmäßig
+        // verbreitert, damit die Reihe am rechten Rand abschließt
+        LayoutBuilder(
+          builder: (context, box) {
+            const gap = 14.0;
+            final count = math.max(
+              1,
+              ((box.maxWidth + gap) / (_tileWidth + gap)).floor(),
+            );
+            final width = (box.maxWidth - gap * (count - 1)) / count;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final tile in tiles) SizedBox(width: width, child: tile),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -403,7 +420,11 @@ class _PersonPanelState extends State<PersonPanel> {
                   style: TextStyle(color: skin.muted),
                 );
               }
-              return Wrap(spacing: 36, runSpacing: 22, children: groups);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 22,
+                children: groups,
+              );
             },
           ),
         ],

@@ -2,20 +2,15 @@
 
 use crate::auth::Admin;
 use crate::error::{ApiError, ApiResult};
-use crate::meta::apply::{self, Options};
-use crate::meta::{self, Keys, Kind, MetaError};
 use crate::state::AppState;
 use crate::{library, now, sidecar};
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use serde::Serialize;
-use std::time::Duration;
 
 /// Alle Bibliotheken einlesen
 const SCAN: &str = "scan";
-/// Titel mit bekannter Nummer aus dem Netz ergänzen, ohne etwas zu überschreiben
-const ENRICH: &str = "enrich";
 /// Die eigene Metadaten-Datei für alle Titel schreiben
 const FILES: &str = "files";
 /// Intro und Abspann suchen (`segments.rs`)
@@ -24,9 +19,7 @@ pub const SEGMENTS: &str = "segments";
 pub const THUMBS: &str = "thumbs";
 /// Automatischer Abgleich (`meta::auto`); startet nach jedem Einlesen
 pub const AUTO: &str = "auto_match";
-const ALL: [&str; 6] = [SCAN, ENRICH, AUTO, FILES, SEGMENTS, THUMBS];
-/// Pause zwischen zwei Titeln, damit die Quellen den Server nicht ausbremsen
-const PAUSE: Duration = Duration::from_millis(300);
+const ALL: [&str; 5] = [SCAN, AUTO, FILES, SEGMENTS, THUMBS];
 
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct TaskStatus {
@@ -115,7 +108,6 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
     tokio::spawn(async move {
         let error = match id {
             SCAN => scan_all(&state).await,
-            ENRICH => enrich(&state).await,
             AUTO => {
                 crate::meta::auto::run(&state, |done, total, skipped| {
                     update(&state, AUTO, |s| {
@@ -174,73 +166,6 @@ async fn scan_all(state: &AppState) -> TaskResult {
             update(state, SCAN, |s| s.skipped += 1);
         }
         update(state, SCAN, |s| s.done += 1);
-    }
-    Ok(())
-}
-
-async fn enrich(state: &AppState) -> TaskResult {
-    let keys = Keys::load(&state.db).await.map_err(|_| DB)?;
-    if keys.tmdb().is_none() && keys.tvdb().is_none() && keys.omdb().is_none() {
-        return Err(MetaError::NoKey.code());
-    }
-    type Row = (i64, String, Option<String>, Option<String>, Option<String>);
-    let titles: Vec<Row> = sqlx::query_as(
-        "SELECT id, kind, tmdb_id, imdb_id, tvdb_id FROM titles
-         WHERE missing_since IS NULL AND matched_at IS NULL
-           AND (tmdb_id IS NOT NULL OR imdb_id IS NOT NULL OR tvdb_id IS NOT NULL)
-         ORDER BY id",
-    )
-    .fetch_all(&state.db)
-    .await
-    .map_err(|_| DB)?;
-    update(state, ENRICH, |s| s.total = titles.len() as i64);
-    for (id, kind, tmdb, imdb, tvdb) in titles {
-        let kind = Kind::of(&kind);
-        let found = meta::by_ids(
-            state,
-            &keys,
-            kind,
-            tmdb.as_deref(),
-            imdb.as_deref(),
-            tvdb.as_deref(),
-        )
-        .await;
-        match found {
-            Ok(details) => {
-                let episodes = if kind == Kind::Show {
-                    let seasons: Vec<i64> = sqlx::query_scalar(
-                        "SELECT DISTINCT season FROM episodes WHERE title_id = ?",
-                    )
-                    .bind(id)
-                    .fetch_all(&state.db)
-                    .await
-                    .map_err(|_| DB)?;
-                    meta::episodes(state, &keys, details.source, &details.id, &seasons)
-                        .await
-                        .unwrap_or_default()
-                } else {
-                    Vec::new()
-                };
-                let options = Options {
-                    fields: None,
-                    only_empty: true,
-                    folder_title_empty: false,
-                };
-                if apply::apply(state, id, &details, &episodes, &options)
-                    .await
-                    .is_err()
-                {
-                    update(state, ENRICH, |s| s.skipped += 1);
-                }
-            }
-            // Ein falscher Schlüssel oder eine ausgefallene Quelle trifft alle weiteren auch
-            Err(e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited)) => {
-                return Err(e.code());
-            }
-            Err(_) => update(state, ENRICH, |s| s.skipped += 1),
-        }
-        update(state, ENRICH, |s| s.done += 1);
-        tokio::time::sleep(PAUSE).await;
     }
     Ok(())
 }

@@ -31,6 +31,7 @@ class _EditTitleDialogState extends State<EditTitleDialog> {
   late final _fields = <String, TextEditingController>{
     'title': TextEditingController(text: _t.title),
     'original_title': TextEditingController(text: _t.originalTitle ?? ''),
+    'sort_title': TextEditingController(text: _t.sortTitle ?? ''),
     'year': TextEditingController(text: _t.year?.toString() ?? ''),
     'tagline': TextEditingController(text: _t.tagline ?? ''),
     'plot': TextEditingController(text: _t.plot ?? ''),
@@ -173,6 +174,11 @@ class _EditTitleDialogState extends State<EditTitleDialog> {
               const SizedBox(height: 16),
               _field('title', l.fieldTitle),
               _field('original_title', l.fieldOriginalTitle),
+              _field(
+                'sort_title',
+                l.fieldSortTitle,
+                hint: l.fieldSortTitleHint,
+              ),
               _field('year', l.fieldYear),
               _field('tagline', l.fieldTagline),
               _field('plot', l.fieldPlot, lines: 5),

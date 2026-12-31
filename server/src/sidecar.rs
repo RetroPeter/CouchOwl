@@ -18,6 +18,8 @@ pub struct Sidecar {
     pub couchowl: u32,
     pub title: Option<String>,
     pub original_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort_title: Option<String>,
     pub year: Option<i64>,
     pub plot: Option<String>,
     pub tagline: Option<String>,
@@ -79,6 +81,7 @@ struct Row {
     folder: String,
     title: String,
     original_title: Option<String>,
+    sort_title: Option<String>,
     year: Option<i64>,
     plot: Option<String>,
     tagline: Option<String>,
@@ -100,7 +103,8 @@ struct Row {
 pub async fn write(state: &AppState, title_id: i64) -> ApiResult<bool> {
     let db = &state.db;
     let row: Row = sqlx::query_as(
-        "SELECT l.path AS library, t.folder, t.title, t.original_title, t.year, t.plot,
+        "SELECT l.path AS library, t.folder, t.title, t.original_title, t.sort_title, t.year,
+                t.plot,
                 t.tagline, t.age, t.runtime_min, t.premiered, t.genres, t.studios, t.ratings,
                 t.trailer, t.tmdb_id, t.imdb_id, t.tvdb_id, t.locked
          FROM titles t JOIN libraries l ON l.id = t.library_id WHERE t.id = ?",
@@ -127,6 +131,7 @@ pub async fn write(state: &AppState, title_id: i64) -> ApiResult<bool> {
         couchowl: VERSION,
         title: Some(row.title),
         original_title: row.original_title,
+        sort_title: row.sort_title,
         year: row.year,
         plot: row.plot,
         tagline: row.tagline,

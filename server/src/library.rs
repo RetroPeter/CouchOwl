@@ -417,6 +417,9 @@ async fn store_title(
         if is_locked("original_title") {
             n.original_title = None;
         }
+        if is_locked("sort_title") {
+            n.sort_title = None;
+        }
         if is_locked("year") {
             n.year = None;
         }
@@ -446,7 +449,7 @@ async fn store_title(
         sqlx::query(
             "UPDATE titles SET
                title = COALESCE(?, title), original_title = COALESCE(?, original_title),
-               year = COALESCE(?, year), plot = COALESCE(?, plot),
+               sort_title = COALESCE(?, sort_title), year = COALESCE(?, year), plot = COALESCE(?, plot),
                tagline = COALESCE(?, tagline), age = COALESCE(?, age),
                runtime_min = COALESCE(?, runtime_min), rating = COALESCE(?, rating),
                premiered = COALESCE(?, premiered), genres = COALESCE(?, genres),
@@ -456,6 +459,7 @@ async fn store_title(
         )
         .bind(n.title)
         .bind(n.original_title)
+        .bind(n.sort_title)
         .bind(n.year)
         .bind(n.plot)
         .bind(n.tagline)
@@ -486,7 +490,8 @@ async fn apply_sidecar(
     mtime: i64,
 ) -> ApiResult<Vec<SidecarEpisode>> {
     sqlx::query(
-        "UPDATE titles SET title = COALESCE(?, title), original_title = ?, year = ?, plot = ?,
+        "UPDATE titles SET title = COALESCE(?, title), original_title = ?, sort_title = ?,
+           year = ?, plot = ?,
            tagline = ?, age = ?, runtime_min = ?, premiered = ?, genres = ?, studios = ?,
            ratings = ?, rating = COALESCE(?, rating), trailer = ?,
            tmdb_id = COALESCE(?, tmdb_id), imdb_id = COALESCE(?, imdb_id),
@@ -495,6 +500,7 @@ async fn apply_sidecar(
     )
     .bind(own.title.filter(|t| !t.trim().is_empty()))
     .bind(own.original_title)
+    .bind(own.sort_title)
     .bind(own.year)
     .bind(own.plot)
     .bind(own.tagline)
