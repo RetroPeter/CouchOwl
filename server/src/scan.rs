@@ -6,7 +6,7 @@ use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
 
-const VIDEO: [&str; 12] = [
+pub(crate) const VIDEO: [&str; 12] = [
     "mkv", "mp4", "m4v", "avi", "mov", "ts", "m2ts", "wmv", "webm", "mpg", "mpeg", "flv",
 ];
 const IMAGE: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
@@ -170,19 +170,19 @@ fn skipped(name: &str) -> bool {
     name.starts_with(['.', '@', '#'])
 }
 
-fn extension_in(name: &str, list: &[&str]) -> bool {
+pub(crate) fn extension_in(name: &str, list: &[&str]) -> bool {
     Path::new(name)
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| list.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-fn stem(name: &str) -> &str {
+pub(crate) fn stem(name: &str) -> &str {
     name.rsplit_once('.').map_or(name, |(stem, _)| stem)
 }
 
 /// Trailer und Beispiele gehören nicht zum Film.
-fn is_extra(name: &str) -> bool {
+pub(crate) fn is_extra(name: &str) -> bool {
     let lower = stem(name).to_lowercase();
     lower.ends_with("-trailer") || lower.ends_with("-sample") || lower == "sample"
 }

@@ -150,6 +150,31 @@ void main() {
     expect(info.imageSubtitles, [false, true, true]);
     expect(media(height: 404).resolution, 'SD');
   });
+
+  test('Untertitel als eigene Dateien stehen hinter den Spuren', () {
+    final info = MediaInfo.fromJson({
+      'audio': [],
+      'subtitles': [
+        {'codec': 'subrip', 'language': 'ger', 'forced': false},
+        {
+          'codec': 'subrip',
+          'language': 'eng',
+          'forced': false,
+          'sdh': true,
+          'external': true,
+        },
+        {
+          'codec': 'dvd_subtitle',
+          'language': 'ger',
+          'forced': true,
+          'external': true,
+        },
+      ],
+    });
+    expect(info.subtitles, ['Deutsch', 'Englisch SDH', 'Deutsch forced']);
+    expect(info.externalSubtitles, [false, true, true]);
+    expect(info.imageSubtitles, [false, false, true]);
+  });
 }
 
 bool _never(String _) => false;

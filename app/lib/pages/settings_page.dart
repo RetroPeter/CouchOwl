@@ -12,7 +12,9 @@ import 'login_settings_page.dart';
 import 'settings_admin.dart';
 import 'settings_home.dart';
 import 'settings_more.dart';
+import 'about_panel.dart';
 import 'settings_panels.dart';
+import 'trailer_settings_page.dart';
 
 /// Die Bereiche der Einstellungen.
 enum SettingsArea {
@@ -23,6 +25,7 @@ enum SettingsArea {
   more,
   libraries,
   sources,
+  trailers,
   matching,
   review,
   users,
@@ -36,6 +39,7 @@ enum SettingsArea {
   bool get adminOnly => const {
     libraries,
     sources,
+    trailers,
     matching,
     review,
     users,
@@ -53,7 +57,8 @@ enum SettingsArea {
     more => Icons.more_horiz,
     libraries => Icons.video_library_outlined,
     sources => Icons.cloud_outlined,
-    matching => Icons.lock_outline,
+    trailers => Icons.smart_display_outlined,
+    matching => Icons.description_outlined,
     review => Icons.fact_check_outlined,
     users => Icons.group_outlined,
     userDefaults => Icons.person_add_alt,
@@ -71,6 +76,7 @@ enum SettingsArea {
     more => const MorePanel(),
     userDefaults => const UserDefaultsPanel(),
     sources => const SourcesPanel(),
+    trailers => const TrailersPanel(),
     matching => const MatchingPanel(),
     review => const AutoReviewPanel(),
     users => const UsersPanel(),
@@ -286,8 +292,9 @@ class _AreasState extends State<_Areas> {
         visible([
           (SettingsArea.libraries, l.menuLibraries),
           (SettingsArea.sources, l.navMetadataSources),
-          (SettingsArea.matching, l.navMatching),
+          (SettingsArea.trailers, l.trailersTitle),
           (SettingsArea.review, l.reviewTitle),
+          (SettingsArea.matching, l.navMatching),
         ]),
       ),
       (
@@ -539,6 +546,15 @@ class _Appearance extends StatelessWidget {
                   label: l.colorFromTitle,
                   on: settings.titleColor,
                   onTap: () => settings.setTitleColor(!settings.titleColor),
+                ),
+              ),
+              SettingLine(
+                l.logoInsteadOfTitle,
+                l.logoInsteadOfTitleHint,
+                control: SettingSwitch(
+                  label: l.logoInsteadOfTitle,
+                  on: settings.titleLogo,
+                  onTap: () => settings.setTitleLogo(!settings.titleLogo),
                 ),
               ),
               SettingLine(

@@ -63,12 +63,18 @@ pub struct Audio {
     pub default: bool,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Subtitle {
     pub codec: String,
     pub language: Option<String>,
     pub title: Option<String>,
     pub forced: bool,
+    /// Für Hörgeschädigte; nur bei eigenen Dateien aus dem Namen bekannt
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sdh: bool,
+    /// Eigene Datei neben dem Video (`subs.rs`), nicht in der Datenbank gespeichert
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub external: bool,
 }
 
 #[derive(Deserialize)]
@@ -196,6 +202,7 @@ pub fn parse(json: &str) -> Option<MediaInfo> {
                 language,
                 title,
                 forced: s.disposition.forced == 1,
+                ..Subtitle::default()
             }),
             _ => {}
         }
@@ -386,7 +393,8 @@ mod tests {
                 codec: "subrip".into(),
                 language: Some("ger".into()),
                 title: None,
-                forced: true
+                forced: true,
+                ..Subtitle::default()
             }]
         );
     }

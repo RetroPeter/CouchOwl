@@ -57,6 +57,9 @@ class _State extends State<UserDialog> {
   bool _busy = false;
   Object? _error;
 
+  /// Neues Konto ohne Passwort: Hinweis direkt am Feld, ohne Anfrage an den Server
+  bool _passwordMissing = false;
+
   @override
   void dispose() {
     for (final c in [_username, _display, _password]) {
@@ -66,6 +69,10 @@ class _State extends State<UserDialog> {
   }
 
   Future<void> _save() async {
+    if (widget.user == null && _password.text.isEmpty) {
+      setState(() => _passwordMissing = true);
+      return;
+    }
     final api = context.app.session.api;
     final body = {
       'username': _username.text.trim(),
@@ -167,55 +174,80 @@ class _State extends State<UserDialog> {
       title: Text(widget.user == null ? l.userAdd : l.userEdit),
       content: SizedBox(
         width: 420,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _username,
-                autocorrect: false,
-                decoration: field(l.username),
-              ),
-              const SizedBox(height: 12),
-              TextField(controller: _display, decoration: field(l.displayName)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: field(
-                  widget.user == null ? l.password : l.newPassword,
-                  widget.user == null ? null : l.userPasswordHint,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: _username,
+                      autocorrect: false,
+                      decoration: field(l.username),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _display,
+                      decoration: field(l.displayName),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _password,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.newPassword],
+                      onChanged: (_) {
+                        if (_passwordMissing)
+                          setState(() => _passwordMissing = false);
+                      },
+                      decoration:
+                          field(
+                            widget.user == null ? l.password : l.newPassword,
+                            widget.user == null ? null : l.userPasswordHint,
+                          ).copyWith(
+                            errorText: _passwordMissing
+                                ? l.userPasswordMissing
+                                : null,
+                          ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.roleAdmin),
+                      value: _admin,
+                      // Sich selbst kann der Verwalter die Rolle nicht nehmen
+                      onChanged: isMe
+                          ? null
+                          : (v) => setState(() => _admin = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.userMayChangePassword),
+                      value: _mayChange,
+                      onChanged: (v) => setState(() => _mayChange = v),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.userMayDownload),
+                      value: _mayDownload,
+                      onChanged: (v) => setState(() => _mayDownload = v),
+                    ),
+                    // Verwalter sehen immer alles
+                    if (!_admin) ..._access(l),
+                  ],
                 ),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.roleAdmin),
-                value: _admin,
-                // Sich selbst kann der Verwalter die Rolle nicht nehmen
-                onChanged: isMe ? null : (v) => setState(() => _admin = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.userMayChangePassword),
-                value: _mayChange,
-                onChanged: (v) => setState(() => _mayChange = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l.userMayDownload),
-                value: _mayDownload,
-                onChanged: (v) => setState(() => _mayDownload = v),
-              ),
-              // Verwalter sehen immer alles
-              if (!_admin) ..._access(l),
-              if (_error case final error?)
-                Text(
+            ),
+            // Außerhalb des Scrollbereichs: ohne Scrollen zu sehen
+            if (_error case final error?)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
                   errorText(context, error),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
       actions: [

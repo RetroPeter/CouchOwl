@@ -1927,7 +1927,7 @@ abstract class L {
   /// No description provided for @reviewIntro.
   ///
   /// In de, this message translates to:
-  /// **'Hier landet alles, was der automatische Abgleich nicht sicher zuordnen konnte. Nichts davon wurde verändert.'**
+  /// **'Alle Titel, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und Titel ohne Angaben. Nichts davon wurde verändert.'**
   String get reviewIntro;
 
   /// No description provided for @reviewUnsure.
@@ -2211,6 +2211,324 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Zeigt das Cover neben dem Kasten mit Titel und Handlung.'**
   String get libraryShowPosterHint;
+
+  /// No description provided for @userPasswordMissing.
+  ///
+  /// In de, this message translates to:
+  /// **'Bitte ein Passwort setzen.'**
+  String get userPasswordMissing;
+
+  /// No description provided for @aboutCoffee.
+  ///
+  /// In de, this message translates to:
+  /// **'Wenn du das Projekt unterstützen willst, freue ich mich über einen Kaffee. {name} bleibt kostenlos und freie Software.'**
+  String aboutCoffee(String name);
+
+  /// No description provided for @aboutLicence.
+  ///
+  /// In de, this message translates to:
+  /// **'Freie Software unter der GNU Affero General Public License, Version 3.'**
+  String get aboutLicence;
+
+  /// No description provided for @aboutReport.
+  ///
+  /// In de, this message translates to:
+  /// **'Problem melden'**
+  String get aboutReport;
+
+  /// No description provided for @aboutNotesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zweckbestimmung und Hinweise'**
+  String get aboutNotesTitle;
+
+  /// No description provided for @aboutNote1Title.
+  ///
+  /// In de, this message translates to:
+  /// **'1. Wofür CouchOwl gedacht ist.'**
+  String get aboutNote1Title;
+
+  /// No description provided for @aboutNote1Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Deine eigenen Filme, Serien und deine Musik auf deinem eigenen Server – zum Ansehen und Hören in der App und im Browser.'**
+  String get aboutNote1Text;
+
+  /// No description provided for @aboutNote2Title.
+  ///
+  /// In de, this message translates to:
+  /// **'2. Inhalte.'**
+  String get aboutNote2Title;
+
+  /// No description provided for @aboutNote2Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Gedacht für eigene, rechtmäßig erworbene oder selbst erstellte Medien. Beschreibungen und Bilder von TMDB, TheTVDB und OMDb gehören ihren Rechteinhabern und dienen nur dem privaten Gebrauch.'**
+  String get aboutNote2Text;
+
+  /// No description provided for @aboutNote3Title.
+  ///
+  /// In de, this message translates to:
+  /// **'3. Betrieb.'**
+  String get aboutNote3Title;
+
+  /// No description provided for @aboutNote3Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Gedacht für das Heimnetz oder den Zugriff per VPN. Wer den Server direkt aus dem Internet erreichbar macht, ist selbst für Absicherung und Updates verantwortlich.'**
+  String get aboutNote3Text;
+
+  /// No description provided for @aboutNote4Title.
+  ///
+  /// In de, this message translates to:
+  /// **'4. Daten sichern.'**
+  String get aboutNote4Title;
+
+  /// No description provided for @aboutNote4Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Den Datenordner des Servers (Datenbank, Bilder, Sicherungen) regelmäßig zusätzlich auf einem anderen Datenträger sichern. Die Medienordner liest CouchOwl nur; Schreibrecht braucht es dort nur für die eigenen Metadaten-Dateien.'**
+  String get aboutNote4Text;
+
+  /// No description provided for @aboutNote5Title.
+  ///
+  /// In de, this message translates to:
+  /// **'5. Open Source.'**
+  String get aboutNote5Title;
+
+  /// No description provided for @aboutNote5Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Kostenlos und außerhalb einer Geschäftstätigkeit bereitgestellt; der Quellcode ist öffentlich.'**
+  String get aboutNote5Text;
+
+  /// No description provided for @aboutNote6Title.
+  ///
+  /// In de, this message translates to:
+  /// **'6. Kontakt.'**
+  String get aboutNote6Title;
+
+  /// No description provided for @aboutNote6Text.
+  ///
+  /// In de, this message translates to:
+  /// **'Fehler und Sicherheitslücken bitte über „Problem melden“ auf GitHub melden.'**
+  String get aboutNote6Text;
+
+  /// No description provided for @privacyTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Datenschutz'**
+  String get privacyTitle;
+
+  /// No description provided for @privacy1.
+  ///
+  /// In de, this message translates to:
+  /// **'Die App spricht nur mit deinem Server, unverschlüsselt per http nur im lokalen Netz, sonst nur per https. Sie überträgt keine Daten an den Entwickler und enthält keine Werbung, keine Analyse und keine Absturzberichte.'**
+  String get privacy1;
+
+  /// No description provided for @privacy2.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf dem Gerät liegen die Anmeldung im geschützten Speicher des Systems, Einstellungen, zwischengespeicherte Bilder und heruntergeladene Filme, Folgen und Musik. Einstellungen, die auf allen Geräten gelten sollen, liegen bei deinem Konto auf dem Server.'**
+  String get privacy2;
+
+  /// No description provided for @privacyWeb.
+  ///
+  /// In de, this message translates to:
+  /// **'Im Browser liegen Anmeldung, Einstellungen und zwischengespeicherte Bilder im lokalen Speicher deines Browsers. Alles andere kommt von deinem Server; der Browser lädt nichts von fremden Rechnern. Es gibt keine Cookies, keine Werbung und keine Analyse.'**
+  String get privacyWeb;
+
+  /// No description provided for @privacy3.
+  ///
+  /// In de, this message translates to:
+  /// **'Für die Daten auf dem Server ist sein Betreiber verantwortlich, in der Regel du selbst. Nach außen sendet der Server nur Anfragen an TMDB, TheTVDB und OMDb (Titel, Jahr oder Nummer eines Films und dein Schlüssel) und lädt von dort Bilder.'**
+  String get privacy3;
+
+  /// No description provided for @privacy4.
+  ///
+  /// In de, this message translates to:
+  /// **'Bei jeder Anmeldung und jedem Fehlversuch schreibt der Server Benutzername und IP-Adresse in sein Protokoll. Die Einträge bleiben so lange, wie Docker das Container-Protokoll aufbewahrt.'**
+  String get privacy4;
+
+  /// No description provided for @imprintTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Impressum'**
+  String get imprintTitle;
+
+  /// No description provided for @imprintProvider.
+  ///
+  /// In de, this message translates to:
+  /// **'Anbieter der Software und verantwortlich für den Inhalt'**
+  String get imprintProvider;
+
+  /// No description provided for @imprintCountry.
+  ///
+  /// In de, this message translates to:
+  /// **'Deutschland'**
+  String get imprintCountry;
+
+  /// No description provided for @logoInsteadOfTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Logo statt Titelschrift'**
+  String get logoInsteadOfTitle;
+
+  /// No description provided for @logoInsteadOfTitleHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Hat ein Film oder eine Serie ein Logo, steht es auf der Titelseite statt des Namens. Ohne Logo bleibt die Schrift.'**
+  String get logoInsteadOfTitleHint;
+
+  /// No description provided for @trailerViaYoutube.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiedergabe über YouTube (youtube-nocookie.com).'**
+  String get trailerViaYoutube;
+
+  /// No description provided for @trailerViaYoutubeLoad.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiedergabe über YouTube (youtube-nocookie.com). Erst beim Abspielen wird etwas geladen.'**
+  String get trailerViaYoutubeLoad;
+
+  /// No description provided for @trailerViaYoutubePhone.
+  ///
+  /// In de, this message translates to:
+  /// **'Wiedergabe über YouTube. Quer drehen für Vollbild.'**
+  String get trailerViaYoutubePhone;
+
+  /// No description provided for @trailerOpenYoutube.
+  ///
+  /// In de, this message translates to:
+  /// **'Auf YouTube öffnen'**
+  String get trailerOpenYoutube;
+
+  /// No description provided for @trailerPlay.
+  ///
+  /// In de, this message translates to:
+  /// **'Trailer abspielen'**
+  String get trailerPlay;
+
+  /// No description provided for @trailerBlockedTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Trailer darf nur auf YouTube laufen'**
+  String get trailerBlockedTitle;
+
+  /// No description provided for @trailerBlockedText.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Anbieter hat das Einbetten in andere Apps gesperrt.'**
+  String get trailerBlockedText;
+
+  /// No description provided for @trailerMissingTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Dieser Trailer lässt sich hier nicht abspielen'**
+  String get trailerMissingTitle;
+
+  /// No description provided for @trailerMissingText.
+  ///
+  /// In de, this message translates to:
+  /// **'YouTube meldet, dass das Video nicht verfügbar ist.'**
+  String get trailerMissingText;
+
+  /// No description provided for @trailersTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Trailer'**
+  String get trailersTitle;
+
+  /// No description provided for @trailersIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Was der Knopf „Trailer“ auf der Titelseite abspielt. Gilt für alle Benutzer. Ist für einen Titel nichts davon da, verschwindet der Knopf.'**
+  String get trailersIntro;
+
+  /// No description provided for @trailersLocal.
+  ///
+  /// In de, this message translates to:
+  /// **'Lokale Trailer'**
+  String get trailersLocal;
+
+  /// No description provided for @trailersLocalHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Videos im Ordner „Trailer“ oder „Trailers“ neben dem Film oder Dateien, deren Name auf „-trailer“ endet (z. B. „Alien (1979)-trailer.mkv“). Ein lokaler Trailer hat Vorrang vor YouTube.'**
+  String get trailersLocalHint;
+
+  /// No description provided for @trailersYoutube.
+  ///
+  /// In de, this message translates to:
+  /// **'YouTube-Trailer'**
+  String get trailersYoutube;
+
+  /// No description provided for @trailersYoutubeHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Trailer aus den Metadaten läuft im eingebetteten Player von YouTube (youtube-nocookie.com). Geladen wird erst beim Abspielen.'**
+  String get trailersYoutubeHint;
+
+  /// No description provided for @subtitleAppOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Bild-Untertitel als Datei: nur in der App'**
+  String get subtitleAppOnly;
+
+  /// No description provided for @multiFileLink.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Titel mit mehreren Dateien} other{{count} Titel mit mehreren Dateien}}'**
+  String multiFileLink(int count);
+
+  /// No description provided for @multiFileTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Mehrere Dateien in „{name}“'**
+  String multiFileTitle(String name);
+
+  /// No description provided for @libraryCreateHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles hier lässt sich später unter „Bibliothek bearbeiten“ ändern.'**
+  String get libraryCreateHint;
+
+  /// No description provided for @libraryCreateHintShort.
+  ///
+  /// In de, this message translates to:
+  /// **'Später unter „Bibliothek bearbeiten“ änderbar.'**
+  String get libraryCreateHintShort;
+
+  /// No description provided for @libraryCreateAndScan.
+  ///
+  /// In de, this message translates to:
+  /// **'Anlegen und einlesen'**
+  String get libraryCreateAndScan;
+
+  /// No description provided for @libraryDisplay.
+  ///
+  /// In de, this message translates to:
+  /// **'Anzeige'**
+  String get libraryDisplay;
+
+  /// No description provided for @reviewReasonUntried.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch nie abgeglichen, ohne Angaben'**
+  String get reviewReasonUntried;
+
+  /// No description provided for @reviewOpenTitles.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Titel offen} other{{count} Titel offen}}'**
+  String reviewOpenTitles(int count);
+
+  /// No description provided for @reviewOneByOne.
+  ///
+  /// In de, this message translates to:
+  /// **'Der Reihe nach abgleichen'**
+  String get reviewOneByOne;
 
   /// No description provided for @libraryAdd.
   ///
@@ -2665,7 +2983,7 @@ abstract class L {
   /// No description provided for @navMatching.
   ///
   /// In de, this message translates to:
-  /// **'Abgleich & Schlösser'**
+  /// **'Metadaten-Dateien'**
   String get navMatching;
 
   /// No description provided for @sectionServer.
@@ -3718,30 +4036,6 @@ abstract class L {
   /// **'Die neuesten Alben, sobald es Musik gibt.'**
   String get homeMusicHint;
 
-  /// No description provided for @aboutIntro.
-  ///
-  /// In de, this message translates to:
-  /// **'{name}: selbst gehosteter Medienserver für Filme, Serien und Musik.'**
-  String aboutIntro(String name);
-
-  /// No description provided for @aboutApp.
-  ///
-  /// In de, this message translates to:
-  /// **'App'**
-  String get aboutApp;
-
-  /// No description provided for @aboutServer.
-  ///
-  /// In de, this message translates to:
-  /// **'Server'**
-  String get aboutServer;
-
-  /// No description provided for @aboutLicense.
-  ///
-  /// In de, this message translates to:
-  /// **'Lizenz'**
-  String get aboutLicense;
-
   /// No description provided for @aboutSource.
   ///
   /// In de, this message translates to:
@@ -3847,26 +4141,14 @@ abstract class L {
   /// No description provided for @matchingIntro.
   ///
   /// In de, this message translates to:
-  /// **'Titel mit dem Netz abgleichen und die eigene Metadaten-Datei pflegen. Gesperrte Felder ändert kein Abgleich.'**
+  /// **'Die eigene Metadaten-Datei neben den Medien pflegen. Gesperrte Felder (Schloss unter „Metadaten bearbeiten“) ändert kein Abgleich.'**
   String get matchingIntro;
-
-  /// No description provided for @matchOpenTitles.
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =0{Alle Titel haben Metadaten} =1{1 Titel ohne Metadaten} other{{count} Titel ohne Metadaten}}'**
-  String matchOpenTitles(int count);
 
   /// No description provided for @matchOpenHint.
   ///
   /// In de, this message translates to:
   /// **'Der Reihe nach prüfen: Treffer wählen, Felder anhaken, übernehmen.'**
   String get matchOpenHint;
-
-  /// No description provided for @matchStart.
-  ///
-  /// In de, this message translates to:
-  /// **'Abgleich starten'**
-  String get matchStart;
 
   /// No description provided for @taskScan.
   ///

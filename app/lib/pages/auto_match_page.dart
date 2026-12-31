@@ -47,29 +47,6 @@ class _LibraryEditPageState extends State<LibraryEditPage> {
     final skin = context.skin;
     final library = widget.library;
     final under = MediaQuery.paddingOf(context).bottom;
-    Widget tab(bool auto, String label) {
-      final on = _auto == auto;
-      return GestureDetector(
-        onTap: () => setState(() => _auto = auto),
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(
-            color: on ? skin.fill : Colors.transparent,
-            shape: const StadiumBorder(),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: on ? skin.onFill : skin.body,
-            ),
-          ),
-        ),
-      );
-    }
 
     return Scaffold(
       body: GlowBackground(
@@ -99,19 +76,9 @@ class _LibraryEditPageState extends State<LibraryEditPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: ShapeDecoration(
-                        color: skin.text.withValues(alpha: .05),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          tab(false, l.libraryGeneral),
-                          tab(true, l.autoMatchTab),
-                        ],
-                      ),
+                    LibraryTabs(
+                      auto: _auto,
+                      onAuto: (auto) => setState(() => _auto = auto),
                     ),
                     const SizedBox(height: 20),
                     if (_auto)
@@ -161,6 +128,56 @@ class _LibraryEditPageState extends State<LibraryEditPage> {
   }
 }
 
+/// Reiter „Allgemein“ und „Automatischer Abgleich“ einer Bibliothek: beim Bearbeiten und
+/// beim Anlegen.
+class LibraryTabs extends StatelessWidget {
+  const LibraryTabs({super.key, required this.auto, required this.onAuto});
+
+  final bool auto;
+  final ValueChanged<bool> onAuto;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    Widget tab(bool value, String label) {
+      final on = auto == value;
+      return GestureDetector(
+        onTap: () => onAuto(value),
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(
+            color: on ? skin.fill : Colors.transparent,
+            shape: const StadiumBorder(),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: on ? skin.onFill : skin.body,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: ShapeDecoration(
+        color: skin.text.withValues(alpha: .05),
+        shape: const StadiumBorder(),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [tab(false, l.libraryGeneral), tab(true, l.autoMatchTab)],
+      ),
+    );
+  }
+}
+
 /// Felder, die sich übernehmen lassen, in der Reihenfolge der Einstellungen
 const _fields = [
   'plot',
@@ -183,9 +200,17 @@ const _fields = [
 /// Einstellungen des automatischen Abgleichs einer Bibliothek. Jede Änderung speichert
 /// sofort.
 class AutoMatchSettings extends StatefulWidget {
-  const AutoMatchSettings(this.library, {super.key});
+  const AutoMatchSettings(Library this.library, {super.key}) : onDraft = null;
 
-  final Library library;
+  /// Für eine Bibliothek, die es noch nicht gibt: beginnt mit den Vorgaben des Servers,
+  /// speichert nichts und meldet jeden Stand an [onDraft].
+  const AutoMatchSettings.draft({
+    super.key,
+    required ValueChanged<Json> this.onDraft,
+  }) : library = null;
+
+  final Library? library;
+  final ValueChanged<Json>? onDraft;
 
   @override
   State<AutoMatchSettings> createState() => _AutoMatchSettingsState();
@@ -196,7 +221,10 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
   String? _error;
   bool _info = true;
 
-  String get _path => '/libraries/${widget.library.id}/auto-match';
+  String? get _path => switch (widget.library) {
+    final library? => '/libraries/${library.id}/auto-match',
+    null => null,
+  };
 
   @override
   void initState() {
@@ -206,8 +234,12 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
 
   Future<void> _load() async {
     try {
-      final s = await context.app.session.api.get<Json>(_path);
-      if (mounted) setState(() => _s = s);
+      final s = await context.app.session.api.get<Json>(
+        _path ?? '/auto-match/defaults',
+      );
+      if (!mounted) return;
+      setState(() => _s = s);
+      widget.onDraft?.call(s);
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(context, e));
     }
@@ -220,8 +252,13 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
       _s = next;
       _error = null;
     });
+    final path = _path;
+    if (path == null) {
+      widget.onDraft!(next);
+      return;
+    }
     try {
-      await context.app.session.api.put<Json>(_path, next);
+      await context.app.session.api.put<Json>(path, next);
     } on Object catch (e) {
       if (mounted) {
         setState(() {

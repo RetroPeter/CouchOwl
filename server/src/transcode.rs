@@ -144,6 +144,16 @@ pub fn subtitle_args(
     Ok(a)
 }
 
+/// Dasselbe für einen Textuntertitel als eigene Datei (`.srt`, `.ass` …)
+pub fn external_subtitle_args(input: &Path) -> Vec<OsString> {
+    let mut a: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-nostdin", "-i"]
+        .map(OsString::from)
+        .into();
+    a.push(input.into());
+    a.extend(["-map", "0:s:0", "-f", "webvtt", "pipe:1"].map(OsString::from));
+    a
+}
+
 /// Gewählte Tonspur, sonst die als Standard markierte, sonst die erste. Eine Nummer, die
 /// es in der Datei nicht gibt, ist ein Fehler der Anfrage.
 fn audio_index(plan: &Plan, info: &MediaInfo) -> Result<usize, &'static str> {
@@ -435,12 +445,14 @@ mod tests {
                     language: None,
                     title: None,
                     forced: false,
+                    ..Default::default()
                 },
                 Subtitle {
                     codec: "hdmv_pgs_subtitle".into(),
                     language: None,
                     title: None,
                     forced: false,
+                    ..Default::default()
                 },
             ],
             ..Default::default()

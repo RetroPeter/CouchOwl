@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/media.dart';
@@ -197,7 +198,11 @@ class PlaybackCard extends StatelessWidget {
               value: subtitleIndex,
               options: [
                 (PlaybackChoice.noSubtitle, l.subtitlesOff),
-                for (final (i, name) in subtitles.indexed) (i, name),
+                for (final (i, name) in subtitles.indexed)
+                  // Bilduntertitel als eigene Datei zeigt nur die App
+                  if (!kIsWeb ||
+                      !(media!.imageSubtitles[i] && media.externalSubtitles[i]))
+                    (i, name),
               ],
               onPick: (i) => choice.value = picked.copyWith(subtitle: i),
             ),

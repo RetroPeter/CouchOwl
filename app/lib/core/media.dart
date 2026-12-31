@@ -21,6 +21,7 @@ class Library {
       path = j['path'] as String,
       titles = j['titles'] as int,
       showPoster = j['show_poster'] as bool? ?? true,
+      multiFile = j['multi_file'] as int? ?? 0,
       scan = ScanReport.fromJson(j['scan'] as Json);
 
   final int id;
@@ -35,6 +36,9 @@ class Library {
 
   /// Cover auf der Titelseite zeigen
   final bool showPoster;
+
+  /// Filme mit mehr als einer Datei
+  final int multiFile;
   final ScanReport scan;
 }
 
@@ -151,6 +155,8 @@ class TitleDetail extends TitleSummary {
       posterFile = j['poster_file'] as String?,
       backdropFile = j['backdrop_file'] as String?,
       hasLogo = j['has_logo'] as bool? ?? false,
+      youtubeTrailers = j['youtube_trailers'] as bool? ?? false,
+      localTrailers = j['local_trailers'] as bool? ?? false,
       logoFile = j['logo_file'] as String?,
       autoNever = j['auto_never'] as bool? ?? false,
       folder = j['folder'] as String?,
@@ -198,6 +204,12 @@ class TitleDetail extends TitleSummary {
 
   /// Es gibt ein Logo (Schriftzug mit durchsichtigem Hintergrund)
   final bool hasLogo;
+
+  /// Der Knopf „Trailer“ darf [trailer] aus dem Netz zeigen
+  final bool youtubeTrailers;
+
+  /// Der Knopf „Trailer“ darf Trailer-Dateien aus dem Ordner abspielen
+  final bool localTrailers;
   final String? logoFile;
 
   /// Der automatische Abgleich lässt den Titel aus
@@ -463,11 +475,16 @@ class MediaInfo {
         for (final c in j['chapters'] as List? ?? const [])
           Chapter.fromJson(c as Json),
       ],
+      externalSubtitles = [
+        for (final s in (j['subtitles'] as List).cast<Json>())
+          s['external'] == true,
+      ],
       subtitles = [
         for (final s in (j['subtitles'] as List).cast<Json>())
           [
             languageName(s['language'] as String?) ?? s['title'] ?? s['codec'],
             if (s['forced'] == true) 'forced',
+            if (s['sdh'] == true) 'SDH',
           ].join(' '),
       ];
 
@@ -481,6 +498,10 @@ class MediaInfo {
 
   /// Je Untertitel: liegt er als Bild vor (Blu-ray, DVD)? Nur solche lassen sich einbrennen.
   final List<bool> imageSubtitles;
+
+  /// Je Untertitel: eigene Datei neben dem Video statt Spur der Datei. Sie stehen hinter
+  /// den Spuren; der Abspielkern sieht sie nicht im Datenstrom.
+  final List<bool> externalSubtitles;
   final List<Chapter> chapters;
 
   /// Name des Bildformats, wie die Datei ihn nennt: „h264“, „hevc“ …

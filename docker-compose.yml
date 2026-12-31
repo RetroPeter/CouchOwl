@@ -1,9 +1,10 @@
-# CouchOwl – für Synology Container Manager (Projekt) oder docker compose.
+# CouchOwl – für docker compose auf jedem Rechner mit Docker, z. B. auch als Projekt im
+# Container Manager der Synology. Das fertige Image gibt es für linux/amd64 (Intel, AMD).
 #
 # So geht es los:
-#   1. Neben dieser Datei einen leeren Ordner "config" anlegen (z. B. in der File Station).
-#   2. Unten bei "user" die Nummer des eigenen NAS-Benutzers eintragen.
-#   3. Projekt starten und im Browser http://<Adresse der NAS>:7070 öffnen.
+#   1. Neben dieser Datei einen leeren Ordner "config" anlegen.
+#   2. Unten bei "user" die Nummern des Benutzers eintragen, dem die Medien gehören (id <Name>).
+#   3. Starten (docker compose up -d) und im Browser http://<Adresse>:7070 öffnen.
 #   4. Dort das erste Konto anlegen; es ist automatisch der Verwalter.
 
 services:
@@ -15,30 +16,31 @@ services:
       dockerfile: server/Dockerfile
     container_name: couchowl
     restart: unless-stopped
-    # Benutzer-ID und Gruppen-ID deines NAS-Benutzers.
-    # Er braucht Lese- und Schreibrechte auf "config".
+    # Benutzer-ID und Gruppen-ID (Beispiel: erster Benutzer einer Synology).
+    # Er braucht Lese- und Schreibrechte auf "config" und auf den Medienordnern.
     user: "1026:100"
     ports:
-      # Links der Port auf der NAS, rechts der feste Port im Server.
+      # Links der Port auf dem Rechner, rechts der feste Port im Server.
       - "7070:7070"
     volumes:
-      # Aufbau jeder Zeile:   Ordner auf der NAS : Name im Server
+      # Aufbau jeder Zeile:   Ordner auf dem Rechner : Name im Server
       # Links steht dein eigener Ordner, den passt du an. Rechts steht der feste Name, der bleibt so.
 
       # Datenbank und Einstellungen (wird immer gebraucht)
       - ./config:/config
 
-      # Deine Medien. Alles, was rechts unter /media steht, kannst du in der App als
-      # Bibliothek auswählen. „:ro“ heißt nur lesen: Der Server ändert an deinen Dateien nichts.
-      # Soll er seine Metadaten-Datei (couchowl.json) neben die Filme und Serien schreiben
-      # und alte NFO-Dateien auf Knopfdruck entfernen dürfen, das „:ro“ dort weglassen.
-      # Ohne Schreibrecht bleiben die Angaben nur in der Datenbank.
-      - /volume1/Filme:/media/Filme:ro
-      - /volume1/Serien:/media/Serien:ro
-      # - /volume1/Musik:/media/Musik:ro
+      # Deine Medien (Beispiel: Ordner einer Synology). Alles, was rechts unter /media steht,
+      # kannst du in der App als Bibliothek auswählen. Mit Schreibrecht legt der Server seine
+      # Metadaten-Datei (couchowl.json) neben Filme und Serien und kann alte NFO-Dateien auf
+      # Knopfdruck entfernen; an Videos und Bildern ändert er nichts.
+      # Möglich ist auch „:ro“ am Ende der Zeile (nur lesen, z. B. /volume1/Filme:/media/Filme:ro):
+      # Dann bleiben die Angaben nur in der Datenbank.
+      - /volume1/Filme:/media/Filme
+      - /volume1/Serien:/media/Serien
+      # - /volume1/Musik:/media/Musik
     environment:
       - TZ=Europe/Berlin
-      # Läuft der Zugriff über den Reverse-Proxy der Synology (HTTPS), diese Zeile aktivieren:
+      # Läuft der Zugriff über einen Reverse-Proxy (HTTPS, z. B. den der Synology), diese Zeile aktivieren:
       # Dann zählen Anmeldesperre und Protokoll die echte Adresse statt die des Proxys.
       # - COUCHOWL_TRUSTED_PROXIES=172.16.0.0/12
       # Nur Geräte aus dem Heimnetz oder per VPN zulassen:
@@ -51,7 +53,7 @@ services:
     # devices:
     #   - /dev/dri:/dev/dri
     # group_add:
-    #   # Gruppe, der /dev/dri/renderD128 auf der NAS gehört (ls -n /dev/dri)
+    #   # Gruppe, der /dev/dri/renderD128 auf dem Rechner gehört (ls -n /dev/dri)
     #   - "937"
     # Härtung: Dateisystem nur lesbar, keine Sonderrechte.
     read_only: true

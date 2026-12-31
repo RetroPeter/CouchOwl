@@ -358,65 +358,89 @@ class _MatchDialogState extends State<MatchDialog> {
     final title = _title;
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(28, 24, 20, 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.titleIds.length > 1
-                      ? l.matchProgress(_index + 1, widget.titleIds.length)
-                      : l.matchOnline,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: skin.muted,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.titleIds.length > 1
+                          ? l.matchProgress(_index + 1, widget.titleIds.length)
+                          : l.matchOnline,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: skin.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      title?.title ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.5,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  title?.title ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.5,
+              ),
+              if (wide && _sources != null) ...[
+                for (final (source, name, on) in [
+                  ('tmdb', 'TMDB', _sources!['tmdb_key_set'] == true),
+                  ('omdb', 'OMDb', _sources!['omdb_key_set'] == true),
+                  (
+                    'tvdb',
+                    l.matchTvdbShows,
+                    _sources!['tvdb_key_set'] == true ||
+                        _sources!['tvdb_builtin'] == true,
                   ),
-                ),
+                  ('', l.matchLocalNfo, title?.hasNfo ?? false),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, top: 6),
+                    child: SourceChip(
+                      name,
+                      on: on,
+                      // Schlüssel hinterlegt, aber die Quelle lehnt ihn ab
+                      failed: on && _failedSources.contains(source),
+                    ),
+                  ),
+                const SizedBox(width: 12),
               ],
+              IconButton(
+                tooltip: l.close,
+                onPressed: () => Navigator.of(context).pop(_changed),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          // Wo der Titel liegt: Falsche Treffer aus NFO oder online fallen so auf
+          if (title?.folder case final folder?)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, right: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.folder_outlined, size: 16, color: skin.muted),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: SelectableText(
+                      folder,
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 13, color: skin.muted),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (wide && _sources != null) ...[
-            for (final (source, name, on) in [
-              ('tmdb', 'TMDB', _sources!['tmdb_key_set'] == true),
-              ('omdb', 'OMDb', _sources!['omdb_key_set'] == true),
-              (
-                'tvdb',
-                l.matchTvdbShows,
-                _sources!['tvdb_key_set'] == true ||
-                    _sources!['tvdb_builtin'] == true,
-              ),
-              ('', l.matchLocalNfo, title?.hasNfo ?? false),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(left: 6, top: 6),
-                child: SourceChip(
-                  name,
-                  on: on,
-                  // Schlüssel hinterlegt, aber die Quelle lehnt ihn ab
-                  failed: on && _failedSources.contains(source),
-                ),
-              ),
-            const SizedBox(width: 12),
-          ],
-          IconButton(
-            tooltip: l.close,
-            onPressed: () => Navigator.of(context).pop(_changed),
-            icon: const Icon(Icons.close),
-          ),
         ],
       ),
     );

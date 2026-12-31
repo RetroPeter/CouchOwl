@@ -18,6 +18,11 @@ pub async fn get_settings(
     Ok(Json(Settings::load(&state.db, id).await?))
 }
 
+/// Vorgaben für eine neue Bibliothek, bevor es sie gibt
+pub async fn default_settings(_: Admin) -> Json<Settings> {
+    Json(Settings::default())
+}
+
 pub async fn put_settings(
     State(state): State<AppState>,
     _: Admin,
@@ -67,7 +72,8 @@ pub struct Item {
     folder: String,
     library: String,
     has_poster: bool,
-    /// close, no_year, below_min, none; bei „Nie abgleichen“ leer
+    /// close, no_year, below_min, none; untried: nie automatisch versucht und ohne Angaben;
+    /// bei „Nie abgleichen“ leer
     reason: Option<String>,
     best: Option<Suggestion>,
     second: Option<Suggestion>,
@@ -84,6 +90,8 @@ pub struct Counts {
 pub struct Review {
     counts: Counts,
     items: Vec<Item>,
+    /// Alle offenen Titel (unsicher und nichts gefunden), für „Der Reihe nach abgleichen“
+    open: Vec<i64>,
 }
 
 type ItemRow = (
@@ -109,15 +117,20 @@ pub async fn review(
     _: Admin,
     Query(q): Query<ReviewQuery>,
 ) -> ApiResult<Json<Review>> {
-    let open = "t.matched_at IS NULL AND t.auto_never = 0 AND r.title_id IS NOT NULL";
+    // Offen ist, was nicht abgeglichen und nicht ausgenommen ist: was der automatische
+    // Abgleich nicht sicher zuordnen konnte, und Titel ohne Angaben, die er nie versucht hat
+    let open = "t.matched_at IS NULL AND t.auto_never = 0";
+    let unsure = format!("{open} AND r.reason IS NOT NULL AND r.reason != 'none'");
+    let none = format!("{open} AND (r.reason = 'none' OR (r.title_id IS NULL AND t.plot IS NULL))");
     let filter = match q.tab {
-        Tab::Unsure => format!("{open} AND r.reason != 'none'"),
-        Tab::None => format!("{open} AND r.reason = 'none'"),
+        Tab::Unsure => unsure.clone(),
+        Tab::None => none.clone(),
         Tab::Never => "t.auto_never != 0".to_owned(),
     };
     let rows: Vec<ItemRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT t.id, t.kind, t.title, t.year, t.folder, l.name,
-                (t.poster IS NOT NULL OR t.poster_dl IS NOT NULL), r.reason, r.best, r.second
+                (t.poster IS NOT NULL OR t.poster_dl IS NOT NULL),
+                COALESCE(r.reason, 'untried'), r.best, r.second
          {BASE} AND {filter} ORDER BY t.title COLLATE NOCASE LIMIT 2000"
     )))
     .bind(q.library)
@@ -145,13 +158,20 @@ pub async fn review(
         .collect();
     let (unsure, none, never): (i64, i64, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT
-           COALESCE(SUM({open} AND r.reason != 'none'), 0),
-           COALESCE(SUM({open} AND r.reason = 'none'), 0),
+           COALESCE(SUM({unsure}), 0),
+           COALESCE(SUM({none}), 0),
            COALESCE(SUM(t.auto_never != 0), 0)
          {BASE}"
     )))
     .bind(q.library)
     .fetch_one(&state.db)
+    .await?;
+    let open: Vec<i64> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT t.id {BASE} AND (({unsure}) OR ({none}))
+         ORDER BY COALESCE(t.sort_title, t.title) COLLATE NOCASE"
+    )))
+    .bind(q.library)
+    .fetch_all(&state.db)
     .await?;
     Ok(Json(Review {
         counts: Counts {
@@ -160,6 +180,7 @@ pub async fn review(
             never,
         },
         items,
+        open,
     }))
 }
 

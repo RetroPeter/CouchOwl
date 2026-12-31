@@ -102,7 +102,9 @@ async fn settings_review_and_never() {
     )
     .await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(v["counts"], json!({"unsure": 1, "none": 1, "never": 0}));
+    // „Dune“ hat der automatische Abgleich nie versucht, und es hat keine Angaben: auch offen
+    assert_eq!(v["counts"], json!({"unsure": 1, "none": 2, "never": 0}));
+    assert_eq!(v["open"], json!([3, 1, 2]));
     assert_eq!(v["items"][0]["title"], "Rostrot");
     assert_eq!(v["items"][0]["reason"], "close");
     assert_eq!(v["items"][0]["best"]["score"], 72);
@@ -114,7 +116,11 @@ async fn settings_review_and_never() {
         None,
     )
     .await;
-    assert_eq!(v["items"][0]["title"], "Urlaub");
+    assert_eq!(
+        (&v["items"][0]["title"], &v["items"][0]["reason"]),
+        (&json!("Dune"), &json!("untried"))
+    );
+    assert_eq!(v["items"][1]["title"], "Urlaub");
 
     // „Nie abgleichen“ nimmt den Titel aus der Liste, „Wieder abgleichen“ gibt ihn frei
     let (s, _) = call(
@@ -134,7 +140,7 @@ async fn settings_review_and_never() {
         None,
     )
     .await;
-    assert_eq!(v["counts"], json!({"unsure": 1, "none": 0, "never": 1}));
+    assert_eq!(v["counts"], json!({"unsure": 1, "none": 1, "never": 1}));
     assert_eq!(v["items"][0]["title"], "Urlaub");
     assert!(v["items"][0]["reason"].is_null());
     let (_, t) = call(&ctx, "GET", "/api/v1/titles/2", Some(&admin), None).await;

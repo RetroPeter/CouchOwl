@@ -1049,7 +1049,7 @@ class LEn extends L {
 
   @override
   String get reviewIntro =>
-      'Everything automatic matching couldn\'t assign with certainty ends up here. None of it was changed.';
+      'All titles not yet matched with confidence – from automatic matching and titles without any details. None of them were changed.';
 
   @override
   String get reviewUnsure => 'Uncertain';
@@ -1220,6 +1220,209 @@ class LEn extends L {
   @override
   String get libraryShowPosterHint =>
       'Shows the cover next to the box with title and plot.';
+
+  @override
+  String get userPasswordMissing => 'Please set a password.';
+
+  @override
+  String aboutCoffee(String name) {
+    return 'If you want to support the project, I’m happy about a coffee. $name stays free of charge and free software.';
+  }
+
+  @override
+  String get aboutLicence =>
+      'Free software under the GNU Affero General Public License, version 3.';
+
+  @override
+  String get aboutReport => 'Report a problem';
+
+  @override
+  String get aboutNotesTitle => 'Intended use and notes';
+
+  @override
+  String get aboutNote1Title => '1. What CouchOwl is for.';
+
+  @override
+  String get aboutNote1Text =>
+      'Your own movies, shows and music on your own server – to watch and listen in the app and in the browser.';
+
+  @override
+  String get aboutNote2Title => '2. Content.';
+
+  @override
+  String get aboutNote2Text =>
+      'Meant for your own media, lawfully acquired or created by you. Descriptions and images from TMDB, TheTVDB and OMDb belong to their rights holders and are for private use only.';
+
+  @override
+  String get aboutNote3Title => '3. Operation.';
+
+  @override
+  String get aboutNote3Text =>
+      'Meant for the home network or access via VPN. Anyone who exposes the server directly to the internet is responsible for securing and updating it.';
+
+  @override
+  String get aboutNote4Title => '4. Back up your data.';
+
+  @override
+  String get aboutNote4Text =>
+      'Regularly back up the server’s data folder (database, images, backups) to another drive as well. CouchOwl only reads the media folders; it needs write access there only for its own metadata files.';
+
+  @override
+  String get aboutNote5Title => '5. Open source.';
+
+  @override
+  String get aboutNote5Text =>
+      'Provided free of charge and outside of any business activity; the source code is public.';
+
+  @override
+  String get aboutNote6Title => '6. Contact.';
+
+  @override
+  String get aboutNote6Text =>
+      'Please report bugs and security issues via “Report a problem” on GitHub.';
+
+  @override
+  String get privacyTitle => 'Privacy';
+
+  @override
+  String get privacy1 =>
+      'The app only talks to your server, unencrypted over http only in the local network, otherwise only over https. It sends no data to the developer and contains no ads, no analytics and no crash reports.';
+
+  @override
+  String get privacy2 =>
+      'The device stores the sign-in in the system’s protected storage, settings, cached images and downloaded movies, episodes and music. Settings meant for all devices are stored with your account on the server.';
+
+  @override
+  String get privacyWeb =>
+      'In the browser, sign-in, settings and cached images are kept in your browser’s local storage. Everything else comes from your server; the browser loads nothing from other hosts. There are no cookies, no ads and no analytics.';
+
+  @override
+  String get privacy3 =>
+      'The server’s operator, usually you, is responsible for the data on the server. The server only sends requests to TMDB, TheTVDB and OMDb (a movie’s title, year or ID and your key) and downloads images from there.';
+
+  @override
+  String get privacy4 =>
+      'For every sign-in and every failed attempt, the server writes the user name and IP address to its log. The entries are kept as long as Docker keeps the container log.';
+
+  @override
+  String get imprintTitle => 'Legal notice';
+
+  @override
+  String get imprintProvider =>
+      'Provider of the software and responsible for the content';
+
+  @override
+  String get imprintCountry => 'Germany';
+
+  @override
+  String get logoInsteadOfTitle => 'Logo instead of title text';
+
+  @override
+  String get logoInsteadOfTitleHint =>
+      'If a movie or show has a logo, the title page shows it instead of the name. Without a logo, the text stays.';
+
+  @override
+  String get trailerViaYoutube =>
+      'Playback via YouTube (youtube-nocookie.com).';
+
+  @override
+  String get trailerViaYoutubeLoad =>
+      'Playback via YouTube (youtube-nocookie.com). Nothing is loaded until you press play.';
+
+  @override
+  String get trailerViaYoutubePhone =>
+      'Playback via YouTube. Rotate for full screen.';
+
+  @override
+  String get trailerOpenYoutube => 'Open on YouTube';
+
+  @override
+  String get trailerPlay => 'Play trailer';
+
+  @override
+  String get trailerBlockedTitle => 'This trailer may only play on YouTube';
+
+  @override
+  String get trailerBlockedText =>
+      'The uploader has blocked embedding in other apps.';
+
+  @override
+  String get trailerMissingTitle => 'This trailer can’t be played here';
+
+  @override
+  String get trailerMissingText =>
+      'YouTube reports that the video is unavailable.';
+
+  @override
+  String get trailersTitle => 'Trailers';
+
+  @override
+  String get trailersIntro =>
+      'What the “Trailer” button on the title page plays. Applies to all users. If a title has none of these, the button disappears.';
+
+  @override
+  String get trailersLocal => 'Local trailers';
+
+  @override
+  String get trailersLocalHint =>
+      'Videos in a “Trailer” or “Trailers” folder next to the movie, or files whose name ends in “-trailer” (e.g. “Alien (1979)-trailer.mkv”). A local trailer takes priority over YouTube.';
+
+  @override
+  String get trailersYoutube => 'YouTube trailers';
+
+  @override
+  String get trailersYoutubeHint =>
+      'The trailer from the metadata plays in YouTube’s embedded player (youtube-nocookie.com). Nothing is loaded until you press play.';
+
+  @override
+  String get subtitleAppOnly => 'Image subtitle file: app only';
+
+  @override
+  String multiFileLink(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count titles with several files',
+      one: '1 title with several files',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String multiFileTitle(String name) {
+    return 'Several files in “$name”';
+  }
+
+  @override
+  String get libraryCreateHint =>
+      'Everything here can be changed later under “Edit library”.';
+
+  @override
+  String get libraryCreateHintShort =>
+      'Can be changed later under “Edit library”.';
+
+  @override
+  String get libraryCreateAndScan => 'Create and scan';
+
+  @override
+  String get libraryDisplay => 'Display';
+
+  @override
+  String get reviewReasonUntried => 'Never matched, no details';
+
+  @override
+  String reviewOpenTitles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count open titles',
+      one: '1 open title',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewOneByOne => 'Match one by one';
 
   @override
   String get libraryAdd => 'Add library';
@@ -1469,7 +1672,7 @@ class LEn extends L {
   String get navMetadataSources => 'Metadata sources';
 
   @override
-  String get navMatching => 'Matching & locks';
+  String get navMatching => 'Metadata files';
 
   @override
   String get sectionServer => 'Server';
@@ -2113,20 +2316,6 @@ class LEn extends L {
   String get homeMusicHint => 'The newest albums, once there is music.';
 
   @override
-  String aboutIntro(String name) {
-    return '$name: self-hosted media server for movies, series and music.';
-  }
-
-  @override
-  String get aboutApp => 'App';
-
-  @override
-  String get aboutServer => 'Server';
-
-  @override
-  String get aboutLicense => 'License';
-
-  @override
   String get aboutSource => 'Source code';
 
   @override
@@ -2186,26 +2375,11 @@ class LEn extends L {
 
   @override
   String get matchingIntro =>
-      'Match titles online and maintain the metadata file. Locked fields are never changed by matching.';
-
-  @override
-  String matchOpenTitles(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count titles without metadata',
-      one: '1 title without metadata',
-      zero: 'All titles have metadata',
-    );
-    return '$_temp0';
-  }
+      'Maintain the own metadata file next to the media. Locked fields (lock under “Edit metadata”) are never changed by matching.';
 
   @override
   String get matchOpenHint =>
       'Review one by one: pick a result, tick fields, apply.';
-
-  @override
-  String get matchStart => 'Start matching';
 
   @override
   String get taskScan => 'Scan all libraries';

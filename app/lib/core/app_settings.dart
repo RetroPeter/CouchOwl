@@ -55,6 +55,7 @@ class AppSettings extends ChangeNotifier {
   static const _oledGlowKey = 'glow_strength_oled';
   static const _accentKey = 'accent';
   static const _titleColorKey = 'title_color';
+  static const _titleLogoKey = 'title_logo';
   static const _autoplayKey = 'autoplay_next';
   static const _audioKey = 'audio_language';
   static const _subtitleKey = 'subtitle_language';
@@ -110,6 +111,7 @@ class AppSettings extends ChangeNotifier {
     _oledGlowKey,
     _accentKey,
     _titleColorKey,
+    _titleLogoKey,
     _autoplayKey,
     _introKey,
     _creditsKey,
@@ -183,6 +185,9 @@ class AppSettings extends ChangeNotifier {
 
   /// Seiten eines Titels färben sich nach seinem Plakat
   bool get titleColor => _prefs.getBool(_titleColorKey) ?? true;
+
+  /// Logo statt Titelschrift auf der Titelseite, wenn der Titel eines hat
+  bool get titleLogo => _prefs.getBool(_titleLogoKey) ?? true;
 
   /// Nach einer Folge läuft die nächste von selbst
   bool get autoplayNext => _prefs.getBool(_autoplayKey) ?? true;
@@ -325,6 +330,7 @@ class AppSettings extends ChangeNotifier {
   bool get sameOnAllDevices => _prefs.getBool(_syncKey) ?? false;
 
   Future<void> setTitleColor(bool value) => _set(_titleColorKey, value);
+  Future<void> setTitleLogo(bool value) => _set(_titleLogoKey, value);
   Future<void> setGlow(double value) =>
       _set(appearance == Appearance.oled ? _oledGlowKey : _glowKey, value);
   Future<void> setAccent(int index) => _set(_accentKey, index);

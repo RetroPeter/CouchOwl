@@ -140,6 +140,10 @@ pub struct TitleDetail {
     auto_never: bool,
     /// Die Bibliothek zeigt das Cover auf der Titelseite
     show_poster: bool,
+    /// Der Knopf „Trailer“ darf den Trailer aus dem Netz (`trailer`) zeigen
+    youtube_trailers: bool,
+    /// Der Knopf darf Trailer-Dateien aus dem Ordner abspielen
+    local_trailers: bool,
     /// Nur für Admins: Ordner des Titels ab dem Medienordner, z. B. `Filme/Alien (1979)`
     #[serde(skip_serializing_if = "Option::is_none")]
     folder: Option<String>,
@@ -292,19 +296,41 @@ pub async fn get_one(
     .bind(id)
     .fetch_all(db)
     .await?;
+    let trailers = super::trailers::load(&state.db).await?;
     // Lose Filme tragen als Ordner den Pfad ihrer Datei
     let loose = rows.iter().any(|r| r.path == d.folder);
     let folder = user
         .is_admin
         .then(|| shown_folder(&d.library_path, &d.folder, loose));
+    // Untertitel als eigene Dateien hängen hinter den Spuren der Datei
+    let videos: Vec<_> = rows
+        .iter()
+        .map(|r| state.cfg.media_dir.join(&d.library_path).join(&r.path))
+        .collect();
+    let externals = tokio::task::spawn_blocking(move || {
+        videos
+            .iter()
+            .map(|v| crate::subs::find(v))
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|_| ApiError::INTERNAL)?;
     let mut files = Vec::new();
     let mut by_episode = std::collections::HashMap::<i64, Vec<File>>::new();
-    for row in rows {
+    for (row, externals) in rows.into_iter().zip(externals) {
+        let media = row
+            .probe
+            .and_then(|p| serde_json::from_str::<MediaInfo>(&p).ok())
+            .map(|mut m| {
+                m.subtitles
+                    .extend(externals.iter().map(crate::subs::External::as_subtitle));
+                m
+            });
         let file = File {
             id: row.id,
             name: row.path.rsplit('/').next().unwrap_or(&row.path).to_owned(),
             size: row.size,
-            media: row.probe.and_then(|p| serde_json::from_str(&p).ok()),
+            media,
             position_s: row.position_s,
             seen: row.seen,
             intro: row.intro_start.zip(row.intro_end).map(|(a, b)| [a, b]),
@@ -399,6 +425,8 @@ pub async fn get_one(
         auto_never: d.auto_never,
         folder,
         show_poster: d.show_poster,
+        youtube_trailers: trailers.youtube,
+        local_trailers: trailers.local,
         original_title: d.original_title,
         plot: d.plot,
         tagline: d.tagline,
@@ -435,7 +463,11 @@ pub async fn serve(
     serve_file(state.cfg.media_dir.join(library).join(path), req, cache).await
 }
 
-async fn serve_file(file: PathBuf, req: Request, cache: &'static str) -> ApiResult<Response> {
+pub(crate) async fn serve_file(
+    file: PathBuf,
+    req: Request,
+    cache: &'static str,
+) -> ApiResult<Response> {
     let missing = || ApiError::not_found("not_found");
     // Große Stücke: Bei einem 4K-Film mit 60 Mbit/s wären es mit der Vorgabe (64 KB) über
     // hundert Schreibvorgänge je Sekunde, die auf einer schwachen NAS Rechenzeit kosten

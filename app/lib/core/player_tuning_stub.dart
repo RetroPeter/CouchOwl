@@ -9,6 +9,9 @@ Future<void> tunePlayer(
   int? diskBytes,
 }) async {}
 
+/// Im Browser lädt der Abspielkern keine Untertitel-Dateien.
+Future<void> subtitleDelay(Player player, Duration delay) async {}
+
 /// Im Browser verrät der Abspielkern das nicht.
 Future<PlayerStats> playerStats(Player player) async => noStats;
 

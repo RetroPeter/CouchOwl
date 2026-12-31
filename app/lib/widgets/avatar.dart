@@ -4,6 +4,8 @@ import 'api_image.dart';
 
 /// Bilder aus der Auswahl für das Kontobild: Name wie auf dem Server
 /// (`own_images::PRESETS`), Tier und Grundfarbe.
+/// Ein neues Tier braucht sein Zeichen auch in `assets/fonts/AvatarEmoji.ttf`
+/// (Auszug aus Noto Color Emoji, mit `pyftsubset --unicodes=…` neu erzeugen).
 const avatarPresets = <String, (String, Color)>{
   'owl': ('🦉', Color(0xFF3B5B8C)),
   'fox': ('🦊', Color(0xFF8C3B3B)),
@@ -52,7 +54,10 @@ class AvatarFace extends StatelessWidget {
     return ColoredBox(
       color: preset.$2,
       child: Center(
-        child: Text(preset.$1, style: TextStyle(fontSize: size * .45)),
+        child: Text(
+          preset.$1,
+          style: TextStyle(fontFamily: 'AvatarEmoji', fontSize: size * .45),
+        ),
       ),
     );
   }

@@ -135,6 +135,12 @@ class _PlayerPageState extends State<PlayerPage> {
   int? _audio;
   int? _burn;
 
+  /// In den Apps: VobSub-Datei (Nummer unter den Untertiteln), die der Abspielkern geladen hat
+  int? _image;
+
+  /// Karte der laufenden Datei; die VobSub-Datei holt der Abspielkern damit selbst
+  String _ticket = '';
+
   /// Die Datei läuft wirklich; davor gilt eine Meldung des Abspielkerns als Fehlstart
   bool _started = false;
   bool? _serverConverts;
@@ -382,6 +388,8 @@ class _PlayerPageState extends State<PlayerPage> {
         _autoSkipped.clear();
         _position = _duration = _buffer = Duration.zero;
         _audio = _burn = _keep = null;
+        _image = null;
+        unawaited(subtitleDelay(_player, Duration.zero));
         unawaited(_texts.choose(file.apiPath, null));
         // In den Apps zählt die Tonspur nur, falls der Server umwandelt: Dann schickt er
         // nur diese eine mit (vorgewählt, sonst in der bevorzugten Sprache)
@@ -396,6 +404,8 @@ class _PlayerPageState extends State<PlayerPage> {
           _audio = request.audio;
           switch ((request.subtitle, file.media?.imageSubtitles)) {
             case (final n?, final image?) when n >= 0 && n < image.length:
+              // Bilduntertitel als eigene Datei gibt es im Browser nicht
+              if (image[n] && file.media!.externalSubtitles[n]) break;
               if (image[n]) {
                 _burn = n;
               } else {
@@ -416,6 +426,7 @@ class _PlayerPageState extends State<PlayerPage> {
           ? ''
           : (await _api.post<Json>('${file.apiPath}/ticket'))['ticket']
                 as String;
+      _ticket = ticket;
       if (local == null) _serverConverts ??= await _converts();
       if (!mounted) return;
       // Ein Sprung zu einem Kapitel gilt nur für die erste Datei des Auftrags
@@ -468,6 +479,8 @@ class _PlayerPageState extends State<PlayerPage> {
         ),
         play: play,
       );
+      // Ein neuer Datenstrom kennt die Datei nicht mehr: neu laden, passend verschoben
+      if (_image case final n?) unawaited(_loadImage(n));
       if (plan.silent && mounted) {
         ScaffoldMessenger.of(
           context,
@@ -552,6 +565,19 @@ class _PlayerPageState extends State<PlayerPage> {
             .where((t) => speaks(t.language, settings.audioLanguage))
             .firstOrNull,
     };
+    // Vorgewählt eine eigene Datei: Text legt die App darüber, VobSub lädt der Kern
+    final media = _item.file.media;
+    if (request?.subtitle case final n?
+        when n >= 0 && (media?.externalSubtitles.elementAtOrNull(n) ?? false)) {
+      if (audio != null) _player.setAudioTrack(audio);
+      if (media!.imageSubtitles[n]) {
+        unawaited(_loadImage(n));
+      } else {
+        _player.setSubtitleTrack(SubtitleTrack.no());
+        _chooseText(n);
+      }
+      return;
+    }
     final subtitle = switch (request?.subtitle) {
       PlaybackChoice.noSubtitle => SubtitleTrack.no(),
       final n? => byNumber(_tracks.subtitle, n, (t) => t.id),
@@ -773,10 +799,35 @@ class _PlayerPageState extends State<PlayerPage> {
       },
       text: _texts.index,
       onText: _chooseText,
+      image: _image,
+      onImage: (n) {
+        if (n != null) {
+          unawaited(_loadImage(n));
+        } else if (_image != null) {
+          // Die Verschiebung gälte sonst auch für die Spuren im Datenstrom
+          _image = null;
+          unawaited(subtitleDelay(_player, Duration.zero));
+        }
+      },
     ),
   );
 
-  /// Textuntertitel im Browser; scheitert das Laden, sagt der Player es.
+  /// VobSub-Datei [n] in den Abspielkern laden. Der Player holt die `.sub` daneben selbst;
+  /// die Karte steht deshalb in der Adresse.
+  Future<void> _loadImage(int n) async {
+    _image = n;
+    final file = _item.file;
+    await subtitleDelay(_player, -_offset);
+    await _player.setSubtitleTrack(
+      SubtitleTrack.uri(
+        '${_api.baseUrl}${file.apiPath}/subtitles/$n/sub.idx?ticket=$_ticket',
+        title: externalTrackTitle,
+      ),
+    );
+  }
+
+  /// Textuntertitel im Browser und eigene Textdateien in den Apps; scheitert das Laden,
+  /// sagt der Player es.
   void _chooseText(int? n) {
     _texts.choose(_item.file.apiPath, n).catchError((Object e) {
       if (mounted) say(context, errorText(context, e));

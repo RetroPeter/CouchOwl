@@ -186,6 +186,28 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
               style: TextStyle(fontSize: 15, color: skin.muted),
             ),
             const SizedBox(height: 26),
+            // AP-1: alles Offene der Reihe nach, wie früher „Abgleich starten“
+            if (((data?['open'] as List?) ?? const []).cast<int>()
+                case final open when open.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: SettingCard(
+                  children: [
+                    SettingLine(
+                      l.reviewOpenTitles(open.length),
+                      l.matchOpenHint,
+                      last: true,
+                      control: FilledButton(
+                        onPressed: () async {
+                          await openMatch(context, open);
+                          if (mounted) await _load();
+                        },
+                        child: Text(l.reviewOneByOne),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (libraries.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -280,6 +302,7 @@ String _reason(BuildContext context, Json item) {
     'no_year' => l.reviewReasonNoYear,
     'below_min' => l.reviewReasonBelowMin,
     'none' => l.reviewReasonNone,
+    'untried' => l.reviewReasonUntried,
     _ => '',
   };
 }

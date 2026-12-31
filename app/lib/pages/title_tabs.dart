@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/side_column.dart';
 import '../core/media.dart';
 import '../core/playback.dart';
 import '../core/texts.dart';
@@ -108,6 +109,7 @@ class _TitleTabsState extends State<TitleTabs> {
     final chapters = file?.media?.chapters ?? const <Chapter>[];
     final labels = [l.tabOverview, l.tabCast, l.tabChapters, l.tabExtras];
     // Kapitel und Extras erscheinen nur, wenn es welche gibt
+    Widget clear(Widget child) => SideRoom.clear(context, child);
     final tabs = [
       0,
       1,
@@ -117,69 +119,79 @@ class _TitleTabsState extends State<TitleTabs> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: PillTabs(
-            labels: [for (final i in tabs) labels[i]],
-            selected: tabs.indexOf(_tab),
-            onSelect: (n) => setState(() => _tab = tabs[n]),
+        clear(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: PillTabs(
+              labels: [for (final i in tabs) labels[i]],
+              selected: tabs.indexOf(_tab),
+              onSelect: (n) => setState(() => _tab = tabs[n]),
+            ),
           ),
         ),
         const SizedBox(height: 28),
         ...switch (_tab) {
-          1 when title.people.isEmpty => [const NoCast()],
+          1 when title.people.isEmpty => [clear(const NoCast())],
           1 => [
-            _People(
-              title,
-              selected: _person,
-              selectedKey: _tileKey,
-              onTap: (person) {
-                _toggle(person);
-                _measurePointer();
-              },
+            clear(
+              _People(
+                title,
+                selected: _person,
+                selectedKey: _tileKey,
+                onTap: (person) {
+                  _toggle(person);
+                  _measurePointer();
+                },
+              ),
             ),
             if (_person case final person?)
-              KeyedSubtree(
-                key: _panelKey,
-                child: _panel(person, pointer: _tabPointer),
+              SideAware(
+                child: KeyedSubtree(
+                  key: _panelKey,
+                  child: _panel(person, pointer: _tabPointer),
+                ),
               ),
           ],
           2 => [
             for (final (i, chapter) in chapters.indexed)
-              _Entry(
-                leading: '${i + 1}',
-                title: chapter.title ?? l.chapterNumber(i + 1),
-                trailing: clock(chapter.startS),
-                onTap: () => widget.actions.open(
-                  PlayRequest(
-                    title: title.title,
-                    plot: title.plot,
-                    color: title.color,
-                    items: [PlayItem(file!)],
-                    startAt: Duration(
-                      milliseconds: (chapter.startS * 1000).round(),
+              clear(
+                _Entry(
+                  leading: '${i + 1}',
+                  title: chapter.title ?? l.chapterNumber(i + 1),
+                  trailing: clock(chapter.startS),
+                  onTap: () => widget.actions.open(
+                    PlayRequest(
+                      title: title.title,
+                      plot: title.plot,
+                      color: title.color,
+                      items: [PlayItem(file!)],
+                      startAt: Duration(
+                        milliseconds: (chapter.startS * 1000).round(),
+                      ),
                     ),
                   ),
                 ),
               ),
           ],
-          3 => [ExtrasList(title, actions: widget.actions)],
+          3 => [clear(ExtrasList(title, actions: widget.actions))],
           _ => [
             // Oben im Kopf steht der Text gekürzt; hier ganz
             if (title.plot case final plot?) ...[
-              RowHeading(l.plotHeading),
+              clear(RowHeading(l.plotHeading)),
               const SizedBox(height: 10),
-              Text(
-                plot,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.6,
-                  color: context.skin.body,
+              clear(
+                Text(
+                  plot,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.6,
+                    color: context.skin.body,
+                  ),
                 ),
               ),
               const SizedBox(height: 28),
             ],
-            RowHeading(l.tabCast),
+            clear(RowHeading(l.tabCast)),
             const SizedBox(height: 14),
             CastSection(
               title,
@@ -187,7 +199,7 @@ class _TitleTabsState extends State<TitleTabs> {
               onAll: () => setState(() => _tab = 1),
             ),
             const SizedBox(height: 28),
-            SimilarRow(title, library: widget.library),
+            SideAware(child: SimilarRow(title, library: widget.library)),
           ],
         },
       ],
@@ -462,23 +474,28 @@ class _CastSectionState extends State<CastSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _CastGrid(
-          cast,
-          selected: _person,
-          selectedKey: _tileKey,
-          onTap: _toggle,
-          rows: _all ? null : 2,
-          onAll: widget.onAll ?? () => setState(() => _all = true),
+        SideRoom.clear(
+          context,
+          _CastGrid(
+            cast,
+            selected: _person,
+            selectedKey: _tileKey,
+            onTap: _toggle,
+            rows: _all ? null : 2,
+            onAll: widget.onAll ?? () => setState(() => _all = true),
+          ),
         ),
         if (_person case final person? when cast.contains(person))
-          KeyedSubtree(
-            key: _panelKey,
-            child: PointedPersonPanel(
-              person,
-              pointer: _pointer,
-              titleId: widget.title.id,
-              library: widget.library,
-              onClose: () => setState(() => _person = null),
+          SideAware(
+            child: KeyedSubtree(
+              key: _panelKey,
+              child: PointedPersonPanel(
+                person,
+                pointer: _pointer,
+                titleId: widget.title.id,
+                library: widget.library,
+                onClose: () => setState(() => _person = null),
+              ),
             ),
           ),
       ],

@@ -27,6 +27,9 @@ String _trackName(
   };
 }
 
+/// Titel, unter dem eine VobSub-Datei im Abspielkern steht; so taucht sie nicht doppelt auf.
+const externalTrackTitle = 'CouchOwl-Datei';
+
 /// Wählt eine Spur und schließt die Fläche.
 void _pick(BuildContext context, VoidCallback change) {
   Navigator.of(context).pop();
@@ -90,6 +93,8 @@ Future<void> showSubtitlePanel(
   required void Function(int? index) onBurn,
   required int? text,
   required void Function(int? index) onText,
+  required int? image,
+  required void Function(int? index) onImage,
 }) => showPlayerPanel(
   context,
   (context) => StreamBuilder(
@@ -97,8 +102,18 @@ Future<void> showSubtitlePanel(
     builder: (context, _) {
       final l = context.l;
       final current = player.state.track;
-      // „Automatisch“ führt media_kit als eigenen Eintrag
-      final choices = tracks.subtitle.where((t) => t.id != 'auto').toList();
+      // „Automatisch“ führt media_kit als eigenen Eintrag; eine geladene VobSub-Datei steht
+      // unten bei den Dateien
+      final choices = tracks.subtitle
+          .where((t) => t.id != 'auto' && t.title != externalTrackTitle)
+          .toList();
+      final external = media?.externalSubtitles ?? const <bool>[];
+      // Eigene Dateien: Text legt die App selbst über das Bild, VobSub lädt der Abspielkern
+      final files = [
+        for (final (i, name)
+            in media?.subtitles.indexed ?? const <(int, String)>[])
+          if (external[i]) (i, name, media!.imageSubtitles[i]),
+      ];
       return PlayerPanel(
         title: l.mediaSubtitles,
         children: [
@@ -111,29 +126,56 @@ Future<void> showSubtitlePanel(
                 if (burn != null) onBurn(null);
               }),
             ),
-            // Textuntertitel liefert der Server als WebVTT, Bilduntertitel brennt er ein
+            // Textuntertitel liefert der Server als WebVTT, Bilduntertitel brennt er ein.
+            // Bilduntertitel als eigene Datei kann er nicht einbrennen: nur in der App.
             if (converts)
               for (final (i, name) in media!.subtitles.indexed)
-                PlayerOption(
-                  title: name,
-                  selected: media.imageSubtitles[i] ? burn == i : text == i,
-                  onTap: () => _pick(context, () {
-                    if (media.imageSubtitles[i]) {
-                      onText(null);
-                      onBurn(i);
-                    } else {
-                      onText(i);
-                      if (burn != null) onBurn(null);
-                    }
-                  }),
-                ),
-          ] else
+                if (media.imageSubtitles[i] && external[i])
+                  PlayerOption(title: name, subtitle: context.l.subtitleAppOnly)
+                else
+                  PlayerOption(
+                    title: name,
+                    selected: media.imageSubtitles[i] ? burn == i : text == i,
+                    onTap: () => _pick(context, () {
+                      if (media.imageSubtitles[i]) {
+                        onText(null);
+                        onBurn(i);
+                      } else {
+                        onText(i);
+                        if (burn != null) onBurn(null);
+                      }
+                    }),
+                  ),
+          ] else ...[
             for (final (i, t) in choices.indexed)
               PlayerOption(
                 title: _trackName(context, t.id, t.title, t.language, i),
-                selected: current.subtitle.id == t.id,
-                onTap: () => _pick(context, () => player.setSubtitleTrack(t)),
+                selected:
+                    text == null &&
+                    image == null &&
+                    current.subtitle.id == t.id,
+                onTap: () => _pick(context, () {
+                  onText(null);
+                  onImage(null);
+                  player.setSubtitleTrack(t);
+                }),
               ),
+            for (final (i, name, isImage) in files)
+              PlayerOption(
+                title: name,
+                selected: isImage ? image == i : text == i,
+                onTap: () => _pick(context, () {
+                  if (isImage) {
+                    onText(null);
+                    onImage(i);
+                  } else {
+                    onImage(null);
+                    player.setSubtitleTrack(SubtitleTrack.no());
+                    onText(i);
+                  }
+                }),
+              ),
+          ],
         ],
       );
     },

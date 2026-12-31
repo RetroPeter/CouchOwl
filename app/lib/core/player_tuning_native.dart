@@ -117,3 +117,11 @@ const PlayerStats noStats = (
   decoder: null,
   dropped: null,
 );
+
+/// Verschiebt Untertitel aus einer eigenen Datei: Ein umgewandelter Datenstrom beginnt bei
+/// null, die Datei zählt ab Filmbeginn.
+Future<void> subtitleDelay(Player player, Duration delay) async {
+  if (player.platform case final NativePlayer native) {
+    await native.setProperty('sub-delay', '${delay.inMilliseconds / 1000}');
+  }
+}

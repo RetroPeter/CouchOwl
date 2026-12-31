@@ -14,6 +14,7 @@ pub mod scan;
 pub mod segments;
 pub mod sidecar;
 pub mod state;
+pub mod subs;
 pub mod throttle;
 pub mod thumbs;
 pub mod transcode;
@@ -26,7 +27,7 @@ use axum::routing::{delete, patch};
 use axum::routing::{get, post, put};
 use routes::{
     backups, libraries, login_page, metadata, own_images, playback, search, system, tasks, titles,
-    users,
+    trailers, users,
 };
 use tower_http::set_header::SetResponseHeaderLayer;
 
@@ -89,11 +90,16 @@ pub fn app(state: state::AppState) -> Router {
         )
         .route("/libraries/{id}/scan", post(libraries::scan))
         .route("/libraries/{id}/skipped", get(libraries::skipped))
+        .route("/libraries/{id}/multi-file", get(libraries::multi_file))
         .route(
             "/libraries/{id}/auto-match",
             get(routes::auto_match::get_settings).put(routes::auto_match::put_settings),
         )
         .route("/auto-match/review", get(routes::auto_match::review))
+        .route(
+            "/auto-match/defaults",
+            get(routes::auto_match::default_settings),
+        )
         .route(
             "/auto-match/review/{title}/accept",
             post(routes::auto_match::accept),
@@ -119,6 +125,10 @@ pub fn app(state: state::AppState) -> Router {
             get(metadata::get_sources).put(metadata::put_sources),
         )
         .route("/settings/metadata/test", post(metadata::test_sources))
+        .route(
+            "/settings/trailers",
+            get(trailers::get_settings).put(trailers::put_settings),
+        )
         .route("/meta/image", get(metadata::remote_image))
         .route("/images/{name}", get(metadata::stored_image))
         .route("/maintenance/nfo", get(metadata::nfo_preview))
@@ -169,6 +179,10 @@ pub fn app(state: state::AppState) -> Router {
         .route(
             "/files/{id}/subtitles/{n}",
             get(routes::transcode::subtitle),
+        )
+        .route(
+            "/files/{id}/subtitles/{n}/{name}",
+            get(routes::transcode::subtitle_file),
         )
         .route("/files/{id}/ticket", post(playback::ticket))
         .route("/files/{id}/progress", put(playback::put_progress))

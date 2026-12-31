@@ -531,11 +531,19 @@ class _PicturesDialogState extends State<PicturesDialog> {
                       width: 1,
                       color: skin.text.withValues(alpha: .08),
                     ),
+                    // Bei wenig Höhe (Browser) scrollt die Spalte, sonst stehen die Knöpfe unten
                     SizedBox(
                       width: 330,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-                        child: choice,
+                      child: CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+                            sliver: SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: choice,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

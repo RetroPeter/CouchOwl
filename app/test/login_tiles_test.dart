@@ -349,9 +349,11 @@ void main() {
     await tester.tap(find.text('Rostrot').first);
     await settle(tester);
     await settle(tester);
-    for (final label in ['Trailer', 'Merken', 'Gesehen', 'Bearbeiten']) {
+    for (final label in ['Merken', 'Gesehen', 'Bearbeiten']) {
       expect(find.text(label), findsOneWidget);
     }
+    // Der Film hat keinen Trailer: kein Knopf dafür
+    expect(find.text('Trailer'), findsNothing);
     expect(find.text('4K HDR10 · Deutsch · EAC3 5.1 · UT aus'), findsOneWidget);
     expect(
       HSLColor.fromColor(

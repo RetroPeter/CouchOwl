@@ -326,6 +326,37 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   Ordner um die Datei.
 - **Aufgaben:** `enrich` entfällt; der automatische Abgleich übernimmt Titel mit Nummer.
 
+## Seit 0.1.4
+
+- **Trailer (`routes/trailers.rs`):** `settings` `trailers` = `{youtube, local}`, beides von Haus
+  aus aus, `GET/PUT /settings/trailers` (nur Admin). Die Titelseite bekommt `youtube_trailers`
+  und `local_trailers`. Die App nimmt zuerst einen lokalen Trailer (Extra der Art `trailer`),
+  sonst `trailer`: YouTube-Adressen laufen im eigenen Fenster (`trailer_sheet.dart`), erst auf
+  Tipp geladen; Apps über `webview_flutter` mit der IFrame-API, Browser über ein iframe
+  (`youtube_frame_*.dart`, CSP `frame-src https://www.youtube-nocookie.com`). Fehler 101, 150,
+  152 und 153 heißen „Einbetten gesperrt“ (TR-3). Andere Adressen öffnen sich wie bisher
+  außerhalb der App. Ohne erlaubten Trailer fehlt der Knopf.
+- **Untertitel als Dateien (`subs.rs`):** bei jeder Anfrage neu gelesen, sortiert nach Pfad.
+  Neben dem Video zählen Dateien, deren Name wie das Video beginnt; in `Subs`/`Subtitles`/
+  `Untertitel` alles, wenn nur ein Video im Ordner liegt, sonst nur passende Namen, dazu
+  `Subs/<Folge>/`. Sprache aus dem Namen (`de`, `ger`, `german` …) oder je `id:`-Zeile der
+  `.idx` (eine Spur je Sprache), `forced` und `sdh`/`cc`/`hi` aus dem Namen. Sie hängen als
+  `external: true` hinter den Spuren der Datei in `media.subtitles`. Text: WebVTT über
+  `/files/<id>/subtitles/<n>`, die App legt ihn selbst über das Bild. VobSub nur in den Apps:
+  `/files/<id>/subtitles/<n>/sub.idx` (nur die gewählte Spur) und `…/sub.sub`; mpv holt die
+  `.sub` selbst, die Karte steht deshalb als `?ticket=` in der Adresse. Bei umgewandeltem
+  Strom verschiebt `sub-delay` die Datei um den Startpunkt. Heruntergeladene Filme haben sie
+  offline nicht.
+- **Logo statt Titelschrift:** Einstellung je Konto `title_logo` (wandert mit), Vorgabe an.
+- **Bibliotheken:** `POST /libraries` nimmt `show_poster` und `auto_match` gleich mit,
+  `GET /auto-match/defaults` liefert die Vorgaben. `multi_file` zählt Filme mit mehreren
+  Dateien, `GET /libraries/{id}/multi-file` listet sie.
+- **Abgleich prüfen:** „Nichts gefunden“ enthält auch Titel ohne Beschreibung, die der
+  automatische Abgleich nie versucht hat (`reason` `untried`); `open` nennt alle offenen
+  Titel für „Der Reihe nach abgleichen“. „Abgleich & Schlösser“ heißt „Metadaten-Dateien“.
+- **Über:** Aufbau wie bei den anderen Programmen von RetroPeter (Zweckbestimmung,
+  Datenschutz, Impressum), `about_panel.dart`.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert
@@ -378,3 +409,5 @@ lässt sich nach der ersten Veröffentlichung nicht mehr ändern.
 ## Lizenz
 
 AGPL-3.0. Schrift Manrope: SIL Open Font License (`app/assets/licenses/Manrope-OFL.txt`).
+Emojis der Kontobilder: Auszug aus Noto Color Emoji, SIL Open Font License
+(`app/assets/licenses/NotoColorEmoji-OFL.txt`).

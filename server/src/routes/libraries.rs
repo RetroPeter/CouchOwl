@@ -21,16 +21,20 @@ pub struct Library {
     scan: ScanReport,
     /// Cover auf der Titelseite zeigen
     show_poster: bool,
+    /// Filme mit mehr als einer Datei (Fassungen); erklärt, warum es mehr Dateien als Titel gibt
+    multi_file: i64,
 }
 
-type Row = (i64, String, String, String, String, bool, i64);
+type Row = (i64, String, String, String, String, bool, i64, i64);
 
 const SELECT: &str = "SELECT l.id, l.name, l.kind, l.path, l.scan, l.show_poster != 0,
     (SELECT COUNT(*) FROM titles t WHERE t.library_id = l.id AND t.missing_since IS NULL)
-    + (SELECT COUNT(*) FROM albums a WHERE a.library_id = l.id)
+    + (SELECT COUNT(*) FROM albums a WHERE a.library_id = l.id),
+    (SELECT COUNT(*) FROM titles t WHERE t.library_id = l.id AND t.kind = 'movie'
+        AND t.missing_since IS NULL AND (SELECT COUNT(*) FROM files f WHERE f.title_id = t.id) > 1)
     FROM libraries l";
 
-fn library((id, name, kind, path, scan, show_poster, titles): Row) -> Library {
+fn library((id, name, kind, path, scan, show_poster, titles, multi_file): Row) -> Library {
     Library {
         id,
         name,
@@ -38,6 +42,7 @@ fn library((id, name, kind, path, scan, show_poster, titles): Row) -> Library {
         path,
         titles,
         show_poster,
+        multi_file,
         scan: serde_json::from_str(&scan).unwrap_or_default(),
     }
 }
@@ -60,9 +65,18 @@ pub struct NewLibrary {
     name: String,
     kind: String,
     path: String,
+    /// Cover auf der Titelseite; ohne Angabe an
+    #[serde(default = "yes")]
+    show_poster: bool,
+    /// Automatischer Abgleich; ohne Angabe die Vorgaben. Gilt schon für das erste Einlesen.
+    auto_match: Option<crate::meta::auto::Settings>,
 }
 
-/// Legt die Bibliothek an und liest sie im Hintergrund ein.
+fn yes() -> bool {
+    true
+}
+
+/// Legt die Bibliothek mit ihren Einstellungen an und liest sie im Hintergrund ein.
 pub async fn create(
     State(state): State<AppState>,
     _: Admin,
@@ -80,14 +94,22 @@ pub async fn create(
     if path.is_empty() || library::resolve(&state.cfg.media_dir, path).is_none() {
         return Err(ApiError::bad_request("invalid_path"));
     }
+    let auto_match = match &new.auto_match {
+        Some(s) if !s.valid() => return Err(ApiError::bad_request("invalid_setting")),
+        Some(s) => Some(serde_json::to_string(s).map_err(|_| ApiError::INTERNAL)?),
+        None => None,
+    };
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO libraries (name, kind, path, created_at) VALUES (?, ?, ?, ?)
+        "INSERT INTO libraries (name, kind, path, created_at, show_poster, auto_match)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(path) DO NOTHING RETURNING id",
     )
     .bind(name)
     .bind(&new.kind)
     .bind(path)
     .bind(now())
+    .bind(new.show_poster)
+    .bind(auto_match)
     .fetch_optional(&state.db)
     .await?
     .ok_or(ApiError::new(StatusCode::CONFLICT, "already_exists"))?;
@@ -116,6 +138,39 @@ pub async fn skipped(
             .await?;
     let (list,) = row.ok_or(ApiError::not_found("not_found"))?;
     Ok(Json(list.map(|l| l.0).unwrap_or_default()))
+}
+
+/// Filme mit mehreren Dateien, mit deren Namen
+pub async fn multi_file(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Vec<serde_json::Value>>> {
+    // Die Dateien als ein Feld, durch Zeilenumbruch getrennt
+    let rows: Vec<(i64, String, Option<i64>, String)> = sqlx::query_as(
+        "SELECT t.id, t.title, t.year,
+                (SELECT group_concat(name, char(10)) FROM
+                    (SELECT f.path AS name FROM files f WHERE f.title_id = t.id ORDER BY f.path))
+                AS names
+         FROM titles t
+         WHERE t.library_id = ? AND t.kind = 'movie' AND t.missing_since IS NULL
+           AND (SELECT COUNT(*) FROM files f WHERE f.title_id = t.id) > 1
+         ORDER BY COALESCE(t.sort_title, t.title) COLLATE NOCASE",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await?;
+    Ok(Json(
+        rows.into_iter()
+            .map(|(id, title, year, paths)| {
+                let files: Vec<&str> = paths
+                    .lines()
+                    .map(|p| p.rsplit('/').next().unwrap_or(p))
+                    .collect();
+                serde_json::json!({"id": id, "title": title, "year": year, "files": files})
+            })
+            .collect(),
+    ))
 }
 
 /// Entfernt die Bibliothek aus dem Server. Die Dateien auf der Platte bleiben.

@@ -15,13 +15,13 @@
 
 **CouchOwl** besteht aus zwei Teilen:
 
-- **CouchOwl Server** (`server/`): läuft auf deiner NAS oder deinem Server, liest deine Film- und
+- **CouchOwl Server** (`server/`): läuft als Docker-Container auf deiner NAS oder deinem Server, liest deine Film- und
   Serienordner ein und liefert die Dateien aus. Dazu kommen Benutzer und eine **Weboberfläche**
   im Browser. Geschrieben in Rust, ein einziges Programm mit SQLite.
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.1.3). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.1.4). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -48,7 +48,9 @@
   Originaltitel, Laufzeit oder Staffeln). Mindestwert, Vorsprung, Quellen und die Felder, die
   übernommen werden, stellst du je Bibliothek ein. Gefüllt werden nur leere Felder; von Hand
   geänderte oder gesperrte Felder und schon abgeglichene Titel bleiben unberührt. Was nicht
-  sicher ist, landet in „Abgleich prüfen“ mit dem besten Vorschlag.
+  sicher ist, landet in „Abgleich prüfen“ mit dem besten Vorschlag, ebenso Titel ohne Angaben.
+  Dort lässt sich alles Offene der Reihe nach abgleichen; das Fenster zeigt dabei den Ordner
+  des Titels, damit falsche Treffer auffallen.
 - **Bearbeiten und sperren:** Angaben von Hand ändern. Ein gesperrtes Feld ändert kein Abgleich
   mehr. Ein Sortiertitel (auch `<sorttitle>` aus der NFO) bestimmt die Reihenfolge in der
   Bibliothek, etwa „American Pie 1“; ohne ihn gilt der Name.
@@ -63,19 +65,26 @@
   Hintergrund weiter, mit Bedienung auf dem Sperrbildschirm und im Kontrollzentrum (auf iPhone
   und iPad ohne OGG und Opus). Ein X an der Musikleiste beendet die Musik.
 - **Suche über alles:** Filme, Serien, Folgen, Personen, Alben und Stücke.
-- **Trailer, Kapitel und Extras:** Trailer neben dem Film oder aus dem Netz, Sprung zu einem
-  Kapitel, Zusatzmaterial aus den üblichen Ordnern (`Trailers`, `Featurettes` …).
+- **Trailer, Kapitel und Extras:** Trailer aus dem Ordner `Trailer`/`Trailers` oder als Datei
+  `…-trailer` neben dem Film, sonst der Trailer aus dem Netz im eingebetteten Player von
+  YouTube (youtube-nocookie.com, geladen erst beim Abspielen). Beides schaltet der Verwalter
+  unter *Einstellungen › Trailer* ein; von Haus aus ist beides aus. Sprung zu einem Kapitel,
+  Zusatzmaterial aus den üblichen Ordnern (`Trailers`, `Featurettes` …).
 - **Abspielen:** Kann das Gerät die Datei, kommt sie unverändert an (Direct Play). Die Apps
   spielen mit einem eingebauten Abspielkern jedes Format. Im Browser wandelt der Server nur
   um, was der Browser nicht kennt: den Ton (DTS, TrueHD, Dolby), die Verpackung oder das Bild,
   mit Wahl von Tonspur, Qualität und Untertiteln (Textuntertitel als WebVTT, Bilduntertitel
   eingebrannt). Fassung, Ton und Untertitel lassen sich schon auf der Titelseite vorwählen.
+  Untertitel als eigene Dateien (`.srt`, `.ass`, `.ssa`, `.vtt` und VobSub `.idx`/`.sub`)
+  findet der Server neben dem Video und in einem Ordner `Subs`, `Subtitles` oder `Untertitel`
+  (bei Serien auch `Subs/<Folge>/`), die Sprache aus dem Namen oder der `.idx`. Die Apps zeigen
+  beide Arten, der Browser Textuntertitel.
   In den Apps steuern Kopfhörertasten und Kontrollzentrum auch den laufenden Film.
 - **Favoriten und Playlists:** Titel und Lieder mit Herz, eigene Playlists je Konto,
   Liedtexte (auch zeitgenau aus `.lrc`-Dateien), Wiederholen eines Stücks oder der Liste.
 - **Bilder wählen:** Cover, Hintergrundbild, Logo und ein Cover je Staffel aus allem, was TMDB
   und TheTVDB haben, oder eine eigene Datei. Das Logo steht auf der Titelseite statt der
-  Schrift; `logo.png` oder `clearlogo.png` im Ordner (wie bei Jellyfin) wird mitgelesen. Die Serienseite zeigt die Staffeln als Reihe mit
+  Schrift (je Konto abschaltbar); `logo.png` oder `clearlogo.png` im Ordner (wie bei Jellyfin) wird mitgelesen. Die Serienseite zeigt die Staffeln als Reihe mit
   ihren Covern; der Abgleich holt sie mit, ein Bild im Staffelordner gilt vor dem geholten.
 - **Besetzung:** Ein Klick auf einen Kopf zeigt, in welchen deiner Filme, Serien und Alben er
   noch vorkommt.
@@ -100,6 +109,9 @@
 - **Verwaltung:** Benutzer, Hintergrund-Aufgaben mit Fortschritt und Erklärung, tägliche
   Sicherung der Datenbank, Zurückspielen einer Sicherung aus der App. Unter Details sehen
   Admins den Ordner des Titels; das Cover auf der Titelseite lässt sich je Bibliothek abschalten.
+  Beim Anlegen einer Bibliothek lässt sich alles aus „Bibliothek bearbeiten“ gleich mit
+  einstellen, auch der automatische Abgleich für das erste Einlesen. Filme mit mehreren Dateien
+  stehen in einer eigenen Liste.
 - **Handy, Tablet, Browser:** eigene Aufteilung für das Handy, für das Tablet hochkant und für
   breite Bildschirme. Plakate merkt sich die App auf dem Gerät (Größe einstellbar, Vorgabe
   512 MB) und lädt die nächsten Reihen vorab.
@@ -112,10 +124,29 @@
 
 ## Installieren
 
-Der Server wird als Docker-Image bereitgestellt:
-`ghcr.io/retropeter/couchowl:latest`.
+Der Server ist ein Docker-Container und läuft auf jedem Rechner mit Docker: NAS, Heimserver,
+PC. Das fertige Image `ghcr.io/retropeter/couchowl:latest` gibt es für **linux/amd64** (Intel-
+und AMD-Prozessoren). Für ARM-Geräte (Raspberry Pi, viele kleine NAS, Mac mit Apple-Chip) gibt
+es noch kein Image.
 
-### Synology NAS (Container Manager)
+### Mit docker compose (jedes System)
+
+1. Neben [`docker-compose.yml`](docker-compose.yml) einen leeren Ordner `config` anlegen.
+2. In der Datei `user` auf die Nummern (UID:GID) des Benutzers setzen, dem die Medien gehören
+   (`id <Benutzername>`). Er braucht Lese- und Schreibrechte auf `config` und auf den
+   Medienordnern.
+3. Unter `volumes` die eigenen Medienordner eintragen: links der Ordner auf dem Rechner, rechts
+   der Name unter `/media`, den der Server sieht.
+4. `docker compose up -d`, dann im Browser `http://<Adresse>:7070` öffnen und das erste Konto
+   anlegen (es ist der Verwalter).
+
+**Schreibrecht auf den Medien:** Im Beispiel hängen die Medienordner mit Schreibrecht im
+Container. Dann legt der Server seine Metadaten-Datei `couchowl.json` neben Film oder Serie und
+kann alte NFO-Dateien auf Knopfdruck entfernen. Wer das nicht möchte, hängt `:ro` an die Zeile
+(z. B. `/volume1/Filme:/media/Filme:ro`). Dann ist der Ordner nur lesbar, und die Angaben
+bleiben nur in der Datenbank.
+
+### Beispiel: Synology NAS (Container Manager)
 
 Voraussetzung: DSM 7.2 oder neuer mit **Container Manager**.
 
@@ -124,20 +155,15 @@ Voraussetzung: DSM 7.2 oder neuer mit **Container Manager**.
 2. **Benutzer-ID ermitteln:** [`docker-compose.yml`](docker-compose.yml) enthält
    `user: "1026:100"`. Das ist meist der erste angelegte Benutzer; prüfen lässt es sich per SSH
    mit `id <Benutzername>`. Dieser Benutzer braucht Lese- und Schreibrechte auf
-   `docker/couchowl/config` und Leserechte auf deine Medienordner.
+   `docker/couchowl/config` und auf deine Medienordner.
 3. **Medienordner eintragen:** In der [`docker-compose.yml`](docker-compose.yml) unter `volumes`
-   die eigenen Ordner eintragen, zum Beispiel `/volume1/Filme:/media/Filme:ro`. Links steht dein
-   Ordner, rechts der Name, unter dem ihn der Server sieht. `:ro` heißt nur lesen.
+   die eigenen Ordner eintragen, zum Beispiel `/volume1/Filme:/media/Filme`. Links steht dein
+   Ordner, rechts der Name, unter dem ihn der Server sieht.
 4. **Projekt anlegen:** Container Manager → Projekt → Erstellen. Als Pfad `docker/couchowl`
    wählen, als Quelle „docker-compose.yml erstellen“ und den Inhalt der Datei einfügen.
 5. **Starten:** Danach zeigt `http://<NAS-IP>:7070/api/v1/system` die Version an.
 6. **Einrichten:** Im Browser `http://<NAS-IP>:7070` öffnen, das erste Konto anlegen (es ist der
    Verwalter) und unter „Bibliotheken“ die Medienordner hinzufügen.
-
-### Andere Systeme mit Docker
-
-Neben `docker-compose.yml` einen Ordner `config` anlegen, `user` (UID:GID) und die Medienordner
-anpassen, dann `docker compose up -d`.
 
 ### Sicherheit
 
@@ -147,7 +173,8 @@ anpassen, dann `docker compose up -d`.
   und per VPN (private IP-Adressen, `nas.local`, `nas.lan` …). Alle anderen Adressen brauchen
   https. Ohne Angabe probiert sie zuerst https, dann http.
 - Der Container läuft ohne Root-Rechte, mit schreibgeschütztem Dateisystem und ohne Sonderrechte.
-  Die Medienordner sind nur lesbar eingebunden.
+  Schreiben darf er nur in `config` und, wenn du es nicht mit `:ro` abschaltest, in den
+  Medienordnern (nur seine eigenen Dateien `couchowl.json` und das Entfernen alter NFO).
 - **Anmeldeschutz:** Nach 10 Fehlversuchen in 15 Minuten ist der Absender gesperrt, ein Konto
   selbst nach 50 Fehlversuchen in einer Stunde.
 - **Hinter einem Reverse-Proxy** in der `docker-compose.yml`
@@ -173,8 +200,8 @@ Unter *Einstellungen › Metadaten-Quellen* trägt der Verwalter die Schlüssel 
   ein Abo, kommt die PIN aus dem eigenen TheTVDB-Konto dazu.
 
 Damit der Server `couchowl.json` schreiben und alte NFO entfernen kann, braucht er Schreibrecht
-auf den Medienordnern: in `docker-compose.yml` das `:ro` hinter dem Ordner weglassen. Ohne
-Schreibrecht bleiben die Angaben in der Datenbank.
+auf den Medienordnern (so im Beispiel). Mit `:ro` hinter dem Ordner bleiben die Angaben nur in
+der Datenbank.
 
 ### Umwandlung beim Abspielen
 
@@ -202,8 +229,9 @@ Absturzberichte.
 **Der Server** sammelt keine Daten für Dritte. Ins Internet geht er nur, wenn der Verwalter
 Schlüssel für Metadaten-Quellen eingetragen hat, und dann nur zu TMDB, TheTVDB und OMDb: Er
 schickt den Titel oder die Nummer eines Films oder einer Serie und holt Texte und Bilder. Die
-Bilder liefert danach der eigene Server aus; die App lädt nichts von fremden Rechnern. Der
-Trailer aus dem Netz öffnet sich erst auf einen Tipp, außerhalb der App. Bei jeder Anmeldung und jedem Fehlversuch schreibt er Benutzername und IP-Adresse in sein
+Bilder liefert danach der eigene Server aus; die App lädt nichts von fremden Rechnern. Einzige
+Ausnahme sind YouTube-Trailer, wenn der Verwalter sie einschaltet: Erst beim Tipp auf Abspielen
+lädt der Player von youtube-nocookie.com. Bei jeder Anmeldung und jedem Fehlversuch schreibt er Benutzername und IP-Adresse in sein
 Protokoll; die Einträge bleiben so lange, wie Docker das Container-Protokoll aufbewahrt.
 Für „Für dich gemischt“ merkt sich der Server je Konto, welche Stücke gehört wurden; das
 bleibt in seiner Datenbank. Die App legt Plakate und Bilder in ihrem Zwischenspeicher auf dem
@@ -259,9 +287,10 @@ server/src/probe.rs        technische Daten einer Datei über ffprobe
 server/src/color.rs        Farbe eines Titels aus seinem Plakat
 server/src/meta/           TMDB, TheTVDB, OMDb: suchen, holen, übernehmen, Bilder laden
 server/src/sidecar.rs      die eigene Metadaten-Datei couchowl.json
+server/src/subs.rs         Untertitel als eigene Dateien neben dem Video
 server/src/music.rs        Musik einlesen und zu Alben ordnen
 server/src/routes/         Anmeldeseite, Bibliotheken, Titel, Wiedergabe, Benutzer, Abgleich,
-                           Suche, Musik, Aufgaben, Sicherungen
+                           Suche, Musik, Aufgaben, Sicherungen, Trailer
 server/migrations/         Datenbankstruktur
 server/tests/              Tests der API
 app/lib/core/              Verbindung zum Server, Anmeldung, Datenmodell

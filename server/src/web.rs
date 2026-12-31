@@ -10,9 +10,10 @@ use tower_http::set_header::SetResponseHeaderLayer;
 /// Nur eigene Inhalte laden und nur mit dem eigenen Server sprechen. WebAssembly braucht
 /// `wasm-unsafe-eval`; Flutter setzt Stile direkt an Elemente, daher `unsafe-inline` nur für Stile.
 /// Bilder und Medien nur vom eigenen Server; der Browser spricht keine fremden Rechner an.
+/// Einzige Ausnahme: der eingebettete YouTube-Player für Trailer (nur, wenn der Admin sie einschaltet).
 const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; \
 img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; \
-worker-src 'self' blob:; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+worker-src 'self' blob:; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 
 /// Statische Dateien; unbekannte Pfade bekommen die Startseite (die App kümmert sich um die Adresse).
 /// Alles wird vor Benutzung neu geprüft, damit nach einem Update keine alte Fassung hängen bleibt.

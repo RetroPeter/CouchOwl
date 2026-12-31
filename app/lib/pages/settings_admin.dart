@@ -3,14 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
-import '../core/media.dart';
 import '../core/models.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
 import 'account_avatar.dart' show UserAvatar;
-import 'match_page.dart';
 import 'user_dialog.dart';
 import 'settings_panels.dart' show say;
 
@@ -141,11 +139,30 @@ class _SourcesPanelState extends State<SourcesPanel> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Icon(
-                            set ? Icons.check_circle : Icons.circle_outlined,
-                            size: 16,
-                            color: set ? const Color(0xFF6FE0A0) : skin.muted,
-                          ),
+                          // Nach „Verbindung prüfen“ zählt das Ergebnis, vorher nur,
+                          // ob ein Schlüssel gespeichert ist
+                          switch (status) {
+                            'ok' => const Icon(
+                              Icons.check_circle,
+                              size: 16,
+                              color: Color(0xFF6FE0A0),
+                            ),
+                            null when set => const Icon(
+                              Icons.check_circle,
+                              size: 16,
+                              color: Color(0xFF6FE0A0),
+                            ),
+                            null || 'not_set' => Icon(
+                              Icons.circle_outlined,
+                              size: 16,
+                              color: skin.muted,
+                            ),
+                            _ => const Icon(
+                              Icons.cancel,
+                              size: 16,
+                              color: Skin.danger,
+                            ),
+                          },
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -286,13 +303,7 @@ class MatchingPanel extends StatefulWidget {
 
 class _MatchingPanelState extends State<MatchingPanel> {
   late final Api _api = context.app.session.api;
-  late Future<List<TitleSummary>> _titles = _load();
   bool _busy = false;
-
-  Future<List<TitleSummary>> _load() async => [
-    for (final t in await _api.get<List<dynamic>>('/titles'))
-      TitleSummary.fromJson(t as Json),
-  ];
 
   Future<void> _task(String name) async {
     setState(() => _busy = true);
@@ -378,51 +389,27 @@ class _MatchingPanelState extends State<MatchingPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PanelTitle(l.navMatching, l.matchingIntro),
-        _Loaded(
-          _titles,
-          builder: (context, titles) {
-            final open = titles.where((t) => !t.hasPlot).toList();
-            return SettingCard(
-              children: [
-                SettingLine(
-                  l.matchOpenTitles(open.length),
-                  l.matchOpenHint,
-                  control: FilledButton(
-                    onPressed: open.isEmpty || _busy
-                        ? null
-                        : () async {
-                            await openMatch(context, [
-                              for (final t in open) t.id,
-                            ]);
-                            if (mounted) {
-                              setState(() {
-                                _titles = _load();
-                              });
-                            }
-                          },
-                    child: Text(l.matchStart),
-                  ),
-                ),
-                SettingLine(
-                  l.taskFiles,
-                  l.taskFilesHint,
-                  control: OutlinedButton(
-                    onPressed: _busy ? null : () => _task('files'),
-                    child: Text(l.taskRun),
-                  ),
-                ),
-                SettingLine(
-                  l.nfoClean,
-                  l.nfoCleanHint,
-                  last: true,
-                  control: OutlinedButton(
-                    onPressed: _busy ? null : _cleanNfo,
-                    child: Text(l.nfoPreview),
-                  ),
-                ),
-              ],
-            );
-          },
+        // Offene Titel gleicht man unter „Abgleich prüfen“ der Reihe nach ab
+        SettingCard(
+          children: [
+            SettingLine(
+              l.taskFiles,
+              l.taskFilesHint,
+              control: OutlinedButton(
+                onPressed: _busy ? null : () => _task('files'),
+                child: Text(l.taskRun),
+              ),
+            ),
+            SettingLine(
+              l.nfoClean,
+              l.nfoCleanHint,
+              last: true,
+              control: OutlinedButton(
+                onPressed: _busy ? null : _cleanNfo,
+                child: Text(l.nfoPreview),
+              ),
+            ),
+          ],
         ),
       ],
     );

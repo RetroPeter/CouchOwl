@@ -15,5 +15,6 @@ pub mod search;
 pub mod system;
 pub mod tasks;
 pub mod titles;
+pub mod trailers;
 pub mod transcode;
 pub mod users;

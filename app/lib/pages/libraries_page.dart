@@ -9,6 +9,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
 import 'auto_match_page.dart';
+import 'library_create.dart';
 
 /// Verwalter: Bibliotheken anlegen, neu einlesen, entfernen. Ein Bereich der Einstellungen.
 class LibrariesPanel extends StatefulWidget {
@@ -65,10 +66,7 @@ class _LibrariesPanelState extends State<LibrariesPanel> {
   }
 
   Future<void> _add() async {
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _AddLibraryDialog(),
-    );
+    final created = await openLibraryCreate(context);
     if (created == true && mounted) await _load();
   }
 
@@ -226,29 +224,14 @@ class _LibraryLine extends StatelessWidget {
                     style: muted.copyWith(color: skin.body),
                   ),
                   if (scan.unrecognized > 0)
-                    InkWell(
-                      onTap: () => showDialog<void>(
-                        context: context,
-                        builder: (_) => _SkippedDialog(library),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              l.scanUnrecognized(scan.unrecognized),
-                              style: muted.copyWith(
-                                decoration: TextDecoration.underline,
-                              ),
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 16,
-                            color: skin.muted,
-                          ),
-                        ],
-                      ),
+                    _ListLink(
+                      l.scanUnrecognized(scan.unrecognized),
+                      dialog: () => _SkippedDialog(library),
+                    ),
+                  if (library.multiFile > 0)
+                    _ListLink(
+                      l.multiFileLink(library.multiFile),
+                      dialog: () => _MultiFileDialog(library),
                     ),
                   if (!scan.ffprobe) Text(l.scanNoFfprobe, style: muted),
                 ],
@@ -279,6 +262,62 @@ class _LibraryLine extends StatelessWidget {
 }
 
 /// Alles, was das letzte Einlesen übergangen hat, mit Grund
+/// Unterstrichene Zeile unter der Zusammenfassung, die eine Liste öffnet.
+class _ListLink extends StatelessWidget {
+  const _ListLink(this.text, {required this.dialog});
+
+  final String text;
+  final Widget Function() dialog;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = TextStyle(fontSize: 13, color: context.skin.muted);
+    return InkWell(
+      onTap: () => showDialog<void>(context: context, builder: (_) => dialog()),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              text,
+              style: muted.copyWith(decoration: TextDecoration.underline),
+            ),
+          ),
+          Icon(Icons.chevron_right, size: 16, color: muted.color),
+        ],
+      ),
+    );
+  }
+}
+
+/// Filme mit mehreren Dateien (Fassungen), je mit ihren Dateinamen.
+class _MultiFileDialog extends StatelessWidget {
+  const _MultiFileDialog(this.library);
+
+  final Library library;
+
+  @override
+  Widget build(BuildContext context) => _ListDialog(
+    title: context.l.multiFileTitle(library.name),
+    path: '/libraries/${library.id}/multi-file',
+    item: (context, item) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          [item['title'], ?item['year']].join(' · '),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 2),
+        for (final name in (item['files'] as List).cast<String>())
+          SelectableText(
+            name,
+            style: TextStyle(fontSize: 12, color: context.skin.muted),
+          ),
+      ],
+    ),
+  );
+}
+
 class _SkippedDialog extends StatelessWidget {
   const _SkippedDialog(this.library);
 
@@ -288,11 +327,50 @@ class _SkippedDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l;
     final skin = context.skin;
-    final list = context.app.session.api.get<List<dynamic>>(
-      '/libraries/${library.id}/skipped',
+    return _ListDialog(
+      title: l.skippedTitle(library.name),
+      path: '/libraries/${library.id}/skipped',
+      item: (context, item) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectableText(
+            item['path'] as String? ?? '',
+            style: const TextStyle(fontSize: 14),
+          ),
+          const SizedBox(height: 2),
+          Text(switch (item['reason']) {
+            'unreadable' => l.skipUnreadable,
+            'bad_name' => l.skipBadName,
+            'no_video' => l.skipNoVideo,
+            'disc' => l.skipDisc,
+            'too_deep' => l.skipTooDeep,
+            'loose_file' => l.skipLooseFile,
+            _ => l.skipNoEpisode,
+          }, style: TextStyle(fontSize: 12, color: skin.muted)),
+        ],
+      ),
     );
+  }
+}
+
+/// Eine Liste vom Server in einem Fenster.
+class _ListDialog extends StatelessWidget {
+  const _ListDialog({
+    required this.title,
+    required this.path,
+    required this.item,
+  });
+
+  final String title;
+  final String path;
+  final Widget Function(BuildContext context, Json item) item;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final list = context.app.session.api.get<List<dynamic>>(path);
     return AlertDialog(
-      title: Text(l.skippedTitle(library.name)),
+      title: Text(title),
       content: SizedBox(
         width: 640,
         height: 480,
@@ -307,28 +385,7 @@ class _SkippedDialog extends StatelessWidget {
             return ListView.separated(
               itemCount: items.length,
               separatorBuilder: (_, _) => const Divider(height: 16),
-              itemBuilder: (context, i) {
-                final item = items[i] as Json;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText(
-                      item['path'] as String? ?? '',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(switch (item['reason']) {
-                      'unreadable' => l.skipUnreadable,
-                      'bad_name' => l.skipBadName,
-                      'no_video' => l.skipNoVideo,
-                      'disc' => l.skipDisc,
-                      'too_deep' => l.skipTooDeep,
-                      'loose_file' => l.skipLooseFile,
-                      _ => l.skipNoEpisode,
-                    }, style: TextStyle(fontSize: 12, color: skin.muted)),
-                  ],
-                );
-              },
+              itemBuilder: (context, i) => item(context, items[i] as Json),
             );
           },
         ),
@@ -337,138 +394,6 @@ class _SkippedDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l.close),
-        ),
-      ],
-    );
-  }
-}
-
-/// Name, Art und Ordner einer neuen Bibliothek. Schließt mit `true`, wenn sie angelegt ist.
-class _AddLibraryDialog extends StatefulWidget {
-  const _AddLibraryDialog();
-
-  @override
-  State<_AddLibraryDialog> createState() => _AddLibraryDialogState();
-}
-
-class _AddLibraryDialogState extends State<_AddLibraryDialog> {
-  final _name = TextEditingController();
-  String _kind = 'movies';
-  List<String>? _folders;
-  String? _folder;
-  String? _error;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadFolders();
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadFolders() async {
-    try {
-      final json = await context.app.session.api.get<Json>(
-        '/libraries/folders',
-      );
-      if (!mounted) return;
-      setState(() => _folders = (json['folders'] as List).cast<String>());
-    } catch (e) {
-      if (mounted) setState(() => _error = errorText(context, e));
-    }
-  }
-
-  Future<void> _create() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await context.app.session.api.post<Json>('/libraries', {
-        // Ohne eigenen Namen heißt die Bibliothek wie ihr Ordner
-        'name': _name.text.trim().isEmpty ? _folder : _name.text.trim(),
-        'kind': _kind,
-        'path': _folder,
-      });
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = errorText(context, e);
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    final skin = context.skin;
-    final folders = _folders;
-    return AlertDialog(
-      backgroundColor: skin.panel,
-      title: Text(l.libraryAdd),
-      content: SizedBox(
-        width: 380,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (folders == null && _error == null)
-              const Center(child: CircularProgressIndicator())
-            else if (folders != null && folders.isEmpty)
-              Text(l.libraryNoFolders, style: TextStyle(color: skin.body))
-            else if (folders != null) ...[
-              DropdownButtonFormField<String>(
-                initialValue: _folder,
-                decoration: InputDecoration(labelText: l.libraryFolder),
-                dropdownColor: skin.panel,
-                items: [
-                  for (final folder in folders)
-                    DropdownMenuItem(value: folder, child: Text(folder)),
-                ],
-                onChanged: (v) => setState(() => _folder = v),
-              ),
-              const SizedBox(height: 16),
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(value: 'movies', label: Text(l.kindMovies)),
-                  ButtonSegment(value: 'shows', label: Text(l.kindShows)),
-                  ButtonSegment(value: 'music', label: Text(l.navMusic)),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (v) => setState(() => _kind = v.first),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _name,
-                decoration: InputDecoration(
-                  labelText: l.libraryName,
-                  hintText: _folder,
-                ),
-              ),
-            ],
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Skin.danger)),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(l.cancel),
-        ),
-        FilledButton(
-          onPressed: _busy || _folder == null ? null : _create,
-          child: Text(l.create),
         ),
       ],
     );

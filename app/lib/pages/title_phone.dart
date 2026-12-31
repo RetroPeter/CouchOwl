@@ -278,21 +278,16 @@ class PhoneTitle extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                           child: Row(
                             children: [
-                              Expanded(
-                                child: actions.trailer == null
-                                    ? NotYet(
-                                        child: _Action(
-                                          Icons.smart_display_outlined,
-                                          l.trailer,
-                                        ),
-                                      )
-                                    : _Action(
-                                        Icons.smart_display_outlined,
-                                        l.trailer,
-                                        onTap: actions.trailer,
-                                      ),
-                              ),
-                              const SizedBox(width: 8),
+                              if (actions.trailer case final trailer?) ...[
+                                Expanded(
+                                  child: _Action(
+                                    Icons.smart_display_outlined,
+                                    l.trailer,
+                                    onTap: trailer,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
                               Expanded(
                                 child: _Action(
                                   title.watchlist ? Icons.bookmark : Icons.add,

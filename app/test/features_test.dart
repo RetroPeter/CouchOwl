@@ -14,6 +14,7 @@ import 'package:couchowl/main.dart';
 import 'package:couchowl/pages/now_playing.dart';
 import 'package:couchowl/pages/now_playing_wide.dart';
 import 'package:couchowl/pages/player_page.dart';
+import 'package:couchowl/pages/trailer_sheet.dart';
 import 'package:couchowl/widgets/setting_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +36,9 @@ class _Server {
 
   /// Viele Darsteller für den Film: mehr, als die Übersicht zeigt
   int extraActors = 0;
+
+  /// Schalter des Servers für den Knopf „Trailer“
+  Map<String, Object?> trailers = {'youtube': true, 'local': true};
   Map<String, Object?>? personInfo = {
     'birthday': '1986-03-14',
     'deathday': '2021-10-09',
@@ -126,7 +130,17 @@ class _Server {
             'kind': 'movies',
             'path': 'Filme',
             'titles': 1,
+            'multi_file': 1,
             'scan': {'running': false, 'finished': 1, 'unrecognized': 2},
+          },
+        ]);
+      case ('GET', '/libraries/1/multi-file'):
+        json([
+          {
+            'id': 7,
+            'title': 'Rostrot',
+            'year': 2022,
+            'files': ['Rostrot - 1080p.mkv', 'Rostrot - 4K.mkv'],
           },
         ]);
       case ('GET', '/libraries/1/skipped'):
@@ -286,7 +300,10 @@ class _Server {
           'rating': 7.4,
           'ratings': {'tmdb': 7.4, 'imdb': 7.1, 'rt': 83.0},
           'studios': ['Kaltwerk Film'],
-          'trailer': 'https://www.youtube.com/watch?v=abc',
+          'trailer': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          'youtube_trailers': trailers['youtube'],
+          'folder': 'Filme/Rostrot (2022)',
+          'local_trailers': trailers['local'],
           'locked': locked.toList(),
           'has_nfo': true,
           'matched': true,
@@ -357,6 +374,12 @@ class _Server {
         json(_sources);
       case ('PUT', '/settings/metadata'):
         json({..._sources, 'omdb_key_set': true});
+      case ('POST', '/settings/metadata/test'):
+        json([
+          {'source': 'tmdb', 'status': 'ok'},
+          {'source': 'tvdb', 'status': 'ok'},
+          {'source': 'omdb', 'status': 'invalid_key'},
+        ]);
       case ('GET', '/titles/7/match'):
         json({
           'query': 'Rostrot',
@@ -506,9 +529,18 @@ class _Server {
       case ('GET' || 'PUT', '/libraries/1/auto-match'):
         autoMatch = {...autoMatch, ...?(data as Map?)?.cast<String, Object?>()};
         json(autoMatch);
+      case ('GET', '/auto-match/defaults'):
+        json(autoMatch);
+      case ('GET', '/libraries/folders'):
+        json({
+          'folders': ['Filme', 'Serien'],
+        });
+      case ('POST', '/libraries'):
+        json({}, 201);
       case ('GET', '/auto-match/review'):
         json({
           'counts': {'unsure': 1, 'none': 0, 'never': 0},
+          'open': [7],
           'items': [
             {
               'title_id': 7,
@@ -754,6 +786,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  appTest('Trailer: YouTube im Fenster, erst beim Abspielen geladen', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    // Ohne lokale Trailer läuft der aus dem Netz
+    server.trailers = {'youtube': true, 'local': false};
+    await openFilm(tester);
+    await tester.tap(find.text('Trailer'));
+    await settle(tester);
+    expect(find.text('TRAILER'), findsOneWidget);
+    expect(find.text('Auf YouTube öffnen'), findsOneWidget);
+    expect(find.bySemanticsLabel('Trailer abspielen'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Schließen').last);
+    await settle(tester);
+    expect(find.text('TRAILER'), findsNothing);
+  });
+
+  appTest('Trailer: ohne eingeschalteten Trailer kein Knopf', (tester) async {
+    await open(tester, const Size(1440, 900));
+    server.trailers = {'youtube': false, 'local': false};
+    await openFilm(tester);
+    expect(find.text('Trailer'), findsNothing);
+  });
+
+  test('YouTube-Adressen', () {
+    for (final url in [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://youtu.be/dQw4w9WgXcQ?t=3',
+      'https://m.youtube.com/embed/dQw4w9WgXcQ',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+      'https://youtube.com/shorts/dQw4w9WgXcQ',
+    ]) {
+      expect(youtubeId(url), 'dQw4w9WgXcQ', reason: url);
+    }
+    for (final url in [
+      'https://vimeo.com/12345',
+      'https://www.youtube.com/watch?v=kurz',
+      'https://www.youtube.com/watch?v=dQw4w9WgXc"<',
+      'kein Link',
+    ]) {
+      expect(youtubeId(url), isNull, reason: url);
+    }
+  });
+
   appTest('Besetzung klappt auf, Bilder lassen sich wählen', (tester) async {
     await open(tester, const Size(1440, 900));
     server.backdrop = true;
@@ -807,8 +883,19 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('https://img/a.jpg')));
     await settle(tester);
+    // Niedriges Browserfenster: die rechte Spalte scrollt bis zum Knopf
+    final size = tester.view.physicalSize;
+    tester.view.physicalSize = Size(
+      size.width,
+      560 * tester.view.devicePixelRatio,
+    );
+    await settle(tester);
+    await tester.ensureVisible(find.text('Cover übernehmen'));
+    await settle(tester);
     await tester.tap(find.text('Cover übernehmen'));
     await settle(tester);
+    await settle(tester);
+    tester.view.physicalSize = size;
     await settle(tester);
     expect(server.body('POST', '/titles/7/images'), {
       'kind': 'poster',
@@ -907,6 +994,9 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('https://img/s2.jpg')));
     await settle(tester);
+    // Mit der Staffelwahl ist die Spalte höher als das Fenster
+    await tester.ensureVisible(find.text('Cover übernehmen'));
+    await settle(tester);
     await tester.tap(find.text('Cover übernehmen'));
     await settle(tester);
     await settle(tester);
@@ -951,6 +1041,14 @@ void main() {
 
     expect(find.text('Titel + Jahr passen'), findsOneWidget);
     expect(find.text('nur Titel ähnlich'), findsOneWidget);
+    // Der Ordner oben zeigt, ob der Treffer zum Film auf der Platte passt
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Filme/Rostrot (2022)'),
+      ),
+      findsOneWidget,
+    );
     // Nur was sich ändern würde: Beschreibung, Genres, Bewertungen; der Titel ist gesperrt
     expect(find.text('Drei Tage bis zur Grenze.'), findsOneWidget);
     expect(find.text('gesperrt, wird nicht geändert'), findsOneWidget);
@@ -1242,7 +1340,15 @@ void main() {
     // Nur das ausgefüllte Feld geht mit
     expect(server.body('PUT', '/settings/metadata'), {'omdb_key': 'omdb-neu'});
     expect(find.text('Kein Schlüssel'), findsNothing);
+    // Lehnt eine Quelle den Schlüssel ab, steht dort ein rotes X statt des Hakens
+    await tester.tap(find.text('Verbindung prüfen'));
+    await settle(tester);
+    expect(find.text('Die Quelle lehnt den Schlüssel ab.'), findsOneWidget);
+    expect(find.byIcon(Icons.cancel), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
 
+    await tester.ensureVisible(find.text('Laufende Aufgaben'));
+    await settle(tester);
     await tester.tap(find.text('Laufende Aufgaben'));
     await settle(tester);
     expect(find.text('Fertig: 2 erledigt'), findsOneWidget);
@@ -1275,10 +1381,23 @@ void main() {
     expect(find.text('kind · Benutzer'), findsOneWidget);
     // Das eigene Konto lässt sich nicht entfernen
     expect(find.byTooltip('Entfernen'), findsOneWidget);
-
-    await tester.tap(find.text('Abgleich & Schlösser'));
+    // Neues Konto ohne Passwort: Hinweis am Feld, nichts geht an den Server
+    await tester.tap(find.text('Konto anlegen'));
     await settle(tester);
-    expect(find.text('Alle Titel haben Metadaten'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'claudia');
+    await tester.tap(find.text('Speichern'));
+    await settle(tester);
+    expect(find.text('Bitte ein Passwort setzen.'), findsOneWidget);
+    expect(server.sent.any((r) => r.$1 == 'POST' && r.$2 == '/users'), false);
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+
+    // Nur noch die Dateien; offene Titel stehen unter „Abgleich prüfen“
+    await tester.ensureVisible(find.text('Metadaten-Dateien'));
+    await tester.tap(find.text('Metadaten-Dateien'));
+    await settle(tester);
+    expect(find.text('Metadaten-Dateien schreiben'), findsOneWidget);
+    expect(find.text('Alte NFO-Dateien aufräumen'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1401,6 +1520,47 @@ void main() {
       find.text('DVD- oder Blu-ray-Ordner, kann nicht abgespielt werden'),
       findsOneWidget,
     );
+    await tester.tap(find.text('Schließen').last);
+    await settle(tester);
+    // Mehr Dateien als Titel: welche Filme mehrere Fassungen haben
+    await tester.tap(find.text('1 Titel mit mehreren Dateien'));
+    await settle(tester);
+    expect(find.text('Rostrot · 2022'), findsOneWidget);
+    expect(find.text('Rostrot - 4K.mkv'), findsOneWidget);
+    await tester.tap(find.text('Schließen').last);
+    await settle(tester);
+
+    // Anlegen mit allem aus „Bibliothek bearbeiten“, schon vor dem ersten Einlesen
+    await tester.tap(find.text('Bibliothek anlegen'));
+    await settle(tester);
+    expect(
+      find.text(
+        'Alles hier lässt sich später unter „Bibliothek bearbeiten“ ändern.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(tester);
+    await tester.tap(find.text('Serien').last);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Cover auf der Titelseite').last);
+    await settle(tester);
+    await tester.tap(find.text('Automatischer Abgleich').last);
+    await settle(tester);
+    await tester.tap(
+      find.bySemanticsLabel('Nach jedem Einlesen abgleichen').last,
+    );
+    await settle(tester);
+    await tester.tap(find.text('Anlegen und einlesen'));
+    await settle(tester);
+    final sent = server.body('POST', '/libraries') as Map;
+    expect(
+      (sent['path'], sent['name'], sent['show_poster']),
+      ('Serien', 'Serien', false),
+    );
+    expect((sent['auto_match'] as Map)['enabled'], false);
+    await settle(tester);
+    expect(find.text('Anlegen und einlesen'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -1487,6 +1647,13 @@ void main() {
           ),
           true,
         );
+        // Alles Offene der Reihe nach im Abgleich-Fenster
+        expect(find.text('1 Titel offen'), findsOneWidget);
+        await tester.tap(find.text('Der Reihe nach abgleichen'));
+        await settle(tester);
+        await settle(tester);
+        expect(find.text('Rostrot').last, findsOneWidget);
+        expect(find.byIcon(Icons.close), findsWidgets);
         expect(tester.takeException(), isNull);
       },
     );

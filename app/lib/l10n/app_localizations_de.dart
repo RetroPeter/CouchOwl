@@ -1055,7 +1055,7 @@ class LDe extends L {
 
   @override
   String get reviewIntro =>
-      'Hier landet alles, was der automatische Abgleich nicht sicher zuordnen konnte. Nichts davon wurde verändert.';
+      'Alle Titel, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und Titel ohne Angaben. Nichts davon wurde verändert.';
 
   @override
   String get reviewUnsure => 'Unsicher';
@@ -1226,6 +1226,211 @@ class LDe extends L {
   @override
   String get libraryShowPosterHint =>
       'Zeigt das Cover neben dem Kasten mit Titel und Handlung.';
+
+  @override
+  String get userPasswordMissing => 'Bitte ein Passwort setzen.';
+
+  @override
+  String aboutCoffee(String name) {
+    return 'Wenn du das Projekt unterstützen willst, freue ich mich über einen Kaffee. $name bleibt kostenlos und freie Software.';
+  }
+
+  @override
+  String get aboutLicence =>
+      'Freie Software unter der GNU Affero General Public License, Version 3.';
+
+  @override
+  String get aboutReport => 'Problem melden';
+
+  @override
+  String get aboutNotesTitle => 'Zweckbestimmung und Hinweise';
+
+  @override
+  String get aboutNote1Title => '1. Wofür CouchOwl gedacht ist.';
+
+  @override
+  String get aboutNote1Text =>
+      'Deine eigenen Filme, Serien und deine Musik auf deinem eigenen Server – zum Ansehen und Hören in der App und im Browser.';
+
+  @override
+  String get aboutNote2Title => '2. Inhalte.';
+
+  @override
+  String get aboutNote2Text =>
+      'Gedacht für eigene, rechtmäßig erworbene oder selbst erstellte Medien. Beschreibungen und Bilder von TMDB, TheTVDB und OMDb gehören ihren Rechteinhabern und dienen nur dem privaten Gebrauch.';
+
+  @override
+  String get aboutNote3Title => '3. Betrieb.';
+
+  @override
+  String get aboutNote3Text =>
+      'Gedacht für das Heimnetz oder den Zugriff per VPN. Wer den Server direkt aus dem Internet erreichbar macht, ist selbst für Absicherung und Updates verantwortlich.';
+
+  @override
+  String get aboutNote4Title => '4. Daten sichern.';
+
+  @override
+  String get aboutNote4Text =>
+      'Den Datenordner des Servers (Datenbank, Bilder, Sicherungen) regelmäßig zusätzlich auf einem anderen Datenträger sichern. Die Medienordner liest CouchOwl nur; Schreibrecht braucht es dort nur für die eigenen Metadaten-Dateien.';
+
+  @override
+  String get aboutNote5Title => '5. Open Source.';
+
+  @override
+  String get aboutNote5Text =>
+      'Kostenlos und außerhalb einer Geschäftstätigkeit bereitgestellt; der Quellcode ist öffentlich.';
+
+  @override
+  String get aboutNote6Title => '6. Kontakt.';
+
+  @override
+  String get aboutNote6Text =>
+      'Fehler und Sicherheitslücken bitte über „Problem melden“ auf GitHub melden.';
+
+  @override
+  String get privacyTitle => 'Datenschutz';
+
+  @override
+  String get privacy1 =>
+      'Die App spricht nur mit deinem Server, unverschlüsselt per http nur im lokalen Netz, sonst nur per https. Sie überträgt keine Daten an den Entwickler und enthält keine Werbung, keine Analyse und keine Absturzberichte.';
+
+  @override
+  String get privacy2 =>
+      'Auf dem Gerät liegen die Anmeldung im geschützten Speicher des Systems, Einstellungen, zwischengespeicherte Bilder und heruntergeladene Filme, Folgen und Musik. Einstellungen, die auf allen Geräten gelten sollen, liegen bei deinem Konto auf dem Server.';
+
+  @override
+  String get privacyWeb =>
+      'Im Browser liegen Anmeldung, Einstellungen und zwischengespeicherte Bilder im lokalen Speicher deines Browsers. Alles andere kommt von deinem Server; der Browser lädt nichts von fremden Rechnern. Es gibt keine Cookies, keine Werbung und keine Analyse.';
+
+  @override
+  String get privacy3 =>
+      'Für die Daten auf dem Server ist sein Betreiber verantwortlich, in der Regel du selbst. Nach außen sendet der Server nur Anfragen an TMDB, TheTVDB und OMDb (Titel, Jahr oder Nummer eines Films und dein Schlüssel) und lädt von dort Bilder.';
+
+  @override
+  String get privacy4 =>
+      'Bei jeder Anmeldung und jedem Fehlversuch schreibt der Server Benutzername und IP-Adresse in sein Protokoll. Die Einträge bleiben so lange, wie Docker das Container-Protokoll aufbewahrt.';
+
+  @override
+  String get imprintTitle => 'Impressum';
+
+  @override
+  String get imprintProvider =>
+      'Anbieter der Software und verantwortlich für den Inhalt';
+
+  @override
+  String get imprintCountry => 'Deutschland';
+
+  @override
+  String get logoInsteadOfTitle => 'Logo statt Titelschrift';
+
+  @override
+  String get logoInsteadOfTitleHint =>
+      'Hat ein Film oder eine Serie ein Logo, steht es auf der Titelseite statt des Namens. Ohne Logo bleibt die Schrift.';
+
+  @override
+  String get trailerViaYoutube =>
+      'Wiedergabe über YouTube (youtube-nocookie.com).';
+
+  @override
+  String get trailerViaYoutubeLoad =>
+      'Wiedergabe über YouTube (youtube-nocookie.com). Erst beim Abspielen wird etwas geladen.';
+
+  @override
+  String get trailerViaYoutubePhone =>
+      'Wiedergabe über YouTube. Quer drehen für Vollbild.';
+
+  @override
+  String get trailerOpenYoutube => 'Auf YouTube öffnen';
+
+  @override
+  String get trailerPlay => 'Trailer abspielen';
+
+  @override
+  String get trailerBlockedTitle =>
+      'Dieser Trailer darf nur auf YouTube laufen';
+
+  @override
+  String get trailerBlockedText =>
+      'Der Anbieter hat das Einbetten in andere Apps gesperrt.';
+
+  @override
+  String get trailerMissingTitle =>
+      'Dieser Trailer lässt sich hier nicht abspielen';
+
+  @override
+  String get trailerMissingText =>
+      'YouTube meldet, dass das Video nicht verfügbar ist.';
+
+  @override
+  String get trailersTitle => 'Trailer';
+
+  @override
+  String get trailersIntro =>
+      'Was der Knopf „Trailer“ auf der Titelseite abspielt. Gilt für alle Benutzer. Ist für einen Titel nichts davon da, verschwindet der Knopf.';
+
+  @override
+  String get trailersLocal => 'Lokale Trailer';
+
+  @override
+  String get trailersLocalHint =>
+      'Videos im Ordner „Trailer“ oder „Trailers“ neben dem Film oder Dateien, deren Name auf „-trailer“ endet (z. B. „Alien (1979)-trailer.mkv“). Ein lokaler Trailer hat Vorrang vor YouTube.';
+
+  @override
+  String get trailersYoutube => 'YouTube-Trailer';
+
+  @override
+  String get trailersYoutubeHint =>
+      'Der Trailer aus den Metadaten läuft im eingebetteten Player von YouTube (youtube-nocookie.com). Geladen wird erst beim Abspielen.';
+
+  @override
+  String get subtitleAppOnly => 'Bild-Untertitel als Datei: nur in der App';
+
+  @override
+  String multiFileLink(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Titel mit mehreren Dateien',
+      one: '1 Titel mit mehreren Dateien',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String multiFileTitle(String name) {
+    return 'Mehrere Dateien in „$name“';
+  }
+
+  @override
+  String get libraryCreateHint =>
+      'Alles hier lässt sich später unter „Bibliothek bearbeiten“ ändern.';
+
+  @override
+  String get libraryCreateHintShort =>
+      'Später unter „Bibliothek bearbeiten“ änderbar.';
+
+  @override
+  String get libraryCreateAndScan => 'Anlegen und einlesen';
+
+  @override
+  String get libraryDisplay => 'Anzeige';
+
+  @override
+  String get reviewReasonUntried => 'Noch nie abgeglichen, ohne Angaben';
+
+  @override
+  String reviewOpenTitles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Titel offen',
+      one: '1 Titel offen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewOneByOne => 'Der Reihe nach abgleichen';
 
   @override
   String get libraryAdd => 'Bibliothek anlegen';
@@ -1474,7 +1679,7 @@ class LDe extends L {
   String get navMetadataSources => 'Metadaten-Quellen';
 
   @override
-  String get navMatching => 'Abgleich & Schlösser';
+  String get navMatching => 'Metadaten-Dateien';
 
   @override
   String get sectionServer => 'Server';
@@ -2121,20 +2326,6 @@ class LDe extends L {
   String get homeMusicHint => 'Die neuesten Alben, sobald es Musik gibt.';
 
   @override
-  String aboutIntro(String name) {
-    return '$name: selbst gehosteter Medienserver für Filme, Serien und Musik.';
-  }
-
-  @override
-  String get aboutApp => 'App';
-
-  @override
-  String get aboutServer => 'Server';
-
-  @override
-  String get aboutLicense => 'Lizenz';
-
-  @override
   String get aboutSource => 'Quelltext';
 
   @override
@@ -2194,26 +2385,11 @@ class LDe extends L {
 
   @override
   String get matchingIntro =>
-      'Titel mit dem Netz abgleichen und die eigene Metadaten-Datei pflegen. Gesperrte Felder ändert kein Abgleich.';
-
-  @override
-  String matchOpenTitles(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Titel ohne Metadaten',
-      one: '1 Titel ohne Metadaten',
-      zero: 'Alle Titel haben Metadaten',
-    );
-    return '$_temp0';
-  }
+      'Die eigene Metadaten-Datei neben den Medien pflegen. Gesperrte Felder (Schloss unter „Metadaten bearbeiten“) ändert kein Abgleich.';
 
   @override
   String get matchOpenHint =>
       'Der Reihe nach prüfen: Treffer wählen, Felder anhaken, übernehmen.';
-
-  @override
-  String get matchStart => 'Abgleich starten';
 
   @override
   String get taskScan => 'Alle Bibliotheken einlesen';

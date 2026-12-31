@@ -9,6 +9,7 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import '../widgets/poster_beside.dart';
+import '../widgets/side_column.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/title_logo.dart';
@@ -23,6 +24,7 @@ import 'download_parts.dart';
 import 'title_parts.dart';
 import 'title_phone.dart';
 import 'title_tabs.dart';
+import 'trailer_sheet.dart';
 
 /// Ein Film oder eine Serie nach dem Entwurf „Ambient“: großes Hintergrundbild, Plakat
 /// und Kopf, darunter links die Reihen und rechts Wiedergabe und Details. Die Seite färbt
@@ -102,18 +104,25 @@ class _TitlePageState extends State<TitlePage> {
     pictures: () async {
       if (await openPictures(context, title)) await _reload();
     },
+    // Lokaler Trailer vor dem aus dem Netz; was der Server nicht zulässt, gibt es nicht
     trailer: switch ((
-      title.extras.where((e) => e.isTrailer).firstOrNull,
-      title.trailer,
+      title.localTrailers
+          ? title.extras.where((e) => e.isTrailer).firstOrNull
+          : null,
+      title.youtubeTrailers ? title.trailer : null,
     )) {
       (final local?, _) => () => openPlayer(
         context,
         extraRequest(title, local),
       ),
-      (_, final url?) => () => launchUrl(
-        Uri.parse(url),
-        mode: LaunchMode.externalApplication,
-      ),
+      (_, final url?) => switch (youtubeId(url)) {
+        final id? => () => showYoutubeTrailer(context, title, id),
+        // Kein YouTube: wie bisher außerhalb der App
+        null => () => launchUrl(
+          Uri.parse(url),
+          mode: LaunchMode.externalApplication,
+        ),
+      },
       _ => null,
     },
   );
@@ -271,10 +280,8 @@ class _Body extends StatelessWidget {
                 l.randomEpisode,
                 onTap: () => actions.play(random: true),
               )
-            else
-              actions.trailer == null
-                  ? NotYet(child: GhostPill(l.trailer))
-                  : GhostPill(l.trailer, onTap: actions.trailer),
+            else if (actions.trailer case final trailer?)
+              GhostPill(l.trailer, onTap: trailer),
             GhostCircle(
               icon: title.watchlist ? Icons.bookmark : Icons.add,
               label: title.watchlist ? l.watchlistRemove : l.watchlistAdd,
@@ -453,19 +460,16 @@ class _Body extends StatelessWidget {
                     const SizedBox(height: 28),
                     aside,
                   ] else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: rows),
-                        const SizedBox(width: 40),
-                        SizedBox(
-                          width: 380,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 62),
-                            child: aside,
-                          ),
-                        ),
-                      ],
+                    // Schauspieler-Kasten und „Ähnlich wie“ nehmen unterhalb der
+                    // Spalte die volle Breite
+                    SideColumn(
+                      main: rows,
+                      side: Padding(
+                        padding: const EdgeInsets.only(top: 62),
+                        child: aside,
+                      ),
+                      sideWidth: 380,
+                      gap: 40,
                     ),
                 ],
               ),

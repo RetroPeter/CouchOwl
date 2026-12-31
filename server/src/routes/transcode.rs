@@ -5,7 +5,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::probe::MediaInfo;
 use crate::routes::playback::Target;
 use crate::state::AppState;
-use crate::transcode::{Plan, args, subtitle_args};
+use crate::transcode::{Plan, args, external_subtitle_args, subtitle_args};
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::request::Parts;
@@ -158,7 +158,24 @@ const MAX_SUBTITLE: usize = 16 * 1024 * 1024;
 /// `ffmpeg` liest dafür die ganze Datei; bei 50 GB von der NAS dauert das
 const SUBTITLE_TIME: Duration = Duration::from_secs(10 * 60);
 
-/// Textuntertitel `n` einer Datei als WebVTT (`/files/<id>/subtitles/<n>`), für den Browser.
+/// Untertitel `n` als eigene Datei: Die Nummern zählen hinter den Spuren der Datei weiter.
+async fn external(
+    file: &std::path::Path,
+    info: &MediaInfo,
+    n: usize,
+) -> ApiResult<crate::subs::External> {
+    let Some(i) = n.checked_sub(info.subtitles.len()) else {
+        return Err(ApiError::bad_request("invalid_plan"));
+    };
+    let video = file.to_owned();
+    tokio::task::spawn_blocking(move || crate::subs::find(&video).into_iter().nth(i))
+        .await
+        .map_err(|_| ApiError::INTERNAL)?
+        .ok_or(ApiError::not_found("not_found"))
+}
+
+/// Textuntertitel `n` einer Datei als WebVTT (`/files/<id>/subtitles/<n>`): für den Browser
+/// und für Untertitel als eigene Dateien, die die App selbst über das Bild legt.
 pub async fn subtitle(
     State(state): State<AppState>,
     Path((id, n)): Path<(i64, usize)>,
@@ -180,7 +197,16 @@ pub async fn subtitle(
         return Err(UNAVAILABLE);
     }
     let file = state.cfg.media_dir.join(library).join(path);
-    let args = subtitle_args(&file, &info, n).map_err(ApiError::bad_request)?;
+    let args = if n < info.subtitles.len() {
+        subtitle_args(&file, &info, n).map_err(ApiError::bad_request)?
+    } else {
+        let sub = external(&file, &info, n).await?;
+        // VobSub holt die App als Datei (`subtitle_file`)
+        if sub.image() {
+            return Err(ApiError::bad_request("invalid_plan"));
+        }
+        external_subtitle_args(&sub.path)
+    };
     let Ok(Ok(_permit)) = tokio::time::timeout(
         WAIT_FOR_SLOT,
         state.transcoder.light.clone().acquire_owned(),
@@ -221,6 +247,60 @@ pub async fn subtitle(
         output.stdout,
     )
         .into_response())
+}
+
+/// VobSub als eigene Datei für die Apps (`/files/<id>/subtitles/<n>/sub.idx` und `…/sub.sub`):
+/// Der Player holt die `.sub` selbst unter derselben Adresse mit anderer Endung.
+pub async fn subtitle_file(
+    State(state): State<AppState>,
+    Path((id, n, name)): Path<(i64, usize, String)>,
+    mut parts: Parts,
+) -> ApiResult<Response> {
+    super::playback::authorize(&state, &mut parts, Target::File(id)).await?;
+    let (library, path, probe): (String, String, Option<String>) = sqlx::query_as(
+        "SELECT l.path, f.path, f.probe FROM files f JOIN libraries l ON l.id = f.library_id
+         WHERE f.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(ApiError::not_found("not_found"))?;
+    let info = probe
+        .and_then(|p| serde_json::from_str::<MediaInfo>(&p).ok())
+        .ok_or(ApiError::new(StatusCode::CONFLICT, "not_probed"))?;
+    let file = state.cfg.media_dir.join(library).join(path);
+    let sub = external(&file, &info, n).await?;
+    if !sub.image() {
+        return Err(ApiError::bad_request("invalid_plan"));
+    }
+    match name.to_ascii_lowercase().as_str() {
+        "sub.idx" => {
+            let idx = sub.path.clone();
+            let text = tokio::task::spawn_blocking(move || crate::subs::idx_for(&idx, sub.stream))
+                .await
+                .map_err(|_| ApiError::INTERNAL)?
+                .map_err(|_| ApiError::not_found("not_found"))?;
+            Ok((
+                [
+                    (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+                    (header::CACHE_CONTROL, "no-store"),
+                ],
+                text,
+            )
+                .into_response())
+        }
+        "sub.sub" => {
+            let lower = sub.path.with_extension("sub");
+            let bin = if lower.is_file() {
+                lower
+            } else {
+                sub.path.with_extension("SUB")
+            };
+            let req = axum::extract::Request::from_parts(parts, axum::body::Body::empty());
+            super::titles::serve_file(bin, req, "no-store").await
+        }
+        _ => Err(ApiError::not_found("not_found")),
+    }
 }
 
 /// Eine laufende Umwandlung. Endet sie, schreibt sie ins Protokoll, wie lange sie lief,

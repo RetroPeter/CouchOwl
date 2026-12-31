@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../core/media.dart';
+import '../core/scope.dart';
 import 'api_image.dart';
 
 /// Der Name eines Titels im Kopf seiner Seite: das Logo, wenn es eins gibt, sonst die
-/// Titelschrift ([text]). Lädt das Logo nicht, bleibt die Schrift.
+/// Titelschrift ([text]). Lädt das Logo nicht oder ist es abgeschaltet, bleibt die Schrift.
 class TitleName extends StatelessWidget {
   const TitleName(
     this.title, {
@@ -21,7 +22,15 @@ class TitleName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!title.hasLogo) return text;
+    final settings = context.app.settings;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) =>
+          title.hasLogo && settings.titleLogo ? _logo() : text,
+    );
+  }
+
+  Widget _logo() {
     return Semantics(
       label: title.title,
       header: true,

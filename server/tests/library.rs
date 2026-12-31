@@ -58,6 +58,20 @@ fn media(ctx: &Ctx) -> std::path::PathBuf {
         VIDEO,
     );
     put(&root, "Filme/Lose Datei (2020).mp4", VIDEO);
+    // Untertitel als eigene Dateien: Text neben dem Film, VobSub in „Subs“
+    let red = root.join("Filme/Rostrot (2022) [tmdbid-999]");
+    std::fs::create_dir_all(red.join("Subs")).unwrap();
+    std::fs::write(
+        red.join("Rostrot.de.srt"),
+        "1\n00:00:01,000 --> 00:00:02,000\nHallo\n",
+    )
+    .unwrap();
+    std::fs::write(
+        red.join("Subs/rr.idx"),
+        "size: 720x576\nid: en, index: 0\ntimestamp: 00:00:01:000, filepos: 000000000\n",
+    )
+    .unwrap();
+    std::fs::write(red.join("Subs/rr.sub"), b"vobsub").unwrap();
     picture(
         &root,
         "Filme/Rostrot (2022) [tmdbid-999]/backdrop.png",
@@ -303,6 +317,104 @@ async fn movies_shows_images_and_files() {
     );
     // Ohne Plakat kommt die Farbe vom Hintergrundbild
     assert_eq!(film["color"], "#D65C34");
+    if library["scan"]["ffprobe"] == true {
+        // Die eigenen Untertitel-Dateien stehen hinter den Spuren der Datei
+        let file = &film["files"][0];
+        let subs = file["media"]["subtitles"].as_array().unwrap();
+        // Nach Pfad: „Rostrot.de.srt“ vor „Subs/rr.idx“
+        let (text, first) = (subs.len() - 2, subs.len() - 1);
+        assert_eq!(
+            subs[text..],
+            [
+                json!({"codec": "subrip", "language": "ger", "title": null,
+                       "forced": false, "external": true}),
+                json!({"codec": "dvd_subtitle", "language": "eng", "title": null,
+                       "forced": false, "external": true}),
+            ]
+        );
+        let base = format!("/api/v1/files/{}/subtitles", file["id"]);
+        let (s, _, idx) = fetch(
+            &ctx,
+            None,
+            &format!("{base}/{first}/sub.idx"),
+            Some(mara),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(String::from_utf8(idx).unwrap().contains("id: en"));
+        let (s, _, sub) = fetch(
+            &ctx,
+            None,
+            &format!("{base}/{first}/sub.sub"),
+            Some(mara),
+            None,
+        )
+        .await;
+        assert_eq!((s, sub.as_slice()), (StatusCode::OK, b"vobsub".as_slice()));
+        // Ein Textuntertitel ist keine VobSub-Datei, und VobSub kein WebVTT
+        let (s, _, _) = fetch(
+            &ctx,
+            None,
+            &format!("{base}/{text}/sub.idx"),
+            Some(mara),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _, _) = fetch(&ctx, None, &format!("{base}/{first}"), Some(mara), None).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _, vtt) = fetch(&ctx, None, &format!("{base}/{text}"), Some(mara), None).await;
+        if s != StatusCode::SERVICE_UNAVAILABLE {
+            assert_eq!(s, StatusCode::OK);
+            let vtt = String::from_utf8(vtt).unwrap();
+            assert!(vtt.starts_with("WEBVTT") && vtt.contains("Hallo"), "{vtt}");
+        }
+        let (s, _, _) = fetch(
+            &ctx,
+            None,
+            &format!("{base}/{}", first + 1),
+            Some(mara),
+            None,
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    // Trailer-Schalter: von Haus aus beide aus, nur der Verwalter ändert sie
+    assert_eq!(
+        (&film["youtube_trailers"], &film["local_trailers"]),
+        (&json!(false), &json!(false))
+    );
+    const TRAILERS: &str = "/api/v1/settings/trailers";
+    let on = json!({"youtube": true, "local": true});
+    let (s, _) = call(&ctx, "PUT", TRAILERS, Some(mara), Some(on.clone())).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, v) = call(&ctx, "PUT", TRAILERS, Some(&admin), Some(on.clone())).await;
+    assert_eq!((s, &v), (StatusCode::OK, &on));
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        TRAILERS,
+        Some(&admin),
+        Some(json!({"youtube": true, "vimeo": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    let (_, v) = call(&ctx, "GET", TRAILERS, Some(&admin), None).await;
+    assert_eq!(v, on);
+    let (_, film) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{}", id("Rostrot")),
+        Some(mara),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (&film["youtube_trailers"], &film["local_trailers"]),
+        (&json!(true), &json!(true))
+    );
 
     // Serie: Staffeln in Reihenfolge, Folge aus dem Dateinamen oder aus Ordner und „Folge 3“
     let uri = format!(
@@ -489,8 +601,9 @@ async fn movies_shows_images_and_files() {
     let subtitle = format!("/api/v1/files/{file}/subtitles/0");
     let (s, _, _) = fetch(&ctx, None, &subtitle, None, None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
+    // Weder eine Spur noch eine eigene Datei mit dieser Nummer
     let (s, _, _) = fetch(&ctx, None, &format!("{subtitle}?ticket={card}"), None, None).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert_eq!(s, StatusCode::NOT_FOUND);
 
     // Eigenes Cover: nur der Verwalter, nur echte Bilder. Danach gilt es vor dem Bild im
     // Ordner, und der Titel ist für den Abgleich gesperrt.
@@ -1440,4 +1553,86 @@ async fn own_images_login_page_defaults_and_download_right() {
     )
     .await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn movies_with_several_files_are_listed() {
+    let ctx = setup_ctx().await;
+    let admin = admin_token(&ctx).await;
+    let root = ctx.dir.path().join("media");
+    const VIDEO: Option<&str> = Some("media/sample.mkv");
+    put(&root, "Filme/Apache (1954)/Apache (1954) - 720p.mkv", VIDEO);
+    put(
+        &root,
+        "Filme/Apache (1954)/Apache (1954) - 1080p.mkv",
+        VIDEO,
+    );
+    put(&root, "Filme/Rostrot (2022)/Rostrot (2022).mkv", VIDEO);
+    // Einstellungen gleich beim Anlegen: Vorgaben holen, abändern, mitschicken
+    let (s, mut auto) = call(
+        &ctx,
+        "GET",
+        "/api/v1/auto-match/defaults",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!((s, &auto["enabled"]), (StatusCode::OK, &json!(true)));
+    auto["min_score"] = json!(10);
+    let new = |auto: &Value| {
+        json!({"name": "Filme", "kind": "movies", "path": "Filme",
+               "show_poster": false, "auto_match": auto})
+    };
+    let (s, _) = call(
+        &ctx,
+        "POST",
+        "/api/v1/libraries",
+        Some(&admin),
+        Some(new(&auto)),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    auto["min_score"] = json!(80);
+    auto["enabled"] = json!(false);
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        "/api/v1/libraries",
+        Some(&admin),
+        Some(new(&auto)),
+    )
+    .await;
+    assert_eq!((s, &v["show_poster"]), (StatusCode::CREATED, &json!(false)));
+    let id = v["id"].as_i64().unwrap();
+    let (_, stored) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/libraries/{id}/auto-match"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(stored, auto);
+    let library = scanned(&ctx, &admin, id).await;
+    // Zwei Titel, drei Dateien: Die Zahl erklärt den Unterschied
+    assert_eq!(
+        (
+            &library["titles"],
+            &library["scan"]["files"],
+            &library["multi_file"]
+        ),
+        (&json!(2), &json!(3), &json!(1))
+    );
+    let uri = format!("/api/v1/libraries/{id}/multi-file");
+    let (s, list) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        (&list[0]["title"], &list[0]["year"], &list[0]["files"]),
+        (
+            &json!("Apache"),
+            &json!(1954),
+            &json!(["Apache (1954) - 1080p.mkv", "Apache (1954) - 720p.mkv"])
+        )
+    );
+    assert_eq!(list.as_array().unwrap().len(), 1);
 }

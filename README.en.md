@@ -15,13 +15,13 @@
 
 **CouchOwl** has two parts:
 
-- **CouchOwl Server** (`server/`): runs on your NAS or server, scans your movie and show folders
+- **CouchOwl Server** (`server/`): runs as a Docker container on your NAS or server, scans your movie and show folders
   and serves the files. It also brings users and a **web interface** in the browser. Written in
   Rust, a single program with SQLite.
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.1.3). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.1.4). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -47,7 +47,8 @@
   title, runtime or seasons). Minimum score, lead, sources and the fields that are applied are
   set per library. Only empty fields are filled; fields changed by hand or locked and titles
   already matched stay untouched. Anything uncertain goes to "Review matches" with the best
-  suggestion.
+  suggestion, as do titles without any details. There everything open can be matched one by
+  one; the window shows the title's folder so wrong results stand out.
 - **Edit and lock:** change details by hand. A locked field is no longer changed by matching.
   A sort title (also `<sorttitle>` from the NFO) sets the order in the library, e.g.
   “American Pie 1”; without it, the name counts.
@@ -62,16 +63,24 @@
   background, with controls on the lock screen and in the control centre (on iPhone and iPad
   without OGG and Opus). An X on the music bar stops the music.
 - **Search across everything:** movies, shows, episodes, people, albums and tracks.
-- **Trailers, chapters and extras:** trailer next to the movie or from the internet, jump to a
-  chapter, bonus material from the usual folders (`Trailers`, `Featurettes` …).
+- **Trailers, chapters and extras:** trailers from a `Trailer`/`Trailers` folder or a
+  `…-trailer` file next to the movie, otherwise the trailer from the internet in YouTube's
+  embedded player (youtube-nocookie.com, loaded only when you press play). The administrator
+  turns both on under *Settings › Trailers*; both are off by default. Jump to a chapter, bonus
+  material from the usual folders (`Trailers`, `Featurettes` …).
 - **Administration:** users, background tasks with progress and explanations, daily backup of
   the database, restoring a backup from the app. Admins see the title's folder under Details;
-  the cover on the title page can be turned off per library.
+  the cover on the title page can be turned off per library. When creating a library,
+  everything from "Edit library" can be set right away, including automatic matching for the
+  first scan. Movies with several files are listed separately.
 - **Playback without conversion (direct play):** the file reaches the device unchanged. The app
   plays it with a built-in playback engine, with a choice of audio track and subtitles. In the
   browser text subtitles arrive as WebVTT. Version, audio and subtitles can be chosen on the
-  title page beforehand. In the apps, headphone buttons and the control centre also control
-  the running film.
+  title page beforehand. Subtitles as separate files (`.srt`, `.ass`, `.ssa`, `.vtt` and VobSub
+  `.idx`/`.sub`) are found next to the video and in a `Subs`, `Subtitles` or `Untertitel`
+  folder (for shows also `Subs/<episode>/`), the language from the name or the `.idx`. The apps
+  show both kinds, the browser text subtitles. In the apps, headphone buttons and the control
+  centre also control the running film.
 - **Favourites and playlists:** titles and songs with a heart, own playlists per account,
   lyrics (also timed from `.lrc` files), repeat one track or the list.
 - **Continue watching:** position per account, resume where you stopped, "up next" for shows,
@@ -93,7 +102,8 @@
   colour from its poster. Account picture, own background for the home and sign-in page,
   server name, text size.
 - **Images:** cover, backdrop, logo and a cover per season from everything TMDB and TheTVDB
-  have, or your own file. The logo replaces the title text on the title page; `logo.png` or
+  have, or your own file. The logo replaces the title text on the title page (can be turned
+  off per account); `logo.png` or
   `clearlogo.png` in the folder (as with Jellyfin) is read too.
 - **Phone, tablet, browser:** separate layouts for phones, for tablets in portrait and for wide
   screens. The app keeps posters on the device (size adjustable, 512 MB by default) and loads
@@ -107,10 +117,28 @@
 
 ## Installation
 
-The server is provided as a Docker image:
-`ghcr.io/retropeter/couchowl:latest`.
+The server is a Docker container and runs on any machine with Docker: NAS, home server, PC.
+The ready-made image `ghcr.io/retropeter/couchowl:latest` exists for **linux/amd64** (Intel and
+AMD processors). There is no image for ARM devices (Raspberry Pi, many small NAS, Macs with
+Apple silicon) yet.
 
-### Synology NAS (Container Manager)
+### With docker compose (any system)
+
+1. Create an empty folder `config` next to [`docker-compose.yml`](docker-compose.yml).
+2. In the file, set `user` to the IDs (UID:GID) of the user who owns the media (`id <user
+   name>`). This user needs read and write access to `config` and to the media folders.
+3. Under `volumes`, enter your own media folders: the folder on the machine on the left, the
+   name under `/media` the server sees on the right.
+4. Run `docker compose up -d`, open `http://<address>:7070` in the browser and create the first
+   account (it is the administrator).
+
+**Write access to the media:** in the example the media folders are mounted writable. Then the
+server puts its metadata file `couchowl.json` next to the movie or show and can remove old NFO
+files at the push of a button. If you don't want that, add `:ro` to the line (e.g.
+`/volume1/Filme:/media/Filme:ro`). The folder is then read only, and the details stay in the
+database only.
+
+### Example: Synology NAS (Container Manager)
 
 Requirement: DSM 7.2 or newer with **Container Manager**.
 
@@ -118,20 +146,15 @@ Requirement: DSM 7.2 or newer with **Container Manager**.
    `config` inside it.
 2. **Find the user ID:** [`docker-compose.yml`](docker-compose.yml) contains `user: "1026:100"`.
    That is usually the first user created; check via SSH with `id <user name>`. This user needs
-   read and write access to `docker/couchowl/config` and read access to your media folders.
+   read and write access to `docker/couchowl/config` and to your media folders.
 3. **Enter the media folders:** in [`docker-compose.yml`](docker-compose.yml) under `volumes`,
-   enter your own folders, for example `/volume1/Filme:/media/Filme:ro`. Your folder is on the
-   left, the name the server sees is on the right. `:ro` means read only.
+   enter your own folders, for example `/volume1/Filme:/media/Filme`. Your folder is on the
+   left, the name the server sees is on the right.
 4. **Create the project:** Container Manager → Project → Create. Choose `docker/couchowl` as the
    path, "Create docker-compose.yml" as the source and paste the content of the file.
 5. **Start:** afterwards `http://<NAS IP>:7070/api/v1/system` shows the version.
 6. **Set up:** open `http://<NAS IP>:7070` in the browser, create the first account (it is the
    administrator) and add the media folders under "Libraries".
-
-### Other systems with Docker
-
-Create a folder `config` next to `docker-compose.yml`, adjust `user` (UID:GID) and the media
-folders, then run `docker compose up -d`.
 
 ### Security
 
@@ -141,7 +164,8 @@ folders, then run `docker compose up -d`.
   network and via VPN (private IP addresses, `nas.local`, `nas.lan` …). All other addresses need
   https. Without a scheme it tries https first, then http.
 - The container runs without root, with a read-only file system and without extra privileges.
-  The media folders are mounted read-only.
+  It only writes to `config` and, unless you turn it off with `:ro`, to the media folders (only
+  its own `couchowl.json` files and removing old NFO files).
 - **Sign-in protection:** after 10 failed attempts within 15 minutes the sender is blocked, an
   account itself after 50 failed attempts within one hour.
 - **Behind a reverse proxy**, enable `COUCHOWL_TRUSTED_PROXIES=172.16.0.0/12` in
@@ -180,8 +204,9 @@ so. HDR is mapped to a normal picture when re-encoding. Dolby Vision without an 
 **The server** collects no data for third parties. It only goes online if the administrator
 has entered keys for metadata sources, and then only to TMDB, TheTVDB and OMDb: it sends the
 title or ID of a movie or show and fetches texts and images. The images are then served by
-your own server; the app loads nothing from other hosts. A trailer from the internet only opens
-on a tap, outside the app. On every sign-in and every failed attempt it writes user name and IP address to its
+your own server; the app loads nothing from other hosts. The only exception are YouTube
+trailers if the administrator turns them on: only when you press play does the player load
+from youtube-nocookie.com. On every sign-in and every failed attempt it writes user name and IP address to its
 log; the entries stay as long as Docker keeps the container log. For "Made for you" the server
 remembers per account which tracks were played; this stays in its database. The app keeps
 posters and images in its cache on the device; in the settings it can be made smaller, turned
@@ -234,7 +259,12 @@ server/src/library.rs      scanning a library into the database
 server/src/nfo.rs          reading Jellyfin NFO files
 server/src/probe.rs        technical data of a file via ffprobe
 server/src/color.rs        colour of a title from its poster
-server/src/routes/         sign-in page, libraries, titles, playback, users
+server/src/meta/           TMDB, TheTVDB, OMDb: search, fetch, apply, load images
+server/src/sidecar.rs      the own metadata file couchowl.json
+server/src/subs.rs         subtitles as separate files next to the video
+server/src/music.rs        scanning music and grouping it into albums
+server/src/routes/         sign-in page, libraries, titles, playback, users, matching,
+                           search, music, tasks, backups, trailers
 server/migrations/         database structure
 server/tests/              tests of the API
 app/lib/core/              connection to the server, sign-in, data model

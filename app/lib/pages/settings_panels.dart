@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
-import '../core/app_info.dart';
 import '../core/app_settings.dart';
 import '../core/media.dart';
 import '../core/models.dart' show Json;
@@ -446,60 +445,5 @@ class _SegmentScheduleState extends State<_SegmentSchedule> {
     } finally {
       if (mounted) setState(() => _starting = false);
     }
-  }
-}
-
-/// Über: Versionen, Lizenz, Quellen der Metadaten.
-class AboutPanel extends StatelessWidget {
-  const AboutPanel({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l;
-    final skin = context.skin;
-    final session = context.app.session;
-    Widget row(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 140,
-            child: Text(label, style: TextStyle(color: skin.muted)),
-          ),
-          Expanded(child: SelectableText(value)),
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        PanelTitle(l.navAbout, l.aboutIntro(appName)),
-        SettingCard(
-          children: [
-            row(l.aboutApp, appVersion),
-            row(l.aboutServer, session.system?.version ?? l.unknownValue),
-            row(l.serverAddress, session.origin),
-            row(l.aboutLicense, 'AGPL-3.0'),
-            row(l.aboutSource, 'github.com/RetroPeter/CouchOwl'),
-          ],
-        ),
-        const SizedBox(height: 20),
-        // Die Quellen verlangen, dass man sie nennt
-        Text(
-          l.aboutAttribution,
-          style: TextStyle(fontSize: 13, height: 1.5, color: skin.muted),
-        ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: () => showLicensePage(
-            context: context,
-            applicationName: appName,
-            applicationVersion: appVersion,
-          ),
-          child: Text(l.aboutLicenses),
-        ),
-      ],
-    );
   }
 }
