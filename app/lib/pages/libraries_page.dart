@@ -196,7 +196,15 @@ class _LibraryLine extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text('$kind · ${library.path}', style: muted),
                 const SizedBox(height: 3),
-                if (scan.running)
+                if (scan.waiting)
+                  Row(
+                    children: [
+                      Icon(Icons.hourglass_empty, size: 14, color: skin.muted),
+                      const SizedBox(width: 6),
+                      Text(l.scanWaiting, style: muted),
+                    ],
+                  )
+                else if (scan.running)
                   Row(
                     children: [
                       SizedBox.square(

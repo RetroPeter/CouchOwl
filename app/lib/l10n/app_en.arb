@@ -468,6 +468,7 @@
   "reviewReasonUntried": "Never matched, no details",
   "reviewOpenTitles": "{count, plural, =1{1 open title} other{{count} open titles}}",
   "reviewOneByOne": "Match one by one",
+  "scanWaiting": "Waiting until another library has finished scanning …",
   "libraryAdd": "Add library",
   "libraryName": "Name",
   "libraryKind": "Type",

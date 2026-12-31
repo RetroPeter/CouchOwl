@@ -1425,6 +1425,10 @@ class LEn extends L {
   String get reviewOneByOne => 'Match one by one';
 
   @override
+  String get scanWaiting =>
+      'Waiting until another library has finished scanning …';
+
+  @override
   String get libraryAdd => 'Add library';
 
   @override

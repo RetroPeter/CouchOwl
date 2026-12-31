@@ -507,6 +507,7 @@
   "reviewOpenTitles": "{count, plural, =1{1 Titel offen} other{{count} Titel offen}}",
   "@reviewOpenTitles": {"placeholders": {"count": {"type": "int"}}},
   "reviewOneByOne": "Der Reihe nach abgleichen",
+  "scanWaiting": "Wartet, bis eine andere Bibliothek fertig eingelesen ist …",
   "libraryAdd": "Bibliothek anlegen",
   "libraryName": "Name",
   "libraryKind": "Art",

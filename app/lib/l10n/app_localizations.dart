@@ -2530,6 +2530,12 @@ abstract class L {
   /// **'Der Reihe nach abgleichen'**
   String get reviewOneByOne;
 
+  /// No description provided for @scanWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet, bis eine andere Bibliothek fertig eingelesen ist …'**
+  String get scanWaiting;
+
   /// No description provided for @libraryAdd.
   ///
   /// In de, this message translates to:

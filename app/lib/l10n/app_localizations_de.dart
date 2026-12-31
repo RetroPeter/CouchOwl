@@ -1433,6 +1433,10 @@ class LDe extends L {
   String get reviewOneByOne => 'Der Reihe nach abgleichen';
 
   @override
+  String get scanWaiting =>
+      'Wartet, bis eine andere Bibliothek fertig eingelesen ist …';
+
+  @override
   String get libraryAdd => 'Bibliothek anlegen';
 
   @override

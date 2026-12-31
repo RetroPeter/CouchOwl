@@ -23,6 +23,9 @@ pub struct AppState {
     pub tasks: Arc<Mutex<HashMap<&'static str, crate::routes::tasks::TaskStatus>>>,
     /// Umwandeln beim Abspielen
     pub transcoder: Arc<crate::transcode::Transcoder>,
+    /// Es liest immer nur eine Bibliothek ein; die anderen warten. Gleichzeitig hielte die
+    /// große Schreibrunde der einen die Datenbank so lange, dass die andere abbräche.
+    pub scans: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl AppState {
@@ -61,12 +64,15 @@ impl AppState {
             // Zwischendaten im Speicher: im Container ist das Dateisystem schreibgeschützt,
             // SQLite fände sonst kein Temp-Verzeichnis
             .pragma("temp_store", "memory")
-            .busy_timeout(Duration::from_secs(5));
+            // Großzügig: Eine große Schreibrunde beim Einlesen hält die Datenbank auf der NAS
+            // auch mal länger; Abgleich und Weiterschauen sollen dann warten statt scheitern
+            .busy_timeout(Duration::from_secs(30));
         let db = SqlitePool::connect_with(opts).await?;
         sqlx::migrate!().run(&db).await?;
         // Ein beim letzten Lauf abgebrochenes Einlesen soll nicht für immer „läuft“ melden
         sqlx::query(
-            "UPDATE libraries SET scan = json_set(scan, '$.running', json('false'))
+            "UPDATE libraries SET scan = json_set(scan, '$.running', json('false'),
+                                             '$.waiting', json('false'))
              WHERE json_extract(scan, '$.running')",
         )
         .execute(&db)
@@ -89,6 +95,7 @@ impl AppState {
             limits: Arc::default(),
             guard: Arc::new(guard),
             tickets: Arc::default(),
+            scans: Arc::default(),
         })
     }
 }

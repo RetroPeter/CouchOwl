@@ -204,7 +204,9 @@ async fn movies_shows_images_and_files() {
         (&library["titles"], &library["scan"]["files"]),
         (&json!(3), &json!(3))
     );
+    // Beide gleich nacheinander angelegt: Sie lesen der Reihe nach ein, keine bricht ab
     let library = scanned(&ctx, &admin, shows).await;
+    assert_eq!(library["scan"]["error"], Value::Null);
     assert_eq!(
         (&library["titles"], &library["scan"]["files"]),
         (&json!(1), &json!(3))
@@ -1594,6 +1596,8 @@ async fn movies_with_several_files_are_listed() {
     assert_eq!(s, StatusCode::BAD_REQUEST);
     auto["min_score"] = json!(80);
     auto["enabled"] = json!(false);
+    // Liest gerade eine andere Bibliothek ein, wartet die neue und sagt es
+    let turn = ctx.state.scans.lock().await;
     let (s, v) = call(
         &ctx,
         "POST",
@@ -1603,6 +1607,11 @@ async fn movies_with_several_files_are_listed() {
     )
     .await;
     assert_eq!((s, &v["show_poster"]), (StatusCode::CREATED, &json!(false)));
+    assert_eq!(
+        (&v["scan"]["running"], &v["scan"]["waiting"]),
+        (&json!(true), &json!(true))
+    );
+    drop(turn);
     let id = v["id"].as_i64().unwrap();
     let (_, stored) = call(
         &ctx,
@@ -1614,6 +1623,7 @@ async fn movies_with_several_files_are_listed() {
     .await;
     assert_eq!(stored, auto);
     let library = scanned(&ctx, &admin, id).await;
+    assert_eq!(library["scan"]["waiting"], json!(false));
     // Zwei Titel, drei Dateien: Die Zahl erklärt den Unterschied
     assert_eq!(
         (

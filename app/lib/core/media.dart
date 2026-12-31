@@ -46,6 +46,7 @@ class Library {
 class ScanReport {
   ScanReport.fromJson(Json j)
     : running = j['running'] as bool? ?? false,
+      waiting = j['waiting'] as bool? ?? false,
       finished = j['finished'] as int?,
       titles = j['titles'] as int? ?? 0,
       files = j['files'] as int? ?? 0,
@@ -54,6 +55,9 @@ class ScanReport {
       error = j['error'] as String?;
 
   final bool running;
+
+  /// Angestoßen, aber eine andere Bibliothek liest gerade ein
+  final bool waiting;
   final int? finished;
   final int titles;
   final int files;

@@ -21,6 +21,8 @@ const SKIPPED_KEPT: usize = 10_000;
 #[serde(default)]
 pub struct ScanReport {
     pub running: bool,
+    /// Angestoßen, wartet aber, bis eine andere Bibliothek fertig eingelesen ist
+    pub waiting: bool,
     pub started: Option<i64>,
     pub finished: Option<i64>,
     pub titles: i64,
@@ -56,6 +58,7 @@ async fn save_report(db: &SqlitePool, library: i64, report: &ScanReport) -> ApiR
 pub async fn begin(db: &SqlitePool, library: i64) -> ApiResult<bool> {
     let started = ScanReport {
         running: true,
+        waiting: true,
         started: Some(now()),
         ..Default::default()
     };
@@ -75,6 +78,18 @@ pub async fn begin(db: &SqlitePool, library: i64) -> ApiResult<bool> {
 /// Liest die Bibliothek ein; vorher [`begin`] aufrufen. Der Bericht wird immer gespeichert,
 /// auch nach einem Fehler, damit „läuft“ nicht stehen bleibt.
 pub async fn run(state: &AppState, library: i64) -> ScanReport {
+    // Der Reihe nach: Eine angelegte oder angestoßene Bibliothek wartet, bis die vorige fertig ist
+    let _turn = state.scans.lock().await;
+    // Jetzt ist sie dran: „wartet“ wird zu „läuft“
+    if let Err(e) = sqlx::query(
+        "UPDATE libraries SET scan = json_set(scan, '$.waiting', json('false')) WHERE id = ?",
+    )
+    .bind(library)
+    .execute(&state.db)
+    .await
+    {
+        tracing::warn!("Einlesen: Stand „läuft“ nicht gespeichert: {e:?}");
+    }
     let mut report = match scan_library(state, library).await {
         Ok(report) => report,
         Err(code) => ScanReport {

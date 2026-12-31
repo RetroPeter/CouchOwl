@@ -357,6 +357,13 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - **Über:** Aufbau wie bei den anderen Programmen von RetroPeter (Zweckbestimmung,
   Datenschutz, Impressum), `about_panel.dart`.
 
+## Seit 0.1.5
+
+- **Einlesen nacheinander:** `AppState.scans` (Mutex) in `library::run`; immer nur eine
+  Bibliothek liest ein. Wartende zeigen `scan.waiting` („wartet“), bis sie dran sind.
+- **Wartezeit der Datenbank:** `busy_timeout` 30 s statt 5 s, damit Abgleich und Weiterschauen
+  während einer großen Schreibrunde warten statt mit „database is locked“ abzubrechen.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert
