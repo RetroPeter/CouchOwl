@@ -279,7 +279,7 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   Benachrichtigung, das X an der Musikleiste und „Musik beenden“ in „Jetzt läuft“ beenden die
   Musik.
 
-## Nach 0.1.0
+## Seit 0.1.1
 
 - **Erkennung (`scan.rs`):** Filmordner ohne Video werden bis zu drei Ebenen tief durchsucht
   (Sammlungen); DVD- und Blu-ray-Ordner (`VIDEO_TS`, `BDMV`) bleiben außen vor. Mehrere Videos
