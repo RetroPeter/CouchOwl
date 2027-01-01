@@ -321,9 +321,16 @@ pub async fn details(
         ratings.insert("tmdb".to_owned(), (score * 10.0).round() / 10.0);
     }
     let external = v.get("external_ids").cloned().unwrap_or(Value::Null);
+    // Nur Serien tragen `status`: beendet oder abgesetzt, sonst läuft sie noch
+    let ended = (kind == Kind::Show)
+        .then(|| text(&v, "status"))
+        .flatten()
+        .map(|status| matches!(status.as_str(), "Ended" | "Canceled"));
     Ok(Details {
         source: "tmdb",
         id: tmdb_id.to_owned(),
+        ended,
+        end_year: year(text(&v, "last_air_date").as_deref()),
         title: title_of(&v),
         original_title: text(&v, "original_title").or_else(|| text(&v, "original_name")),
         year: year(premiered.as_deref()),

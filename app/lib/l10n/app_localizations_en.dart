@@ -3082,4 +3082,503 @@ class LEn extends L {
   @override
   String get playbackQualityHint =>
       'Converted by the server during playback. \"Original\" plays the file directly.';
+
+  @override
+  String get renameMenu => 'Rename folders';
+
+  @override
+  String get renameTitle => 'Rename folders and files';
+
+  @override
+  String get renameIntro =>
+      'Matched titles only. Collection folders stay; only the title folders inside them are renamed. Watched state, resume points and downloads are kept.';
+
+  @override
+  String get renamePatternMovies => 'Title (year)/Title (year).mkv';
+
+  @override
+  String get renamePatternShows =>
+      'Show (2005 - 2019)/Staffel 01/S01E02 - Episode title.mkv';
+
+  @override
+  String get renameRules =>
+      'Renamed along: every file CouchOwl uses (video, subtitles, NFO, trailer). Fixed names such as poster.jpg and couchowl.json stay. \"?\" is dropped, \":\" becomes \" - \", also dropped: < > \" / \\ | * and trailing dots. A show still running: (2005 - ). An episode without a title: S01E02.mkv. Films without a folder of their own get one; episodes without a season folder move into theirs.';
+
+  @override
+  String renameSummary(int titles, int files) {
+    final intl.NumberFormat titlesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String titlesString = titlesNumberFormat.format(titles);
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      titles,
+      locale: localeName,
+      other: '$titlesString titles',
+      one: '1 title',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$filesString files',
+      one: '1 file',
+    );
+    return '$_temp0 to change · $_temp1';
+  }
+
+  @override
+  String renameSkippedCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString skipped';
+  }
+
+  @override
+  String get renameFilterChanges => 'Changes only';
+
+  @override
+  String get renameFilterMovies => 'Films';
+
+  @override
+  String get renameFilterShows => 'Shows';
+
+  @override
+  String get renameFilterSkipped => 'Skipped';
+
+  @override
+  String get renameSearch => 'Search again';
+
+  @override
+  String get renameLog => 'Log';
+
+  @override
+  String get renameSearching => 'Looking at the folders …';
+
+  @override
+  String renameSearchingState(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Looking at the folders: $doneString of $totalString';
+  }
+
+  @override
+  String get renameNothing =>
+      'All matched titles already have the right names.';
+
+  @override
+  String get renameNoPlan => 'After a run, a new preview is needed.';
+
+  @override
+  String renameFormerly(String old) {
+    return 'was: $old';
+  }
+
+  @override
+  String get renameCollectionStays => 'collection folder stays';
+
+  @override
+  String renameIn(String parent) {
+    return 'in $parent';
+  }
+
+  @override
+  String renameTagMovie(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString files',
+      one: '1 file',
+    );
+    return 'Film · $_temp0';
+  }
+
+  @override
+  String renameTagShow(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString files',
+      one: '1 file',
+    );
+    return 'Show · $_temp0';
+  }
+
+  @override
+  String get renameExpand => 'Expand';
+
+  @override
+  String get renameCollapse => 'Collapse';
+
+  @override
+  String renameCheck(String title) {
+    return 'Rename $title';
+  }
+
+  @override
+  String renameStay(String names) {
+    return 'Stay: $names';
+  }
+
+  @override
+  String renameMore(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Show $countString more';
+  }
+
+  @override
+  String renameSkippedTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'SKIPPED ($countString)';
+  }
+
+  @override
+  String get renameReasonSameName => 'Same name';
+
+  @override
+  String renameSameName(String title, String path) {
+    return '$title: $path already exists, or two titles would share that name';
+  }
+
+  @override
+  String get renameReasonPlaying => 'Playing now';
+
+  @override
+  String renamePlaying(String title) {
+    return '$title is being played';
+  }
+
+  @override
+  String get renameReasonNoYear => 'Year missing';
+
+  @override
+  String renameNoYear(String title) {
+    return '$title has no year';
+  }
+
+  @override
+  String get renameReasonNoEnd => 'End unknown';
+
+  @override
+  String renameNoEnd(String title) {
+    return '$title: the source does not say whether the show is still running';
+  }
+
+  @override
+  String get renameReasonStale => 'Scan first';
+
+  @override
+  String renameStale(String path) {
+    return '$path: the files have changed since the last scan';
+  }
+
+  @override
+  String get renameReasonBadName => 'Name not possible';
+
+  @override
+  String renameBadName(String title) {
+    return '$title: scanning skips names that start with . @ or #';
+  }
+
+  @override
+  String get renameReasonUnmatched => 'Not matched';
+
+  @override
+  String renameUnmatched(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString titles',
+      one: '1 title',
+    );
+    return '$_temp0, see';
+  }
+
+  @override
+  String renameChecked(int checked, int total) {
+    final intl.NumberFormat checkedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String checkedString = checkedNumberFormat.format(checked);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$checkedString of $totalString ticked';
+  }
+
+  @override
+  String get renameStart => 'Rename …';
+
+  @override
+  String get renameStep2 => 'STEP 2 OF 2';
+
+  @override
+  String renameConfirmTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString titles',
+      one: '1 title',
+    );
+    return 'Really rename $_temp0?';
+  }
+
+  @override
+  String renameConfirmCounts(int files, int folders, String libraries) {
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+    final intl.NumberFormat foldersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String foldersString = foldersNumberFormat.format(folders);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$filesString files',
+      one: '1 file',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString folders',
+      one: '1 folder',
+    );
+    return '$_temp0 and $_temp1 in $libraries';
+  }
+
+  @override
+  String renameConfirmSkipped(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString titles are',
+      one: '1 title is',
+    );
+    return '$_temp0 skipped';
+  }
+
+  @override
+  String get renameConfirmLog =>
+      'The log records what was renamed. Under \"Log\" the whole run can be undone.';
+
+  @override
+  String get renameConfirmOthers =>
+      'Other programs pointing at the same folders will find the files under their new names afterwards.';
+
+  @override
+  String renameConfirmGo(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString titles',
+      one: '1 title',
+    );
+    return 'Rename $_temp0';
+  }
+
+  @override
+  String get renameLogIntro =>
+      'The last 10 runs. \"Undo\" gives all folders and files of a run their old names back.';
+
+  @override
+  String get renameBack => 'To the preview';
+
+  @override
+  String get renameRunning => 'Running';
+
+  @override
+  String renameRunningState(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$doneString of $totalString titles';
+  }
+
+  @override
+  String get renameRunningHint =>
+      'Also listed under \"Running tasks\". If the run is interrupted, the log up to that point stays and can be undone.';
+
+  @override
+  String renameRunLine(int titles, int files, String user) {
+    final intl.NumberFormat titlesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String titlesString = titlesNumberFormat.format(titles);
+    final intl.NumberFormat filesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String filesString = filesNumberFormat.format(files);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      titles,
+      locale: localeName,
+      other: '$titlesString titles',
+      one: '1 title',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$filesString files',
+      one: '1 file',
+    );
+    return '$user · $_temp0, $_temp1';
+  }
+
+  @override
+  String get renameUndo => 'Undo …';
+
+  @override
+  String get renameUndone => 'Undone';
+
+  @override
+  String get renameAborted => 'Interrupted';
+
+  @override
+  String renameMoreEntries(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString more entries',
+      one: '1 more entry',
+    );
+    return '… $_temp0';
+  }
+
+  @override
+  String get renameDownload => 'Download as text file';
+
+  @override
+  String renameSaved(String path) {
+    return 'Saved: $path';
+  }
+
+  @override
+  String get renameLogNote =>
+      'Undo checks every entry first: if a folder has since been moved, renamed or deleted, or the old name is taken again, it is skipped and reported. Runs older than the last 10 are dropped.';
+
+  @override
+  String get renameNoRuns => 'No run yet.';
+
+  @override
+  String renameUndoConfirmTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString titles',
+      one: '1 title',
+    );
+    return 'Undo $_temp0?';
+  }
+
+  @override
+  String get renameUndoConfirmText =>
+      'All folders and files of this run get their old names back. Whatever has changed since then stays and is reported.';
+
+  @override
+  String get renameUndoGo => 'Undo';
+
+  @override
+  String renameUndoReport(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString titles',
+      one: '1 title',
+    );
+    return '$_temp0 undone.';
+  }
+
+  @override
+  String renameUndoSkipped(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString titles',
+      one: '1 title',
+    );
+    return '$_temp0 could not be undone (moved, deleted, or the old name is taken):';
+  }
+
+  @override
+  String get taskRename => 'Rename folders and files';
+
+  @override
+  String get taskRenameInfo =>
+      'Runs when you start or undo a run under \"Rename folders\". It can only be started there, after preview and confirmation.';
+
+  @override
+  String taskRenameState(int done, int total, String current) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$doneString of $totalString · $current';
+  }
+
+  @override
+  String get err_plan_outdated =>
+      'The preview is outdated. Please search again.';
 }

@@ -11,6 +11,7 @@ pub mod music;
 pub mod netguard;
 pub mod nfo;
 pub mod probe;
+pub mod rename;
 pub mod routes;
 pub mod scan;
 pub mod segments;
@@ -145,6 +146,13 @@ pub fn app(state: state::AppState) -> Router {
             "/maintenance/cleanup",
             get(routes::maintenance::cleanup_preview).post(routes::maintenance::cleanup_delete),
         )
+        .route("/rename", get(routes::rename::overview))
+        .route("/rename/scan", post(routes::rename::scan))
+        .route("/rename/titles/{id}", get(routes::rename::title))
+        .route("/rename/run", post(routes::rename::start))
+        .route("/rename/runs", get(routes::rename::runs))
+        .route("/rename/runs/{id}/undo", post(routes::rename::undo))
+        .route("/rename/runs/{id}/log", get(routes::rename::log))
         .route("/maintenance/nfo", get(metadata::nfo_preview))
         .route("/maintenance/nfo/delete", post(metadata::nfo_delete))
         .route(

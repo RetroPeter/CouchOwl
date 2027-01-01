@@ -11,6 +11,7 @@ import 'libraries_page.dart';
 import 'login_settings_page.dart';
 import 'maintenance_panels.dart';
 import 'settings_admin.dart';
+import 'rename_panel.dart';
 import 'settings_home.dart';
 import 'settings_more.dart';
 import 'about_panel.dart';
@@ -29,6 +30,7 @@ enum SettingsArea {
   trailers,
   matching,
   cleanup,
+  rename,
   review,
   users,
   userDefaults,
@@ -44,6 +46,7 @@ enum SettingsArea {
     trailers,
     matching,
     cleanup,
+    rename,
     review,
     users,
     userDefaults,
@@ -63,6 +66,7 @@ enum SettingsArea {
     trailers => Icons.smart_display_outlined,
     matching => Icons.description_outlined,
     cleanup => Icons.cleaning_services_outlined,
+    rename => Icons.drive_file_rename_outline,
     review => Icons.fact_check_outlined,
     users => Icons.group_outlined,
     userDefaults => Icons.person_add_alt,
@@ -83,6 +87,7 @@ enum SettingsArea {
     trailers => const TrailersPanel(),
     matching => const MatchingPanel(),
     cleanup => const CleanupPanel(),
+    rename => const RenamePanel(),
     review => const AutoReviewPanel(),
     users => const UsersPanel(),
     tasks => const TasksPanel(),
@@ -301,6 +306,7 @@ class _AreasState extends State<_Areas> {
           (SettingsArea.review, l.reviewTitle),
           (SettingsArea.matching, l.navMatching),
           (SettingsArea.cleanup, l.cleanupTitle),
+          (SettingsArea.rename, l.renameMenu),
         ]),
       ),
       (

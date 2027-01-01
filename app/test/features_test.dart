@@ -77,6 +77,10 @@ class _Server {
   /// Der Treffer beim Abgleich bringt ein Cover mit
   bool previewPoster = false;
 
+  /// Umbenennen: Der Lauf ist gestartet bzw. wieder zurückgenommen
+  bool renamed = false;
+  bool renameUndone = false;
+
   String get url => 'http://127.0.0.1:${_http.port}';
 
   static Future<_Server> start() async {
@@ -628,8 +632,140 @@ class _Server {
             'skipped': 0,
             'error': 'omdb_limit',
           },
+          {
+            'id': 'rename',
+            'running': false,
+            'finished': 5,
+            'done': 409,
+            'total': 409,
+            'skipped': 0,
+          },
         ]);
       case ('POST', '/tasks/files'):
+        r.response.statusCode = 202;
+      case ('GET', '/rename'):
+        json({
+          'scan': {'running': false, 'done': 3, 'total': 3, 'error': null},
+          // Nach einem Lauf ist die Vorschau verbraucht
+          'plan': renamed
+              ? null
+              : {
+                  'id': 'plan-1',
+                  'titles': 3,
+                  'files': 53,
+                  'unmatched': 231,
+                  'items': [
+                    {
+                      'id': 41,
+                      'kind': 'movie',
+                      'library': 'Filme',
+                      'parent': '',
+                      'old': 'Kevin allein zuhaus (1990)',
+                      'new': 'Kevin - Allein zu Haus (1990)',
+                      'files': 4,
+                      'sample': {'old': 'kevin.mkv', 'new': 'Kevin.mkv'},
+                    },
+                    {
+                      'id': 42,
+                      'kind': 'movie',
+                      'library': 'Filme',
+                      'parent': 'Jean Paul Belmondo Sammlung',
+                      'old': 'Belmondo - Der Profi',
+                      'new': 'Der Profi (1981)',
+                      'files': 1,
+                      'sample': null,
+                    },
+                    {
+                      'id': 43,
+                      'kind': 'show',
+                      'library': 'Serien',
+                      'parent': '',
+                      'old': 'Die Nachbarn',
+                      'new': 'Die Nachbarn (2005 - )',
+                      'files': 48,
+                      'sample': {
+                        'old': 'Season 1/die.nachbarn.s01e02.mkv',
+                        'new': 'Staffel 01/S01E02 - Der Umzug.mkv',
+                      },
+                    },
+                  ],
+                  'skipped': [
+                    {
+                      'reason': 'same_name',
+                      'title': 'Alien 1 (1979)',
+                      'path': 'Filme/Alien (1979)',
+                    },
+                    {
+                      'reason': 'playing',
+                      'title': 'Baby Driver',
+                      'path': 'Filme/Baby Driver (2017)',
+                    },
+                  ],
+                },
+          'report': renameUndone
+              ? {
+                  'run': 7,
+                  'undone': 1,
+                  'skipped': ['Filme/Sammlung/Der Profi (1981)'],
+                }
+              : null,
+        });
+      case ('POST', '/rename/scan'):
+        r.response.statusCode = 202;
+      case ('GET', '/rename/titles/41'):
+        json({
+          'rows': [
+            {
+              'old': 'Filme/Kevin allein zuhaus (1990)',
+              'new': 'Filme/Kevin - Allein zu Haus (1990)',
+            },
+            {
+              'old': 'Kevin.allein.zuhaus.1990.mkv',
+              'new': 'Kevin - Allein zu Haus (1990).mkv',
+            },
+          ],
+          'stay': ['poster.jpg', 'couchowl.json'],
+        });
+      case ('POST', '/rename/run'):
+        renamed = true;
+        r.response.statusCode = 202;
+      case ('GET', '/rename/runs'):
+        json([
+          if (renamed)
+            {
+              'id': 7,
+              'started_at': 1798818000,
+              'finished_at': 1798818060,
+              'user': 'Peter',
+              'titles': 2,
+              'files': 52,
+              'skipped': 3,
+              'undone_at': null,
+              'open': renameUndone ? 1 : 2,
+              'entries': 60,
+              'rows': [
+                {
+                  'old': 'Filme/Kevin allein zuhaus (1990)',
+                  'new': 'Filme/Kevin - Allein zu Haus (1990)',
+                },
+              ],
+            },
+          {
+            'id': 5,
+            'started_at': 1798300000,
+            'finished_at': 1798300050,
+            'user': 'Peter',
+            'titles': 3,
+            'files': 7,
+            'skipped': 0,
+            'undone_at': 1798300900,
+            'open': 0,
+            'entries': 0,
+            'rows': <Object>[],
+          },
+        ]);
+      case ('POST', '/rename/runs/7/undo'):
+        renameUndone = true;
         r.response.statusCode = 202;
       case ('POST', '/backups/couchowl-1798560000.db/restore'):
         r.response.statusCode = 202;
@@ -1260,6 +1396,190 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  appTest('Ordner umbenennen: Vorschau, zweite Bestätigung, Protokoll, zurück', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Einstellungen'));
+    await settle(tester);
+    // Unter „Laufende Aufgaben“ steht der Lauf, aber ohne Knopf zum Starten
+    await tester.ensureVisible(find.text('Laufende Aufgaben'));
+    await settle(tester);
+    await tester.tap(find.text('Laufende Aufgaben'));
+    await settle(tester);
+    expect(find.text('Ordner und Dateien umbenennen'), findsOneWidget);
+    expect(find.text('Fertig: 409 erledigt'), findsOneWidget);
+    expect(find.text('Starten'), findsNWidgets(4));
+
+    await tester.ensureVisible(find.text('Ordner umbenennen'));
+    await settle(tester);
+    await tester.tap(find.text('Ordner umbenennen'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Titel (Jahr)/Titel (Jahr).mkv'), findsOneWidget);
+    expect(
+      find.textContaining('3 Titel zu ändern · 53 Dateien', findRichText: true),
+      findsOneWidget,
+    );
+    // Sammelordner bleibt; bei der Serie zeigt ein Beispiel, was sich im Ordner ändert
+    expect(
+      find.textContaining(
+        'Jean Paul Belmondo Sammlung/Der Profi (1981)',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('bisher: Belmondo - Der Profi · Sammelordner bleibt'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'bisher: Die Nachbarn · Season 1/die.nachbarn.s01e02.mkv → '
+        'Staffel 01/S01E02 - Der Umzug.mkv',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Serie · 48 Dateien'), findsOneWidget);
+    expect(find.text('ÜBERSPRUNGEN (2)'), findsOneWidget);
+    expect(
+      find.text(
+        'Alien 1 (1979): Filme/Alien (1979) gibt es schon, oder zwei Titel '
+        'würden so heißen',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Baby Driver wird abgespielt'), findsOneWidget);
+    expect(find.text('231 Titel, siehe '), findsOneWidget);
+    expect(find.text('3 von 3 angehakt'), findsOneWidget);
+
+    // Aufklappen lädt die Zeilen des Titels
+    await tester.tap(find.text('Aufklappen').first);
+    await settle(tester);
+    expect(find.text('Kevin.allein.zuhaus.1990.mkv'), findsOneWidget);
+    expect(find.text('Kevin - Allein zu Haus (1990).mkv'), findsOneWidget);
+    expect(find.text('Bleiben: poster.jpg, couchowl.json'), findsOneWidget);
+    await tester.tap(find.text('Zuklappen'));
+    await settle(tester);
+
+    // Der Filter zeigt nur Serien; die Haken bleiben
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Serien'));
+    await settle(tester);
+    expect(find.text('Film · 4 Dateien'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Nur Änderungen'));
+    await settle(tester);
+    await tester.tap(
+      find.bySemanticsLabel('Der Profi (1981) umbenennen').first,
+    );
+    await settle(tester);
+    expect(find.text('2 von 3 angehakt'), findsOneWidget);
+
+    // Zweite Bestätigung nennt Zahlen, Übersprungenes und den Hinweis auf andere Programme
+    await tester.ensureVisible(find.text('Umbenennen …'));
+    await tester.tap(find.text('Umbenennen …'));
+    await settle(tester);
+    expect(find.text('SCHRITT 2 VON 2'), findsOneWidget);
+    expect(find.text('2 Titel wirklich umbenennen?'), findsOneWidget);
+    expect(
+      find.text('• 52 Dateien und 2 Ordner in „Filme“, „Serien“'),
+      findsOneWidget,
+    );
+    expect(find.text('• 3 Titel werden übersprungen'), findsOneWidget);
+    expect(
+      find.textContaining('Andere Programme, die auf dieselben Ordner zeigen'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+    expect(server.sent.where((s) => s.$2 == '/rename/run'), isEmpty);
+    await tester.tap(find.text('Umbenennen …'));
+    await settle(tester);
+    await tester.tap(find.text('2 Titel umbenennen'));
+    await settle(tester);
+    await settle(tester);
+    expect(server.body('POST', '/rename/run'), {
+      'plan': 'plan-1',
+      'except': [42],
+    });
+
+    // Danach das Protokoll: wer, wie viel, und was sich noch zurücknehmen lässt
+    expect(find.text('Protokoll'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Peter · 2 Titel, 52 Dateien · 3 übersprungen',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Zurückgenommen'), findsOneWidget);
+    expect(find.text('Zurücknehmen …'), findsOneWidget);
+    await tester.tap(find.text('Aufklappen').first);
+    await settle(tester);
+    expect(find.text('Filme/Kevin - Allein zu Haus (1990)'), findsOneWidget);
+    expect(find.text('… 59 weitere Einträge'), findsOneWidget);
+    expect(find.text('Als Textdatei laden'), findsOneWidget);
+
+    await tester.tap(find.text('Zurücknehmen …'));
+    await settle(tester);
+    expect(find.text('2 Titel zurücknehmen?'), findsOneWidget);
+    await tester.tap(find.text('Zurücknehmen'));
+    await settle(tester);
+    await settle(tester);
+    expect(server.sent.last.$2, '/rename/runs/7/undo');
+    // Was nicht zurückging, steht beim Namen
+    expect(find.text('1 Titel zurückgenommen.'), findsOneWidget);
+    expect(find.text('Filme/Sammlung/Der Profi (1981)'), findsOneWidget);
+
+    // Zurück zur Vorschau: Nach dem Lauf braucht es eine neue
+    await tester.tap(find.text('Zur Vorschau'));
+    await settle(tester);
+    expect(
+      find.text('Nach einem Lauf braucht es eine neue Vorschau.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  appTest('Ordner umbenennen auf dem Handy: Liste und Protokoll passen', (
+    tester,
+  ) async {
+    await open(tester, const Size(390, 844));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Einstellungen'));
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('Ordner umbenennen'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Ordner umbenennen'));
+    await settle(tester);
+    await settle(tester);
+    // Schmal: ohne die Muster, der Sammelordner steht in der Zeile darunter
+    expect(find.text('Titel (Jahr)/Titel (Jahr).mkv'), findsNothing);
+    expect(find.text('Der Profi (1981)'), findsOneWidget);
+    expect(
+      find.text(
+        'bisher: Belmondo - Der Profi · in Jean Paul Belmondo Sammlung · '
+        'Film · 1 Datei',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Aufklappen').first);
+    await settle(tester);
+    expect(find.text('Kevin - Allein zu Haus (1990).mkv'), findsOneWidget);
+    await tester.ensureVisible(find.text('Protokoll'));
+    await settle(tester);
+    await tester.tap(find.text('Protokoll'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Zurückgenommen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   appTest('Bearbeiten: Geändertes sperrt sich, Schloss lässt sich öffnen', (
     tester,
   ) async {
@@ -1542,8 +1862,6 @@ void main() {
     });
     expect(find.textContaining('2 Dateien gelöscht'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    // Die Verbindung zum nachgebauten Server schließt erst nach ein paar Sekunden
-    await tester.pump(const Duration(seconds: 4));
   });
 
   appTest('Musik beenden: X an der Leiste', (tester) async {
@@ -1797,12 +2115,12 @@ void main() {
       await tester.tap(find.text('1024 MB').last);
       await settle(tester);
       expect(settings.bufferMb, 1024);
-      // Neu: 2048 MB, und auf dem Gerät statt im Arbeitsspeicher (Vorgabe: aus)
+      // Höchstens 1024 MB im Arbeitsspeicher, dazu auf dem Gerät (Vorgabe: aus)
       expect(settings.bufferOnDisk, false);
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('1024 MB'));
       await settle(tester);
-      expect(find.text('2048 MB').last, findsOneWidget);
+      expect(find.text('2048 MB'), findsNothing);
       await tester.tap(find.text('8 GB auf dem Gerät').last);
       await settle(tester);
       expect((settings.bufferMb, settings.bufferOnDisk), (8192, true));
@@ -1818,6 +2136,8 @@ void main() {
       // Bleibt beim Gerät, auch wenn die Einstellungen mit dem Konto wandern
       expect(server.sent.where((s) => s.$2 == '/me/preferences'), isEmpty);
       final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+      await tester.runAsync(() => prefs.setInt('buffer_mb', 2048));
+      expect(settings.bufferMb, 256);
       await tester.runAsync(() => prefs.setInt('buffer_mb', 300));
       await tester.runAsync(() => prefs.setInt('server_wait_min', 3));
       expect((settings.bufferMb, settings.serverWaitMin), (256, 2));
@@ -2261,11 +2581,16 @@ void main() {
   });
 }
 
-void appTest(String name, Future<void> Function(WidgetTester) body) =>
-    testWidgets(name, (tester) async {
-      await body(tester);
-      await tester.pump(const Duration(seconds: 16));
-    });
+void appTest(
+  String name,
+  Future<void> Function(WidgetTester) body,
+) => testWidgets(name, (tester) async {
+  await body(tester);
+  // Antworten, die noch unterwegs sind, erst ankommen lassen: Sonst legt die Verbindung
+  // ihren Zeitgeber nach dem letzten Vorspulen an, und der Test endet mit einem offenen
+  await settle(tester);
+  await tester.pump(const Duration(seconds: 16));
+});
 
 /// Echte Netzantworten kommen nur außerhalb der Testuhr an.
 Future<void> settle(WidgetTester tester) async {

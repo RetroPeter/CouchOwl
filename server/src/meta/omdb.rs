@@ -164,6 +164,8 @@ pub async fn details(state: &AppState, keys: &Keys, imdb_id: &str) -> MetaResult
         tvdb_id: None,
         season_posters: Vec::new(),
         seasons: None,
+        ended: None,
+        end_year: None,
     })
 }
 

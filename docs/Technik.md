@@ -456,6 +456,49 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   für die Prüfung der Karte samt Datei, `MatchFrame` und `MatchSearchField` für die beiden
   Abgleich-Fenster der App.
 
+## Seit 0.2.2
+
+- **Ordner und Dateien umbenennen** (`rename/`, Routen `/rename…`, Aufgabe `rename`): nur
+  abgeglichene Titel (`matched_at`). `plan.rs` sieht die Ordner an und sammelt je Titel die
+  Schritte (`dir`, `file`, `mkdir`), ohne etwas zu ändern; `run.rs` führt sie aus, je Titel
+  ganz oder gar nicht, und zieht danach die Pfade der Datenbank nach (`titles.folder`,
+  `poster`/`backdrop`/`logo`, `files.path`, `extras.path`, `episodes.thumb`,
+  `season_art.local`). Die Zeilen bleiben dieselben, also auch Gesehen-Stand, Fortsetzen und
+  die Nummern der Dateien (Downloads).
+- **Namen** (`names.rs`): Film `Titel (Jahr)`, Fassungen und Teile behalten ihren Zusatz
+  („ - 4K“, „ cd1“). Serie `Serie (2005 - 2019)`, läuft sie noch `(2005 - )`, im selben Jahr
+  beendet `(2019)`; Folgen `S01E02 - Folgentitel`, ohne Titel `S01E02`, Doppelfolgen
+  `S01E01E02`; Staffelordner `Staffel 01`, Specials `Staffel 00`. `clean`: „:“ wird „ - “,
+  `? < > " / \ | *` und Punkte oder Leerzeichen am Ende fallen weg; kein Name über 180 Bytes.
+- **Was mitzieht:** Dateien, die CouchOwl nutzt und deren Name mit dem des Videos beginnt
+  (Untertitel, NFO, Bilder wie `-thumb`), Untertitel im Ordner `Subs` samt Ordnern je Folge,
+  ein einzelner `…-trailer` neben dem Film und Trailer im Ordner `Trailer`, die wie der alte
+  Ordner heißen. Feste Namen (`poster.jpg`, `couchowl.json`, `movie.nfo`, `season01-poster`)
+  bleiben. Filme ohne eigenen Ordner bekommen einen; ihre Begleitdateien heißen darin so, wie
+  das Einlesen sie in einem Ordner sucht (`Name-poster.jpg` wird `poster.jpg`). Folgen ohne
+  Staffelordner ziehen in ihren.
+- **Übersprungen** wird mit Grund: gleicher Name (Ziel belegt oder zwei Titel hießen gleich;
+  verglichen ohne Groß- und Kleinschreibung), läuft gerade (Stand in den letzten zwei Minuten
+  gespeichert), Jahr fehlt, Ende der Serie unbekannt, Platte und Datenbank passen nicht
+  zusammen, Name begänne mit `.`, `@` oder `#`.
+- **Ende einer Serie** (Migration 0022: `titles.ended`, `end_year`, `end_checked`): kommt beim
+  Abgleich von TMDB (`status`, `last_air_date`) oder TheTVDB (`status.name`, `lastAired`).
+  Fehlt es, fragt die Vorschau die Quelle einmal je Serie; „läuft noch“ gilt 30 Tage.
+- **Protokoll** (`rename_runs`, `rename_steps`): Jeder Schritt steht vor der Ausführung mit
+  `done = 0` in der Datenbank und wird erst mit den neuen Pfaden bestätigt. Nach einem Absturz
+  nimmt `recover` unbestätigte Schritte auf der Platte zurück (beim Start des Servers und vor
+  jedem Lauf). Zurücknehmen geht Titel für Titel rückwärts; was sich seitdem geändert hat,
+  bleibt und wird gemeldet. Die letzten zehn Läufe bleiben.
+- **Sperre:** Während des Laufs liest keine Bibliothek ein (`state.scans`). Überschrieben wird
+  nie: Ein belegtes Ziel ist ein Fehler, der Titel bleibt, wie er war.
+- **Einlesen:** `parse_name` versteht „Serie (2005 - 2019)“ und „Serie (2005 - )“. Ein Ordner
+  ohne Jahr, in dem Filmordner mit Jahr liegen, ist eine Sammlung, auch wenn daneben lose
+  Filme liegen; bisher wurde so ein Ordner ein einziger Film und die Filmordner fehlten.
+- **Puffer des Players** (`player_tuning_native.dart`): Dateien auf dem Gerät puffern fest
+  256 MB im Arbeitsspeicher. Beim Streamen auf iPhone und iPad gilt höchstens ein Viertel
+  dessen, was iOS der App noch zugesteht (`os_proc_available_memory`, mindestens 64 MB). Die
+  Stufe 2048 MB gibt es nicht mehr; wer sie gespeichert hatte, landet bei 256 MB.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

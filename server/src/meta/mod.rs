@@ -299,6 +299,13 @@ pub struct Details {
     /// Bei Serien: Zahl der Staffeln ohne Specials (für den automatischen Abgleich)
     #[serde(skip)]
     pub seasons: Option<i64>,
+    /// Bei Serien: beendet (`true`) oder läuft noch (`false`); `None`, wenn die Quelle es
+    /// nicht sagt. Für den Ordnernamen beim Umbenennen.
+    #[serde(skip)]
+    pub ended: Option<bool>,
+    /// Bei Serien: Jahr der letzten Ausstrahlung
+    #[serde(skip)]
+    pub end_year: Option<i64>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]

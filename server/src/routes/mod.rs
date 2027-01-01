@@ -13,6 +13,7 @@ pub mod own_images;
 pub mod pictures;
 pub mod playback;
 pub mod recommend;
+pub mod rename;
 pub mod search;
 pub mod system;
 pub mod tasks;

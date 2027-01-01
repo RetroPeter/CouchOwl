@@ -1313,5 +1313,357 @@
   "playerQualityDirect": "direkt abgespielt",
   "playerQualityConverted": "wird vom Server umgewandelt",
   "playerQualityNote": "Umwandeln braucht Rechenleistung auf dem Server. Die Wahl gilt auf diesem Gerät für alle Titel.",
-  "playbackQualityHint": "Wird beim Abspielen vom Server umgewandelt. „Original“ spielt die Datei direkt."
+  "playbackQualityHint": "Wird beim Abspielen vom Server umgewandelt. „Original“ spielt die Datei direkt.",
+  "renameMenu": "Ordner umbenennen",
+  "renameTitle": "Ordner und Dateien umbenennen",
+  "renameIntro": "Nur abgeglichene Titel. Sammelordner bleiben stehen, nur die Ordner der Titel darin werden umbenannt. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.",
+  "renamePatternMovies": "Titel (Jahr)/Titel (Jahr).mkv",
+  "renamePatternShows": "Serie (2005 - 2019)/Staffel 01/S01E02 - Folgentitel.mkv",
+  "renameRules": "Mit um: alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer). Feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Folge ohne Titel: S01E02.mkv. Filme ohne eigenen Ordner bekommen einen, Folgen ohne Staffelordner ziehen in ihren.",
+  "renameSummary": "{titles} Titel zu ändern · {files, plural, =1{1 Datei} other{{files} Dateien}}",
+  "@renameSummary": {
+    "placeholders": {
+      "titles": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameSkippedCount": "{count} übersprungen",
+  "@renameSkippedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameFilterChanges": "Nur Änderungen",
+  "renameFilterMovies": "Filme",
+  "renameFilterShows": "Serien",
+  "renameFilterSkipped": "Übersprungen",
+  "renameSearch": "Neu suchen",
+  "renameLog": "Protokoll",
+  "renameSearching": "Sieht die Ordner an …",
+  "renameSearchingState": "Sieht die Ordner an: {done} von {total}",
+  "@renameSearchingState": {
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameNothing": "Alle abgeglichenen Titel heißen schon richtig.",
+  "renameNoPlan": "Nach einem Lauf braucht es eine neue Vorschau.",
+  "renameFormerly": "bisher: {old}",
+  "@renameFormerly": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      }
+    }
+  },
+  "renameCollectionStays": "Sammelordner bleibt",
+  "renameIn": "in {parent}",
+  "@renameIn": {
+    "placeholders": {
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "renameTagMovie": "Film · {count, plural, =1{1 Datei} other{{count} Dateien}}",
+  "@renameTagMovie": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameTagShow": "Serie · {count, plural, =1{1 Datei} other{{count} Dateien}}",
+  "@renameTagShow": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameExpand": "Aufklappen",
+  "renameCollapse": "Zuklappen",
+  "renameCheck": "{title} umbenennen",
+  "@renameCheck": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "renameStay": "Bleiben: {names}",
+  "@renameStay": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "renameMore": "Weitere {count} anzeigen",
+  "@renameMore": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameSkippedTitle": "ÜBERSPRUNGEN ({count})",
+  "@renameSkippedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameReasonSameName": "Gleicher Name",
+  "renameSameName": "{title}: {path} gibt es schon, oder zwei Titel würden so heißen",
+  "@renameSameName": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonPlaying": "Läuft gerade",
+  "renamePlaying": "{title} wird abgespielt",
+  "@renamePlaying": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonNoYear": "Jahr fehlt",
+  "renameNoYear": "{title} hat kein Jahr",
+  "@renameNoYear": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonNoEnd": "Ende unbekannt",
+  "renameNoEnd": "{title}: Die Quelle nennt nicht, ob die Serie noch läuft",
+  "@renameNoEnd": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonStale": "Erst neu einlesen",
+  "renameStale": "{path}: Die Dateien haben sich seit dem Einlesen geändert",
+  "@renameStale": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonBadName": "Name nicht möglich",
+  "renameBadName": "{title}: Das Einlesen übergeht Namen, die mit . @ oder # beginnen",
+  "@renameBadName": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonUnmatched": "Nicht abgeglichen",
+  "renameUnmatched": "{count} Titel, siehe",
+  "@renameUnmatched": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameChecked": "{checked} von {total} angehakt",
+  "@renameChecked": {
+    "placeholders": {
+      "checked": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameStart": "Umbenennen …",
+  "renameStep2": "SCHRITT 2 VON 2",
+  "renameConfirmTitle": "{count} Titel wirklich umbenennen?",
+  "@renameConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameConfirmCounts": "{files, plural, =1{1 Datei} other{{files} Dateien}} und {folders, plural, =1{1 Ordner} other{{folders} Ordner}} in {libraries}",
+  "@renameConfirmCounts": {
+    "placeholders": {
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "folders": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "libraries": {
+        "type": "String"
+      }
+    }
+  },
+  "renameConfirmSkipped": "{count} Titel werden übersprungen",
+  "@renameConfirmSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameConfirmLog": "Das Protokoll hält fest, was umbenannt wurde. Unter „Protokoll“ lässt sich der ganze Lauf zurücknehmen.",
+  "renameConfirmOthers": "Andere Programme, die auf dieselben Ordner zeigen, finden die Dateien danach unter neuem Namen.",
+  "renameConfirmGo": "{count} Titel umbenennen",
+  "@renameConfirmGo": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameLogIntro": "Die letzten 10 Läufe. „Zurücknehmen“ gibt allen Ordnern und Dateien eines Laufs ihre alten Namen zurück.",
+  "renameBack": "Zur Vorschau",
+  "renameRunning": "Läuft gerade",
+  "renameRunningState": "{done} von {total} Titeln",
+  "@renameRunningState": {
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameRunningHint": "Steht auch unter „Laufende Aufgaben“. Bricht der Lauf ab, bleibt das Protokoll bis dorthin und lässt sich zurücknehmen.",
+  "renameRunLine": "{user} · {titles} Titel, {files, plural, =1{1 Datei} other{{files} Dateien}}",
+  "@renameRunLine": {
+    "placeholders": {
+      "titles": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "files": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "renameUndo": "Zurücknehmen …",
+  "renameUndone": "Zurückgenommen",
+  "renameAborted": "Abgebrochen",
+  "renameMoreEntries": "… {count, plural, =1{1 weiterer Eintrag} other{{count} weitere Einträge}}",
+  "@renameMoreEntries": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameDownload": "Als Textdatei laden",
+  "renameSaved": "Gespeichert: {path}",
+  "@renameSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "renameLogNote": "Zurücknehmen prüft vorher jeden Eintrag: Wurde ein Ordner seitdem verschoben, umbenannt oder gelöscht, oder ist der alte Name wieder belegt, wird er übersprungen und gemeldet. Ältere Läufe als die letzten 10 fallen weg.",
+  "renameNoRuns": "Noch kein Lauf.",
+  "renameUndoConfirmTitle": "{count} Titel zurücknehmen?",
+  "@renameUndoConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameUndoConfirmText": "Alle Ordner und Dateien dieses Laufs bekommen ihre alten Namen zurück. Was sich seitdem geändert hat, bleibt und wird gemeldet.",
+  "renameUndoGo": "Zurücknehmen",
+  "renameUndoReport": "{count} Titel zurückgenommen.",
+  "@renameUndoReport": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "renameUndoSkipped": "{count} Titel ließen sich nicht zurücknehmen (verschoben, gelöscht, oder der alte Name ist belegt):",
+  "@renameUndoSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "taskRename": "Ordner und Dateien umbenennen",
+  "taskRenameInfo": "Läuft, wenn du unter „Ordner umbenennen“ einen Lauf startest oder zurücknimmst. Starten lässt sie sich nur dort, nach Vorschau und Bestätigung.",
+  "taskRenameState": "{done} von {total} · {current}",
+  "@taskRenameState": {
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "current": {
+        "type": "String"
+      }
+    }
+  },
+  "err_plan_outdated": "Die Vorschau ist veraltet. Bitte neu suchen."
 }

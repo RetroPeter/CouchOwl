@@ -92,8 +92,9 @@ class AppSettings extends ChangeNotifier {
   /// Wählbare Bildhöhen für „Qualität“; 0 = Original
   static const qualities = [0, 1080, 720, 480];
 
-  /// Wählbare Größen des Puffers voraus in MB; die erste ist die Vorgabe
-  static const buffers = [256, 512, 1024, 2048];
+  /// Wählbare Größen des Puffers voraus in MB; die erste ist die Vorgabe. Mehr als 1024 MB
+  /// im Arbeitsspeicher bringt iOS an die Speichergrenze der App.
+  static const buffers = [256, 512, 1024];
 
   /// Puffer auf dem Gerätespeicher statt im Arbeitsspeicher (nur Apps), in MB
   static const diskBuffers = [4096, 8192, 16384];

@@ -1,12 +1,22 @@
 import 'package:media_kit/media_kit.dart';
 
+typedef BufferPlan = ({int memoryBytes, ({String dir, int bytes})? disk});
+
 /// Im Browser nichts zu tun: Dort puffert und wartet der Browser selbst.
-Future<void> tunePlayer(
+Future<BufferPlan> tunePlayer(
   Player player, {
+  required int memoryBytes,
   required int backBytes,
   required Duration wait,
   required Duration resumeAfter,
   int? diskBytes,
+}) async => (memoryBytes: memoryBytes, disk: null);
+
+/// Im Browser bestimmt der Browser den Puffer.
+Future<void> applyBuffer(
+  Player player,
+  BufferPlan plan, {
+  required bool local,
 }) async {}
 
 /// Im Browser lädt der Abspielkern keine Untertitel-Dateien.

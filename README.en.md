@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.2.1). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.2.2). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -55,6 +55,12 @@
   after the title is sent separately. With a name before the title ("Name - Title"), a result
   for the title alone only counts if the name fits the collection folder or the cast;
   otherwise it stays a suggestion.
+- **Rename folders and files:** matched titles can get uniform names:
+  `Title (year)/Title (year).mkv` and `Show (2005 - 2019)/Staffel 01/S01E02 - Episode title.mkv`.
+  Subtitles, NFO files, trailers and episode images move along, collection folders stay. A
+  preview shows every change old → new first; the run starts after two confirmations. The
+  log keeps the last ten runs, and each can be undone. Watched state, resume points and
+  downloads are kept.
 - **Update ratings:** a task fetches the ratings again for all titles with a TMDB or IMDb
   ID. If OMDb's daily quota is not enough, it continues by itself every night.
 - **Edit and lock:** change details by hand. A locked field is no longer changed by matching.

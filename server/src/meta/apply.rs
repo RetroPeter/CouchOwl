@@ -285,6 +285,9 @@ pub async fn apply(
     .bind(title_id)
     .execute(&mut *tx)
     .await?;
+    if d.ended.is_some() {
+        store_end(&mut *tx, title_id, d).await?;
+    }
     if take_cast {
         sqlx::query("DELETE FROM people WHERE title_id = ?")
             .bind(title_id)
@@ -363,5 +366,25 @@ pub async fn apply(
     }
     // Eingeschaltet: die neuen Bilder gleich neben die Dateien
     crate::media_images::sync(state, crate::media_images::Only::Title(title_id)).await;
+    Ok(())
+}
+
+/// Merkt sich, ob die Serie beendet ist und in welchem Jahr; das Umbenennen braucht es für
+/// den Ordnernamen.
+pub(crate) async fn store_end(
+    db: impl sqlx::SqliteExecutor<'_>,
+    title_id: i64,
+    d: &Details,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "UPDATE titles SET ended = ?, end_year = ?, end_checked = ?
+         WHERE id = ? AND kind = 'show'",
+    )
+    .bind(d.ended)
+    .bind(d.end_year)
+    .bind(now())
+    .bind(title_id)
+    .execute(db)
+    .await?;
     Ok(())
 }

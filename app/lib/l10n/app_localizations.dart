@@ -5163,6 +5163,456 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Wird beim Abspielen vom Server umgewandelt. „Original“ spielt die Datei direkt.'**
   String get playbackQualityHint;
+
+  /// No description provided for @renameMenu.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner umbenennen'**
+  String get renameMenu;
+
+  /// No description provided for @renameTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner und Dateien umbenennen'**
+  String get renameTitle;
+
+  /// No description provided for @renameIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur abgeglichene Titel. Sammelordner bleiben stehen, nur die Ordner der Titel darin werden umbenannt. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.'**
+  String get renameIntro;
+
+  /// No description provided for @renamePatternMovies.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel (Jahr)/Titel (Jahr).mkv'**
+  String get renamePatternMovies;
+
+  /// No description provided for @renamePatternShows.
+  ///
+  /// In de, this message translates to:
+  /// **'Serie (2005 - 2019)/Staffel 01/S01E02 - Folgentitel.mkv'**
+  String get renamePatternShows;
+
+  /// No description provided for @renameRules.
+  ///
+  /// In de, this message translates to:
+  /// **'Mit um: alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer). Feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Folge ohne Titel: S01E02.mkv. Filme ohne eigenen Ordner bekommen einen, Folgen ohne Staffelordner ziehen in ihren.'**
+  String get renameRules;
+
+  /// No description provided for @renameSummary.
+  ///
+  /// In de, this message translates to:
+  /// **'{titles} Titel zu ändern · {files, plural, =1{1 Datei} other{{files} Dateien}}'**
+  String renameSummary(int titles, int files);
+
+  /// No description provided for @renameSkippedCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} übersprungen'**
+  String renameSkippedCount(int count);
+
+  /// No description provided for @renameFilterChanges.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur Änderungen'**
+  String get renameFilterChanges;
+
+  /// No description provided for @renameFilterMovies.
+  ///
+  /// In de, this message translates to:
+  /// **'Filme'**
+  String get renameFilterMovies;
+
+  /// No description provided for @renameFilterShows.
+  ///
+  /// In de, this message translates to:
+  /// **'Serien'**
+  String get renameFilterShows;
+
+  /// No description provided for @renameFilterSkipped.
+  ///
+  /// In de, this message translates to:
+  /// **'Übersprungen'**
+  String get renameFilterSkipped;
+
+  /// No description provided for @renameSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu suchen'**
+  String get renameSearch;
+
+  /// No description provided for @renameLog.
+  ///
+  /// In de, this message translates to:
+  /// **'Protokoll'**
+  String get renameLog;
+
+  /// No description provided for @renameSearching.
+  ///
+  /// In de, this message translates to:
+  /// **'Sieht die Ordner an …'**
+  String get renameSearching;
+
+  /// No description provided for @renameSearchingState.
+  ///
+  /// In de, this message translates to:
+  /// **'Sieht die Ordner an: {done} von {total}'**
+  String renameSearchingState(int done, int total);
+
+  /// No description provided for @renameNothing.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle abgeglichenen Titel heißen schon richtig.'**
+  String get renameNothing;
+
+  /// No description provided for @renameNoPlan.
+  ///
+  /// In de, this message translates to:
+  /// **'Nach einem Lauf braucht es eine neue Vorschau.'**
+  String get renameNoPlan;
+
+  /// No description provided for @renameFormerly.
+  ///
+  /// In de, this message translates to:
+  /// **'bisher: {old}'**
+  String renameFormerly(String old);
+
+  /// No description provided for @renameCollectionStays.
+  ///
+  /// In de, this message translates to:
+  /// **'Sammelordner bleibt'**
+  String get renameCollectionStays;
+
+  /// No description provided for @renameIn.
+  ///
+  /// In de, this message translates to:
+  /// **'in {parent}'**
+  String renameIn(String parent);
+
+  /// No description provided for @renameTagMovie.
+  ///
+  /// In de, this message translates to:
+  /// **'Film · {count, plural, =1{1 Datei} other{{count} Dateien}}'**
+  String renameTagMovie(int count);
+
+  /// No description provided for @renameTagShow.
+  ///
+  /// In de, this message translates to:
+  /// **'Serie · {count, plural, =1{1 Datei} other{{count} Dateien}}'**
+  String renameTagShow(int count);
+
+  /// No description provided for @renameExpand.
+  ///
+  /// In de, this message translates to:
+  /// **'Aufklappen'**
+  String get renameExpand;
+
+  /// No description provided for @renameCollapse.
+  ///
+  /// In de, this message translates to:
+  /// **'Zuklappen'**
+  String get renameCollapse;
+
+  /// No description provided for @renameCheck.
+  ///
+  /// In de, this message translates to:
+  /// **'{title} umbenennen'**
+  String renameCheck(String title);
+
+  /// No description provided for @renameStay.
+  ///
+  /// In de, this message translates to:
+  /// **'Bleiben: {names}'**
+  String renameStay(String names);
+
+  /// No description provided for @renameMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Weitere {count} anzeigen'**
+  String renameMore(int count);
+
+  /// No description provided for @renameSkippedTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'ÜBERSPRUNGEN ({count})'**
+  String renameSkippedTitle(int count);
+
+  /// No description provided for @renameReasonSameName.
+  ///
+  /// In de, this message translates to:
+  /// **'Gleicher Name'**
+  String get renameReasonSameName;
+
+  /// No description provided for @renameSameName.
+  ///
+  /// In de, this message translates to:
+  /// **'{title}: {path} gibt es schon, oder zwei Titel würden so heißen'**
+  String renameSameName(String title, String path);
+
+  /// No description provided for @renameReasonPlaying.
+  ///
+  /// In de, this message translates to:
+  /// **'Läuft gerade'**
+  String get renameReasonPlaying;
+
+  /// No description provided for @renamePlaying.
+  ///
+  /// In de, this message translates to:
+  /// **'{title} wird abgespielt'**
+  String renamePlaying(String title);
+
+  /// No description provided for @renameReasonNoYear.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahr fehlt'**
+  String get renameReasonNoYear;
+
+  /// No description provided for @renameNoYear.
+  ///
+  /// In de, this message translates to:
+  /// **'{title} hat kein Jahr'**
+  String renameNoYear(String title);
+
+  /// No description provided for @renameReasonNoEnd.
+  ///
+  /// In de, this message translates to:
+  /// **'Ende unbekannt'**
+  String get renameReasonNoEnd;
+
+  /// No description provided for @renameNoEnd.
+  ///
+  /// In de, this message translates to:
+  /// **'{title}: Die Quelle nennt nicht, ob die Serie noch läuft'**
+  String renameNoEnd(String title);
+
+  /// No description provided for @renameReasonStale.
+  ///
+  /// In de, this message translates to:
+  /// **'Erst neu einlesen'**
+  String get renameReasonStale;
+
+  /// No description provided for @renameStale.
+  ///
+  /// In de, this message translates to:
+  /// **'{path}: Die Dateien haben sich seit dem Einlesen geändert'**
+  String renameStale(String path);
+
+  /// No description provided for @renameReasonBadName.
+  ///
+  /// In de, this message translates to:
+  /// **'Name nicht möglich'**
+  String get renameReasonBadName;
+
+  /// No description provided for @renameBadName.
+  ///
+  /// In de, this message translates to:
+  /// **'{title}: Das Einlesen übergeht Namen, die mit . @ oder # beginnen'**
+  String renameBadName(String title);
+
+  /// No description provided for @renameReasonUnmatched.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht abgeglichen'**
+  String get renameReasonUnmatched;
+
+  /// No description provided for @renameUnmatched.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Titel, siehe'**
+  String renameUnmatched(int count);
+
+  /// No description provided for @renameChecked.
+  ///
+  /// In de, this message translates to:
+  /// **'{checked} von {total} angehakt'**
+  String renameChecked(int checked, int total);
+
+  /// No description provided for @renameStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Umbenennen …'**
+  String get renameStart;
+
+  /// No description provided for @renameStep2.
+  ///
+  /// In de, this message translates to:
+  /// **'SCHRITT 2 VON 2'**
+  String get renameStep2;
+
+  /// No description provided for @renameConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Titel wirklich umbenennen?'**
+  String renameConfirmTitle(int count);
+
+  /// No description provided for @renameConfirmCounts.
+  ///
+  /// In de, this message translates to:
+  /// **'{files, plural, =1{1 Datei} other{{files} Dateien}} und {folders, plural, =1{1 Ordner} other{{folders} Ordner}} in {libraries}'**
+  String renameConfirmCounts(int files, int folders, String libraries);
+
+  /// No description provided for @renameConfirmSkipped.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Titel werden übersprungen'**
+  String renameConfirmSkipped(int count);
+
+  /// No description provided for @renameConfirmLog.
+  ///
+  /// In de, this message translates to:
+  /// **'Das Protokoll hält fest, was umbenannt wurde. Unter „Protokoll“ lässt sich der ganze Lauf zurücknehmen.'**
+  String get renameConfirmLog;
+
+  /// No description provided for @renameConfirmOthers.
+  ///
+  /// In de, this message translates to:
+  /// **'Andere Programme, die auf dieselben Ordner zeigen, finden die Dateien danach unter neuem Namen.'**
+  String get renameConfirmOthers;
+
+  /// No description provided for @renameConfirmGo.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Titel umbenennen'**
+  String renameConfirmGo(int count);
+
+  /// No description provided for @renameLogIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Die letzten 10 Läufe. „Zurücknehmen“ gibt allen Ordnern und Dateien eines Laufs ihre alten Namen zurück.'**
+  String get renameLogIntro;
+
+  /// No description provided for @renameBack.
+  ///
+  /// In de, this message translates to:
+  /// **'Zur Vorschau'**
+  String get renameBack;
+
+  /// No description provided for @renameRunning.
+  ///
+  /// In de, this message translates to:
+  /// **'Läuft gerade'**
+  String get renameRunning;
+
+  /// No description provided for @renameRunningState.
+  ///
+  /// In de, this message translates to:
+  /// **'{done} von {total} Titeln'**
+  String renameRunningState(int done, int total);
+
+  /// No description provided for @renameRunningHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Steht auch unter „Laufende Aufgaben“. Bricht der Lauf ab, bleibt das Protokoll bis dorthin und lässt sich zurücknehmen.'**
+  String get renameRunningHint;
+
+  /// No description provided for @renameRunLine.
+  ///
+  /// In de, this message translates to:
+  /// **'{user} · {titles} Titel, {files, plural, =1{1 Datei} other{{files} Dateien}}'**
+  String renameRunLine(int titles, int files, String user);
+
+  /// No description provided for @renameUndo.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurücknehmen …'**
+  String get renameUndo;
+
+  /// No description provided for @renameUndone.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurückgenommen'**
+  String get renameUndone;
+
+  /// No description provided for @renameAborted.
+  ///
+  /// In de, this message translates to:
+  /// **'Abgebrochen'**
+  String get renameAborted;
+
+  /// No description provided for @renameMoreEntries.
+  ///
+  /// In de, this message translates to:
+  /// **'… {count, plural, =1{1 weiterer Eintrag} other{{count} weitere Einträge}}'**
+  String renameMoreEntries(int count);
+
+  /// No description provided for @renameDownload.
+  ///
+  /// In de, this message translates to:
+  /// **'Als Textdatei laden'**
+  String get renameDownload;
+
+  /// No description provided for @renameSaved.
+  ///
+  /// In de, this message translates to:
+  /// **'Gespeichert: {path}'**
+  String renameSaved(String path);
+
+  /// No description provided for @renameLogNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurücknehmen prüft vorher jeden Eintrag: Wurde ein Ordner seitdem verschoben, umbenannt oder gelöscht, oder ist der alte Name wieder belegt, wird er übersprungen und gemeldet. Ältere Läufe als die letzten 10 fallen weg.'**
+  String get renameLogNote;
+
+  /// No description provided for @renameNoRuns.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch kein Lauf.'**
+  String get renameNoRuns;
+
+  /// No description provided for @renameUndoConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Titel zurücknehmen?'**
+  String renameUndoConfirmTitle(int count);
+
+  /// No description provided for @renameUndoConfirmText.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle Ordner und Dateien dieses Laufs bekommen ihre alten Namen zurück. Was sich seitdem geändert hat, bleibt und wird gemeldet.'**
+  String get renameUndoConfirmText;
+
+  /// No description provided for @renameUndoGo.
+  ///
+  /// In de, this message translates to:
+  /// **'Zurücknehmen'**
+  String get renameUndoGo;
+
+  /// No description provided for @renameUndoReport.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Titel zurückgenommen.'**
+  String renameUndoReport(int count);
+
+  /// No description provided for @renameUndoSkipped.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Titel ließen sich nicht zurücknehmen (verschoben, gelöscht, oder der alte Name ist belegt):'**
+  String renameUndoSkipped(int count);
+
+  /// No description provided for @taskRename.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner und Dateien umbenennen'**
+  String get taskRename;
+
+  /// No description provided for @taskRenameInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Läuft, wenn du unter „Ordner umbenennen“ einen Lauf startest oder zurücknimmst. Starten lässt sie sich nur dort, nach Vorschau und Bestätigung.'**
+  String get taskRenameInfo;
+
+  /// No description provided for @taskRenameState.
+  ///
+  /// In de, this message translates to:
+  /// **'{done} von {total} · {current}'**
+  String taskRenameState(int done, int total, String current);
+
+  /// No description provided for @err_plan_outdated.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Vorschau ist veraltet. Bitte neu suchen.'**
+  String get err_plan_outdated;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

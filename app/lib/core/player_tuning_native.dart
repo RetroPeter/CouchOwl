@@ -28,29 +28,44 @@ Future<({String dir, int bytes})?> _diskBuffer(int wanted) async {
   }
 }
 
+/// Puffer für eine Datei auf dem Gerät. Der Speicher liefert weit schneller, als der Film
+/// braucht; ein großer Puffer füllte sich in Sekunden, und iOS beendete die App an ihrer
+/// Speichergrenze (4,5 GB auf dem iPad Pro). 256 MB sind auf dem iPad erprobt.
+const _localBytes = 256 * 1024 * 1024;
+
+/// Kleiner wird der Puffer im Arbeitsspeicher nie
+const _leastBytes = 64 * 1024 * 1024;
+
+/// Was der Puffer beim Streamen belegen darf: [memoryBytes] im Arbeitsspeicher, oder auf dem
+/// Gerät [disk], falls dort Platz war.
+typedef BufferPlan = ({int memoryBytes, ({String dir, int bytes})? disk});
+
+/// [memoryBytes]: Puffer im Arbeitsspeicher, wie eingestellt.
 /// [backBytes]: mpv hielte fürs Zurückspulen sonst noch einmal so viel vor wie voraus.
 /// [wait]: So lange wartet mpv auf eine Antwort; der Server antwortet bei einer Umwandlung
 /// erst, wenn `ffmpeg` das erste Stück fertig hat.
 /// [resumeAfter]: Nach einem Aussetzer spielt mpv erst weiter, wenn so viel geladen ist
 /// (oder der Puffer voll ist); so gibt es seltener eine Pause statt Ruckeln im Sekundentakt.
 /// [diskBytes]: Puffer in einer Datei auf dem Gerät statt im Arbeitsspeicher. Reicht der
-/// Platz nicht, wird er kleiner oder bleibt bei dem, was der Player schon hat.
-Future<void> tunePlayer(
+/// Platz nicht, wird er kleiner oder bleibt bei [memoryBytes].
+/// Die Größe des Puffers setzt erst [applyBuffer] vor jeder Datei.
+Future<BufferPlan> tunePlayer(
   Player player, {
+  required int memoryBytes,
   required int backBytes,
   required Duration wait,
   required Duration resumeAfter,
   int? diskBytes,
 }) async {
+  ({String dir, int bytes})? disk;
   if (player.platform case final NativePlayer native) {
     if (diskBytes != null) {
-      if (await _diskBuffer(diskBytes) case final disk?) {
+      disk = await _diskBuffer(diskBytes);
+      if (disk != null) {
         await native.setProperty('demuxer-cache-dir', disk.dir);
         // Die Datei verschwindet gleich nach dem Anlegen aus dem Ordner; ihr Platz wird frei,
         // sobald der Player sie schließt, auch wenn die App abstürzt
         await native.setProperty('demuxer-cache-unlink-files', 'immediate');
-        await native.setProperty('cache-on-disk', 'yes');
-        await native.setProperty('demuxer-max-bytes', '${disk.bytes}');
       }
     }
     await native.setProperty('demuxer-max-back-bytes', '$backBytes');
@@ -58,6 +73,37 @@ Future<void> tunePlayer(
     await native.setProperty('cache-pause-wait', '${resumeAfter.inSeconds}');
     // mpv liest übers Netz sonst in Stücken zu 128 KB; größere halten den Strom gleichmäßiger
     await native.setProperty('stream-buffer-size', '${4 * 1024 * 1024}');
+  }
+  return (memoryBytes: memoryBytes, disk: disk);
+}
+
+/// Setzt den Puffer für die nächste Datei: klein für eine Datei auf dem Gerät, sonst wie in
+/// [plan]. Muss vor `open` laufen; mpv liest `cache-on-disk` beim Öffnen.
+Future<void> applyBuffer(
+  Player player,
+  BufferPlan plan, {
+  required bool local,
+}) async {
+  if (player.platform case final NativePlayer native) {
+    final disk = local ? null : plan.disk;
+    final bytes = local
+        ? _localBytes
+        : disk?.bytes ?? await _inMemory(plan.memoryBytes);
+    await native.setProperty('cache-on-disk', disk == null ? 'no' : 'yes');
+    await native.setProperty('demuxer-max-bytes', '$bytes');
+  }
+}
+
+/// Puffer im Arbeitsspeicher: höchstens ein Viertel dessen, was iOS der App gerade noch
+/// zugesteht. Auf dem iPad Pro (6 GB) sind das rund 1 GB; so viel lief dort beim Streamen
+/// stabil. Android kennt keine solche feste Grenze und meldet nichts; dann gilt [wanted].
+Future<int> _inMemory(int wanted) async {
+  try {
+    final left = await _storage.invokeMethod<int>('availableMemory');
+    if (left == null) return wanted;
+    return min(wanted, max(_leastBytes, left ~/ 4));
+  } on Object {
+    return wanted;
   }
 }
 

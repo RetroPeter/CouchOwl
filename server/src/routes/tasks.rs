@@ -23,7 +23,19 @@ pub const AUTO: &str = "auto_match";
 pub const MEDIA_IMAGES: &str = "media_images";
 /// Bewertungen aller Titel neu holen (`meta::ratings`); läuft nachts weiter, bis alle durch sind
 pub const RATINGS: &str = "ratings";
-const ALL: [&str; 7] = [SCAN, AUTO, RATINGS, FILES, SEGMENTS, THUMBS, MEDIA_IMAGES];
+/// Ordner und Dateien umbenennen oder einen Lauf zurücknehmen (`rename`); startet nur über
+/// die eigene Seite, nach Vorschau und Bestätigung
+pub const RENAME: &str = "rename";
+const ALL: [&str; 8] = [
+    SCAN,
+    AUTO,
+    RATINGS,
+    FILES,
+    SEGMENTS,
+    THUMBS,
+    MEDIA_IMAGES,
+    RENAME,
+];
 
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct TaskStatus {
@@ -36,6 +48,9 @@ pub struct TaskStatus {
     pub skipped: i64,
     /// Beim Abgleich: übernommene Titel, denen OMDb keine Bewertungen geliefert hat
     pub no_ratings: i64,
+    /// Beim Umbenennen: der Titel, der gerade dran ist
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current: Option<String>,
     pub error: Option<&'static str>,
 }
 
@@ -71,7 +86,7 @@ pub async fn run(
 ) -> ApiResult<StatusCode> {
     let id = *ALL
         .iter()
-        .find(|id| **id == name)
+        .find(|id| **id == name && **id != RENAME)
         .ok_or(ApiError::not_found("not_found"))?;
     // Von Hand gestartet, prüft der Abgleich auch die Titel der Prüfliste neu (z. B. nach
     // einem neuen Schlüssel oder anderen Einstellungen)
@@ -90,7 +105,7 @@ pub async fn run(
     }
 }
 
-fn running(state: &AppState, id: &'static str) -> bool {
+pub(crate) fn running(state: &AppState, id: &'static str) -> bool {
     state
         .tasks
         .lock()
@@ -143,6 +158,17 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                 })
                 .await;
                 films.and(albums)
+            }
+            RENAME => {
+                crate::rename::job(&state, |done, total, skipped, current| {
+                    update(&state, RENAME, |s| {
+                        s.done = done;
+                        s.total = total;
+                        s.skipped = skipped;
+                        s.current = current.map(str::to_owned);
+                    })
+                })
+                .await
             }
             RATINGS => {
                 crate::meta::ratings::run(&state, |done, total| {

@@ -76,17 +76,18 @@ class _PlayerPageState extends State<PlayerPage> {
 
   // Puffer voraus wie eingestellt; mit 256 MB übersteht ein 4K-Film mit 60 Mbit/s eine
   // halbe Minute ohne Netz. Liegt er auf dem Gerät, gilt im Arbeitsspeicher das Größte,
-  // falls dort der Platz nicht reicht (tunePlayer).
+  // falls dort der Platz nicht reicht (tunePlayer). Vor jeder Datei setzt applyBuffer die
+  // Größe endgültig: klein für Heruntergeladenes, auf iOS nach freiem Arbeitsspeicher.
+  late final _memoryBytes =
+      (context.app.settings.bufferOnDisk
+          ? AppSettings.buffers.last
+          : context.app.settings.bufferMb) *
+      1024 *
+      1024;
   late final _player = Player(
-    configuration: PlayerConfiguration(
-      bufferSize:
-          (context.app.settings.bufferOnDisk
-              ? AppSettings.buffers.last
-              : context.app.settings.bufferMb) *
-          1024 *
-          1024,
-    ),
+    configuration: PlayerConfiguration(bufferSize: _memoryBytes),
   );
+  late BufferPlan _bufferPlan = (memoryBytes: _memoryBytes, disk: null);
   late final _video = VideoController(_player);
   late final Api _api = context.app.session.api;
   late final _texts = TextSubtitles(_api);
@@ -316,16 +317,22 @@ class _PlayerPageState extends State<PlayerPage> {
     // erst danach, damit die Einstellungen schon für sie gelten.
     unawaited(
       tunePlayer(
-        _player,
-        backBytes: 64 * 1024 * 1024,
-        wait: Duration(minutes: context.app.settings.serverWaitMin),
-        resumeAfter: const Duration(seconds: 30),
-        diskBytes: context.app.settings.bufferOnDisk
-            ? context.app.settings.bufferMb * 1024 * 1024
-            : null,
-      ).catchError((Object _) {}).whenComplete(() {
-        if (mounted) _open();
-      }),
+            _player,
+            memoryBytes: _memoryBytes,
+            backBytes: 64 * 1024 * 1024,
+            wait: Duration(minutes: context.app.settings.serverWaitMin),
+            resumeAfter: const Duration(seconds: 30),
+            diskBytes: context.app.settings.bufferOnDisk
+                ? context.app.settings.bufferMb * 1024 * 1024
+                : null,
+          )
+          .then(
+            (plan) => _bufferPlan = plan,
+            onError: (Object _) => _bufferPlan,
+          )
+          .whenComplete(() {
+            if (mounted) _open();
+          }),
     );
     _saver = Timer.periodic(const Duration(seconds: 10), (_) {
       if (_playing) _save();
@@ -466,6 +473,7 @@ class _PlayerPageState extends State<PlayerPage> {
           );
         }
       });
+      await applyBuffer(_player, _bufferPlan, local: local != null);
       await _player.open(
         Media(
           // Im Browser kann ein Video keine Kopfzeilen schicken

@@ -40,6 +40,11 @@ async fn main() {
         }
     };
 
+    // Vor allem anderen: Ein beim Umbenennen abgebrochener Titel geht auf der Platte zurück,
+    // bevor ein Einlesen den halben Stand sieht
+    if let Err(e) = couchowl::rename::recover(&state).await {
+        tracing::error!("Umbenennen: Aufräumen nach Abbruch fehlgeschlagen ({e})");
+    }
     tokio::spawn(couchowl::routes::backups::daily(state.clone()));
     tokio::spawn(couchowl::segments::nightly(state.clone()));
     tokio::spawn(couchowl::meta::ratings::nightly(state.clone()));

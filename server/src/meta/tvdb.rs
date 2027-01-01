@@ -219,6 +219,17 @@ pub async fn details(
     Ok(Details {
         source: "tvdb",
         id: tvdb_id.to_owned(),
+        // „Ended“, „Continuing“ oder „Upcoming“; Filme haben andere Werte und zählen nicht
+        ended: v
+            .get("status")
+            .and_then(|s| text(s, "name"))
+            .and_then(|name| match name.as_str() {
+                "Ended" => Some(true),
+                "Continuing" | "Upcoming" => Some(false),
+                _ => None,
+            })
+            .filter(|_| kind == Kind::Show),
+        end_year: year(text(v, "lastAired").as_deref()),
         title: translation(v, "nameTranslations", "name", language).or_else(|| text(v, "name")),
         original_title: text(v, "name"),
         year: text(v, "year")

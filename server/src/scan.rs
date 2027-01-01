@@ -164,7 +164,7 @@ fn is_disc(name: &str) -> bool {
 }
 
 /// Teil eines Films auf mehreren Dateien: „Film cd1“, „Film - Part 2“ gehören zusammen
-fn without_part(stem: &str) -> &str {
+pub(crate) fn without_part(stem: &str) -> &str {
     static PART: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)[ ._-]*(?:cd|dvd|part|pt|disc|disk)[ ._-]*\d+$").unwrap()
     });
@@ -172,7 +172,7 @@ fn without_part(stem: &str) -> &str {
 }
 
 /// Synology legt überall `@eaDir` und `#recycle` an; Punkt-Ordner sind versteckt.
-fn skipped(name: &str) -> bool {
+pub(crate) fn skipped(name: &str) -> bool {
     name.starts_with(['.', '@', '#'])
 }
 
@@ -193,11 +193,11 @@ pub(crate) fn is_extra(name: &str) -> bool {
     lower.ends_with("-trailer") || lower.ends_with("-sample") || lower == "sample"
 }
 
-fn is_trailer(name: &str) -> bool {
+pub(crate) fn is_trailer(name: &str) -> bool {
     stem(name).to_lowercase().ends_with("-trailer")
 }
 
-fn is_extra_folder(name: &str) -> bool {
+pub(crate) fn is_extra_folder(name: &str) -> bool {
     EXTRA_FOLDERS.contains(&name.to_lowercase().as_str())
 }
 
@@ -250,11 +250,13 @@ fn sidecar(present: &[(String, bool)], prefix: &str, wanted: &str) -> Option<Str
         .map(|(name, _)| format!("{prefix}{name}"))
 }
 
-/// „Akte X (1993) [tvdbid-77398]“ → Name, Jahr und IDs.
+/// „Akte X (1993) [tvdbid-77398]“ → Name, Jahr und IDs. Bei Serien darf das Ende dabeistehen,
+/// wie das Umbenennen es schreibt: „Akte X (1993 - 2018)“, „Die Nachbarn (2005 - )“.
 fn parse_name(raw: &str) -> FoundTitle {
     static IDS: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)\s*\[(tmdb|imdb|tvdb)(?:id)?[-=]([^\]\s]+)\]").unwrap());
-    static YEAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?)\s*\((\d{4})\)").unwrap());
+    static YEAR: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(.+?)\s*\((\d{4})(?:\s*[-–]\s*(?:\d{4})?\s*)?\)").unwrap());
     let mut title = FoundTitle::default();
     for id in IDS.captures_iter(raw) {
         let value = Some(id[2].to_owned());
@@ -291,7 +293,7 @@ fn parse_episode(file: &str) -> Option<(i64, i64)> {
 
 /// Staffel aus dem Ordnernamen: „Season 2“, „Staffel 11“, „Specials“. „Extras“ ist
 /// Zusatzmaterial, keine Staffel.
-fn parse_season(folder: &str) -> Option<i64> {
+pub(crate) fn parse_season(folder: &str) -> Option<i64> {
     static RE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)^(?:season|staffel|s)\s*(\d{1,4})$").unwrap());
     let folder = folder.trim();
@@ -311,7 +313,7 @@ fn parse_bare_episode(file: &str) -> Option<i64> {
 }
 
 /// Namen der Einträge eines Ordners, sortiert. Unlesbare Namen und Einträge fallen weg.
-fn entries(dir: &Path) -> std::io::Result<Vec<(String, bool)>> {
+pub(crate) fn entries(dir: &Path) -> std::io::Result<Vec<(String, bool)>> {
     let mut out: Vec<(String, bool)> = std::fs::read_dir(dir)?
         .filter_map(Result::ok)
         .filter_map(|e| {
@@ -404,7 +406,8 @@ pub fn walk(root: &Path, kind: LibraryKind) -> std::io::Result<Found> {
 }
 
 /// Ein Ordner mit Video ist ein Film. Ohne eigenes Video ist er eine Sammlung
-/// („Akte X - Der Film Sammlung“), und jeder Unterordner wird für sich angesehen.
+/// („Akte X - Der Film Sammlung“), und jeder Unterordner wird für sich angesehen. Eine
+/// Sammlung ist er auch, wenn neben losen Filmen Filmordner mit Jahr darin liegen.
 fn movie_folder(root: &Path, rel: &str, depth: usize, found: &mut Found) {
     let Some(inside) = list(root, rel, found) else {
         return;
@@ -436,18 +439,32 @@ fn movie_folder(root: &Path, rel: &str, depth: usize, found: &mut Found) {
         }
         return;
     }
-    let name = rel.rsplit('/').next().unwrap_or(rel).to_lowercase();
+    let folder = rel.rsplit('/').next().unwrap_or(rel);
+    let name = folder.to_lowercase();
+    // Filmordner mit Jahr („Der Profi (1981)“) in einem Ordner ohne Jahr: Das ist eine
+    // Sammlung, in der daneben auch lose Filme liegen
+    let films_below: Vec<&String> = inside
+        .iter()
+        .filter(|(n, is_dir)| *is_dir && !is_extra_folder(n) && parse_name(n).year.is_some())
+        .map(|(n, _)| n)
+        .collect();
+    let collection = !films_below.is_empty() && parse_name(folder).year.is_none();
     // Mehrere Videos sind Fassungen desselben Films, wenn alle mit dem Ordnernamen beginnen
     // („Avatar (2009) - 4K“); sonst liegen hier mehrere Filme
-    if videos.len() > 1
+    let several = videos.len() > 1
         && !videos
             .iter()
-            .all(|v| stem(v).to_lowercase().starts_with(&name))
-    {
+            .all(|v| stem(v).to_lowercase().starts_with(&name));
+    if collection || several {
         loose_movies(root, &inside, &prefix, &videos, found);
+        if depth < MAX_DEPTH {
+            for below in films_below {
+                movie_folder(root, &format!("{prefix}{below}"), depth + 1, found);
+            }
+        }
         return;
     }
-    let mut title = parse_name(rel.rsplit('/').next().unwrap_or(rel));
+    let mut title = parse_name(folder);
     title.folder = rel.to_owned();
     title.nfo = nfo(&inside, &prefix, "movie").or_else(|| nfo(&inside, &prefix, stem(videos[0])));
     title.poster = image(&inside, &prefix, &["folder", "poster", "cover", "movie"]);
@@ -764,6 +781,47 @@ mod tests {
         assert_eq!((t.name.as_str(), t.year), ("Blade Runner 2049", None));
         let t = parse_name("2001 - Odyssee im Weltraum (1968)");
         assert_eq!(t.year, Some(1968));
+        // Serien mit Ende, wie das Umbenennen sie schreibt
+        for folder in [
+            "Die Nachbarn (2005 - 2019)",
+            "Die Nachbarn (2005 - )",
+            "Die Nachbarn (2005-2019) [tvdbid-1]",
+        ] {
+            let t = parse_name(folder);
+            assert_eq!(
+                (t.name.as_str(), t.year),
+                ("Die Nachbarn", Some(2005)),
+                "{folder}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_collection_may_hold_loose_movies_next_to_movie_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        touch(
+            dir.path(),
+            &[
+                "Sammlung/Der Profi 2.mkv",
+                "Sammlung/Der Profi (1981)/Der Profi (1981).mkv",
+                "Sammlung/Subs/Der Profi 2.de.srt",
+                // Ein Filmordner mit Jahr bleibt ein Film, auch mit Ordnern darin
+                "Matrix (1999)/Matrix.mkv",
+                "Matrix (1999)/Bonus (2001)/making-of.mkv",
+            ],
+        );
+        let found = walk(dir.path(), LibraryKind::Movies).unwrap();
+        let mut titles: Vec<&str> = found.titles.iter().map(|t| t.folder.as_str()).collect();
+        titles.sort_unstable();
+        assert_eq!(
+            titles,
+            [
+                "Matrix (1999)",
+                "Sammlung/Der Profi (1981)",
+                "Sammlung/Der Profi 2.mkv"
+            ]
+        );
+        assert!(found.skipped.is_empty(), "{:?}", found.skipped);
     }
 
     #[test]

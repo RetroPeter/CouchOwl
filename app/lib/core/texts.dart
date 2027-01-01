@@ -72,6 +72,7 @@ String errorText(BuildContext context, Object error) {
     'invalid_field' => l.err_invalid_field,
     'invalid_query' => l.err_invalid_query,
     'task_running' => l.err_task_running,
+    'plan_outdated' => l.err_plan_outdated,
     'wrong_password' => l.err_wrong_password,
     'password_change_disabled' => l.err_password_change_disabled,
     'cannot_demote_self' => l.err_cannot_demote_self,

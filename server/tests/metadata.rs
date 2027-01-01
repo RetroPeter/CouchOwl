@@ -219,6 +219,7 @@ async fn sources(seen: Seen) -> String {
                 Json(json!({
                     "id": 4087, "name": "Akte X – Die unheimlichen Fälle des FBI",
                     "original_name": "The X-Files", "first_air_date": "1993-09-10",
+                    "status": "Ended", "last_air_date": "2018-03-21",
                     "overview": "Zwei FBI-Agenten untersuchen ungeklärte Fälle.",
                     "episode_run_time": [45], "vote_average": 8.4, "vote_count": 3000,
                     "poster_path": "/akte.png", "genres": [{"name": "Mystery"}],
@@ -1309,6 +1310,49 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
     assert_eq!(
         (&e["name"], &e["has_thumb"]),
         (&json!("Dies"), &json!(true))
+    );
+    // Der Abgleich merkt sich, wann die Serie endete. Fehlt das (Abgleich vor diesem Stand),
+    // holt das Umbenennen es bei der Quelle nach und schreibt es in den Ordnernamen.
+    let end = || async {
+        sqlx::query_as::<_, (Option<bool>, Option<i64>)>(
+            "SELECT ended, end_year FROM titles WHERE id = ?",
+        )
+        .bind(show)
+        .fetch_one(&ctx.state.db)
+        .await
+        .unwrap()
+    };
+    assert_eq!(end().await, (Some(true), Some(2018)));
+    sqlx::query("UPDATE titles SET ended = NULL, end_year = NULL, end_checked = NULL")
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    let (s, _) = call(&ctx, "POST", "/api/v1/rename/scan", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::ACCEPTED);
+    let mut seen = Value::Null;
+    for _ in 0..200 {
+        seen = call(&ctx, "GET", "/api/v1/rename", Some(&admin), None)
+            .await
+            .1;
+        if seen["scan"]["running"] == false {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(end().await, (Some(true), Some(2018)));
+    let item = seen["plan"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["id"] == show)
+        .unwrap_or_else(|| panic!("Serie fehlt in der Vorschau: {seen}"));
+    assert_eq!(
+        (
+            &item["old"],
+            item["new"].as_str().unwrap().rsplit_once(" (").unwrap().1
+        ),
+        (&json!("Akte X (1993)"), "1993 - 2018)"),
+        "{item}"
     );
     assert_eq!(
         (&t["tvdb_id"], &t["runtime_min"]),

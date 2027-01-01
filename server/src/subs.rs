@@ -8,7 +8,7 @@ use crate::probe::Subtitle;
 use crate::scan::{VIDEO, extension_in, is_extra, stem};
 use std::path::{Path, PathBuf};
 
-const FOLDERS: [&str; 3] = ["subs", "subtitles", "untertitel"];
+pub(crate) const FOLDERS: [&str; 3] = ["subs", "subtitles", "untertitel"];
 /// Größer ist keine `.idx`; mehr wird nicht gelesen
 const MAX_IDX: u64 = 1024 * 1024;
 

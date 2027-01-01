@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.2.1). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.2.2). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -57,6 +57,12 @@
   weitere Schreibweisen. Ein Jahr in Klammern hinter dem Titel geht getrennt mit. Steht ein
   Name vor dem Titel („Name - Titel“), zählt der Treffer für den Titel allein nur, wenn der
   Name zum Sammelordner oder zur Besetzung passt; sonst bleibt er ein Vorschlag.
+- **Ordner und Dateien umbenennen:** Abgeglichene Titel bekommen auf Wunsch einheitliche Namen:
+  `Titel (Jahr)/Titel (Jahr).mkv` und `Serie (2005 - 2019)/Staffel 01/S01E02 - Folgentitel.mkv`.
+  Untertitel, NFO, Trailer und Folgenbilder ziehen mit, Sammelordner bleiben. Vorher zeigt
+  eine Vorschau jede Änderung alt → neu, gestartet wird nach zwei Bestätigungen. Das
+  Protokoll hält die letzten zehn Läufe fest; jeder lässt sich zurücknehmen. Gesehen-Stand,
+  Fortsetzen und Downloads bleiben erhalten.
 - **Bewertungen aktualisieren:** Eine Aufgabe holt die Bewertungen für alle Titel mit einer
   Nummer von TMDB oder IMDb neu. Reicht das Tageskontingent von OMDb nicht, macht sie jede Nacht von selbst weiter.
 - **Bearbeiten und sperren:** Angaben von Hand ändern. Ein gesperrtes Feld ändert kein Abgleich

@@ -1,6 +1,7 @@
 import Flutter
 import UIKit
 import background_downloader
+import os
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -33,19 +34,27 @@ import background_downloader
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    // Freier Platz für den Puffer des Players auf dem Gerät
+    // Freier Platz und freier Arbeitsspeicher für den Puffer des Players
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CouchOwlStorage") else {
       return
     }
     FlutterMethodChannel(name: "couchowl/storage", binaryMessenger: registrar.messenger())
       .setMethodCallHandler { call, result in
-        guard call.method == "freeBytes", let path = call.arguments as? String else {
+        switch call.method {
+        // Arbeitsspeicher, den iOS der App noch zugesteht, bevor es sie beendet
+        case "availableMemory":
+          result(os_proc_available_memory())
+        case "freeBytes":
+          guard let path = call.arguments as? String else {
+            result(FlutterMethodNotImplemented)
+            return
+          }
+          let values = try? URL(fileURLWithPath: path)
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+          result(values?.volumeAvailableCapacityForImportantUsage)
+        default:
           result(FlutterMethodNotImplemented)
-          return
         }
-        let values = try? URL(fileURLWithPath: path)
-          .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        result(values?.volumeAvailableCapacityForImportantUsage)
       }
   }
 }

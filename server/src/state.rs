@@ -30,6 +30,8 @@ pub struct AppState {
     pub scanning: Arc<Mutex<Option<Scanning>>>,
     /// Letzte Anfrage an MusicBrainz: Dort ist nur eine je Sekunde erlaubt
     pub musicbrainz_gate: Arc<tokio::sync::Mutex<Option<tokio::time::Instant>>>,
+    /// „Ordner und Dateien umbenennen“: Vorschau und was als Nächstes läuft
+    pub rename: Arc<Mutex<crate::rename::Shared>>,
 }
 
 pub struct Scanning {
@@ -108,6 +110,7 @@ impl AppState {
             scans: Arc::default(),
             scanning: Arc::default(),
             musicbrainz_gate: Arc::default(),
+            rename: Arc::default(),
         })
     }
 }

@@ -687,8 +687,11 @@ class _TasksPanelState extends State<TasksPanel> {
                   );
                   final error = task['error'] as String?;
                   final noRatings = task['no_ratings'] as int? ?? 0;
+                  final current = task['current'] as String?;
                   final state = running
-                      ? l.taskProgress(done, total)
+                      ? current == null
+                            ? l.taskProgress(done, total)
+                            : l.taskRenameState(done, total, current)
                       // Am Tageslimit pausiert die Aufgabe nur; nachts geht es weiter
                       : error == 'omdb_limit'
                       ? l.taskRatingsPaused(done, total)
@@ -706,6 +709,7 @@ class _TasksPanelState extends State<TasksPanel> {
                     'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
                     'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
                     'ratings' => (l.taskRatings, l.taskRatingsInfo),
+                    'rename' => (l.taskRename, l.taskRenameInfo),
                     'media_images' => (
                       l.taskMediaImages,
                       l.taskMediaImagesInfo,
@@ -725,6 +729,10 @@ class _TasksPanelState extends State<TasksPanel> {
                               color: skin.fill,
                             ),
                           )
+                        // Das Umbenennen startet nur von seiner eigenen Seite, nach
+                        // Vorschau und Bestätigung
+                        : id == 'rename'
+                        ? const SizedBox.shrink()
                         : OutlinedButton(
                             onPressed: () => _run(id),
                             child: Text(l.taskRun),
