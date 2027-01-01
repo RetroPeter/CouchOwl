@@ -8,6 +8,9 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+/// Eine Adresse, unter der nichts antwortet
+pub const OFFLINE: &str = "http://127.0.0.1:9";
+
 pub struct Ctx {
     pub state: AppState,
     pub dir: tempfile::TempDir,
@@ -19,6 +22,12 @@ pub async fn setup_ctx() -> Ctx {
         data_dir: dir.path().join("data"),
         // Medienordner der Tests: `<dir>/media`
         media_dir: dir.path().join("media"),
+        // Tests fragen keine Quelle im Netz: Nach dem Einlesen von Musik liefe sonst der
+        // Abgleich bei MusicBrainz an
+        musicbrainz_url: OFFLINE.into(),
+        audiodb_url: OFFLINE.into(),
+        lrclib_url: OFFLINE.into(),
+        fanart_url: OFFLINE.into(),
         ..Config::default()
     };
     let state = AppState::open(cfg).await.unwrap();

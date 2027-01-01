@@ -157,7 +157,7 @@ pub struct Suggestion {
 }
 
 /// Klein, ohne Satzzeichen und ohne Artikel am Anfang
-fn norm(text: &str) -> String {
+pub(crate) fn norm(text: &str) -> String {
     const ARTICLES: [&str; 11] = [
         "der", "die", "das", "the", "a", "an", "le", "la", "les", "el", "il",
     ];
@@ -185,7 +185,7 @@ fn main_part(text: &str) -> String {
 }
 
 /// 40 gleich, 20 ähnlich (ein Untertitel fehlt oder weicht ab), sonst 0
-fn title_points(local: &str, remote: &str) -> i64 {
+pub(crate) fn title_points(local: &str, remote: &str) -> i64 {
     let (a, b) = (norm(local), norm(remote));
     if a.is_empty() || b.is_empty() {
         return 0;

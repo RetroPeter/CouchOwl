@@ -16,6 +16,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 type Seen = Arc<Mutex<Vec<String>>>;
+
+const MB_BLUE: &str = "11111111-2222-4333-8444-555555555555";
+const MB_OTHER: &str = "66666666-7777-4888-8999-aaaaaaaaaaaa";
+const MB_ARTIST: &str = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
 type Params = Query<HashMap<String, String>>;
 
 fn note(seen: &Seen, what: impl Into<String>) {
@@ -310,6 +314,77 @@ async fn sources(seen: Seen) -> String {
                 (StatusCode::OK, Json(body))
             }),
         )
+        // MusicBrainz, Cover Art Archive, TheAudioDB und LRCLIB, wie sie dokumentiert sind
+        .route(
+            "/mb/release/",
+            get(|Query(q): Params, headers: HeaderMap| async move {
+                assert!(headers["user-agent"].to_str().unwrap().contains("github.com"));
+                let hits = if q["query"].contains("Blaue Stunde") {
+                    json!([
+                        {"id": MB_BLUE, "score": 100, "title": "Blaue Stunde", "date": "2024-05-01",
+                         "country": "DE", "track-count": 1, "status": "Official",
+                         "media": [{"format": "Digital Media", "track-count": 1}],
+                         "artist-credit": [{"name": "Vektor 84", "joinphrase": "", "artist": {"id": MB_ARTIST}}]},
+                        {"id": MB_OTHER, "score": 60, "title": "Blaue Stunde Live", "date": "2019",
+                         "track-count": 12,
+                         "artist-credit": [{"name": "Andere Band"}]}
+                    ])
+                } else {
+                    json!([])
+                };
+                Json(json!({"releases": hits}))
+            }),
+        )
+        .route(
+            "/mb/release/{id}",
+            get(|UrlPath(id): UrlPath<String>| async move {
+                if id != MB_BLUE {
+                    return (StatusCode::NOT_FOUND, Json(json!({"error": "Not Found"})));
+                }
+                (
+                    StatusCode::OK,
+                    Json(json!({
+                        "id": MB_BLUE, "title": "Blaue Stunde", "date": "2024-05-01",
+                        "artist-credit": [{"name": "Vektor 84", "joinphrase": "", "artist": {"id": MB_ARTIST}}],
+                        "label-info": [{"label": {"name": "Nachtlabel"}}],
+                        "genres": [{"name": "synthwave", "count": 3}, {"name": "electronic", "count": 1}],
+                        "cover-art-archive": {"artwork": true, "front": true, "count": 1},
+                        "media": [{"position": 1, "format": "Digital Media", "tracks": [
+                            {"position": 3, "number": "3", "title": "Spiegelsee (Remaster)", "length": 201000}
+                        ]}]
+                    })),
+                )
+            }),
+        )
+        .route(
+            "/caa/release/{id}/{size}",
+            get(|| async { ([("content-type", "image/png")], png()) }),
+        )
+        .route(
+            "/adb/{key}/{page}",
+            get(|UrlPath((key, page)): UrlPath<(String, String)>| async move {
+                assert_eq!(key, "123", "ohne eigenen Schlüssel der freie");
+                Json(match page.as_str() {
+                    "artist-mb.php" | "search.php" => json!({"artists": [{
+                        "strArtist": "Vektor 84", "strBiographyDE": "Synthwave aus dem Norden.",
+                        "strCountry": "Deutschland", "intFormedYear": "2019",
+                        "strArtistThumb": null
+                    }]}),
+                    _ => json!({"album": null}),
+                })
+            }),
+        )
+        .route(
+            "/lrclib/get",
+            get(|Query(q): Params| async move {
+                if q["track_name"].starts_with("Spiegelsee") {
+                    (StatusCode::OK, Json(json!({"syncedLyrics": "[00:01.00]Aus dem Netz", "plainLyrics": "Aus dem Netz"})))
+                } else {
+                    (StatusCode::NOT_FOUND, Json(json!({"message": "Failed to find specified track"})))
+                }
+            }),
+        )
+        .route("/lrclib/search", get(|| async { Json(json!([])) }))
         .with_state(());
     let _: State<()> = State(());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -341,6 +416,11 @@ async fn ctx_with(dir: tempfile::TempDir, base: &str) -> Ctx {
         tmdb_image_url: format!("{base}/img"),
         tvdb_url: format!("{base}/tvdb"),
         omdb_url: format!("{base}/omdb"),
+        musicbrainz_url: format!("{base}/mb"),
+        caa_url: format!("{base}/caa"),
+        audiodb_url: format!("{base}/adb"),
+        fanart_url: format!("{base}/fanart"),
+        lrclib_url: format!("{base}/lrclib"),
         ..Config::default()
     };
     Ctx {
@@ -374,6 +454,7 @@ fn collection(root: &Path) {
         Some("nfo/episode.nfo"),
     );
     put(root, "Serien/Akte X (1993)/Trailers/Staffel 11.mkv", VIDEO);
+    put(root, "Serien/Akte X (1993)/Extras/Bloopers.mkv", VIDEO);
     put(
         root,
         "Musik/Vektor 84/Blaue Stunde/03 Spiegelsee.flac",
@@ -563,6 +644,9 @@ async fn keys_stay_on_the_server_and_sources_report_their_state() {
         ("GET", "/api/v1/maintenance/nfo"),
         ("POST", "/api/v1/maintenance/nfo/delete"),
         ("GET", "/api/v1/meta/image?url=x"),
+        ("GET", "/api/v1/music/albums/1/match"),
+        ("POST", "/api/v1/music/albums/1/match"),
+        ("GET", "/api/v1/music/albums/1/match/musicbrainz/x"),
     ] {
         let (s, _) = call(&ctx, method, uri, Some(user), None).await;
         assert_eq!(s, StatusCode::FORBIDDEN, "{method} {uri}");
@@ -1076,9 +1160,12 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
     assert_eq!(
         t["seasons"][0]["episodes"].as_array().unwrap().len(),
         1,
-        "der Trailer-Ordner ist keine Folge"
+        "Trailer und Extras sind keine Folgen"
     );
+    // Trailer vor den übrigen Extras
     assert_eq!(t["extras"][0]["name"], "Staffel 11");
+    assert_eq!(t["extras"][1]["name"], "Bloopers");
+    assert_eq!(t["extras"][1]["kind"], "extra");
     let episode = t["seasons"][0]["episodes"][0]["id"].as_i64().unwrap();
 
     // TheTVDB nur mit Schlüssel; ohne PIN geht keine mit
@@ -1349,6 +1436,134 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
         ),
         (StatusCode::OK, &json!(true), Some(true))
     );
+    // Ohne Datei und ohne Text in den Tags fragt der Server LRCLIB
+    std::fs::remove_file(media.join("Musik/Vektor 84/Blaue Stunde/03 Spiegelsee.lrc")).unwrap();
+    let (_, lyrics) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/tracks/{id}/lyrics"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (&lyrics["source"], &lyrics["synced"]),
+        (&json!("lrclib"), &json!(true)),
+        "{lyrics}"
+    );
+
+    // Der automatische Abgleich nach dem Einlesen: sicherer Treffer bei MusicBrainz, nur
+    // leere Felder; das Cover im Ordner bleibt
+    idle(&ctx, &admin, "auto_match").await;
+    let album_uri = format!("/api/v1/music/albums/{}", blue["id"]);
+    let (_, album) = call(&ctx, "GET", &album_uri, Some(&admin), None).await;
+    assert_eq!(
+        (&album["genre"], &album["label"], &album["mbid"]),
+        (
+            &json!("Synthwave, Electronic"),
+            &json!("Nachtlabel"),
+            &json!(MB_BLUE)
+        ),
+        "{album}"
+    );
+    assert_eq!(album["tracks_list"][0]["title"], "Spiegelsee");
+    // Die Künstlerseite mit Biografie von TheAudioDB
+    let (s, artist) = call(
+        &ctx,
+        "GET",
+        "/api/v1/music/artist?name=vektor%2084",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{artist}");
+    assert_eq!(
+        (
+            &artist["name"],
+            &artist["info"]["bio"],
+            &artist["info"]["formed"],
+            &artist["albums"][0]["id"]
+        ),
+        (
+            &json!("Vektor 84"),
+            &json!("Synthwave aus dem Norden."),
+            &json!(2019),
+            &blue["id"]
+        )
+    );
+    let (s, _) = call(
+        &ctx,
+        "GET",
+        "/api/v1/music/artist?name=Niemand",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+
+    // Von Hand: Treffer mit Punkten, dann Titelliste und Cover übernehmen
+    let (_, found) = call(
+        &ctx,
+        "GET",
+        &format!("{album_uri}/match"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (
+            &found["candidates"][0]["id"],
+            &found["candidates"][0]["score"]
+        ),
+        (&json!(MB_BLUE), &json!(100)),
+        "{found}"
+    );
+    assert!(found["candidates"][1]["score"].as_i64().unwrap() < 50);
+    let (s, preview) = call(
+        &ctx,
+        "GET",
+        &format!("{album_uri}/match/musicbrainz/{MB_BLUE}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(preview["tracks"][0]["title"], "Spiegelsee (Remaster)");
+    let (s, _) = call(
+        &ctx,
+        "POST",
+        &format!("{album_uri}/match"),
+        Some(&admin),
+        Some(json!({"source": "musicbrainz", "id": MB_BLUE, "fields": ["passwort"]})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _) = call(
+        &ctx,
+        "POST",
+        &format!("{album_uri}/match"),
+        Some(&admin),
+        Some(json!({"source": "musicbrainz", "id": MB_BLUE, "fields": ["tracks", "cover"]})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, album) = call(&ctx, "GET", &album_uri, Some(&admin), None).await;
+    assert_eq!(album["tracks_list"][0]["title"], "Spiegelsee (Remaster)");
+    // Der Name aus dem Netz bleibt auch nach erneutem Einlesen
+    sqlx::query("UPDATE tracks SET mtime = 0")
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    idle(&ctx, &admin, "scan").await;
+    wait_task(&ctx, &admin, "scan").await;
+    let (_, album) = call(&ctx, "GET", &album_uri, Some(&admin), None).await;
+    assert_eq!(album["tracks_list"][0]["title"], "Spiegelsee (Remaster)");
+    let stored: Option<String> = sqlx::query_scalar("SELECT cover_web FROM albums WHERE id = ?")
+        .bind(blue["id"].as_i64().unwrap())
+        .fetch_one(&ctx.state.db)
+        .await
+        .unwrap();
+    assert!(stored.is_some(), "Cover aus dem Cover Art Archive abgelegt");
 
     // Favoriten und Playlists gehören dem eigenen Konto
     let put_on = |uri: String, on: bool| {
@@ -1524,7 +1739,8 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
     let (_, v) = call(&ctx, "GET", "/api/v1/search?q=spiegel", Some(&admin), None).await;
     assert_eq!(
         (&v["tracks"][0]["title"], &v["tracks"][0]["album"]),
-        (&json!("Spiegelsee"), &json!("Blaue Stunde"))
+        // Der Name kommt seit dem Abgleich oben von MusicBrainz
+        (&json!("Spiegelsee (Remaster)"), &json!("Blaue Stunde"))
     );
     let (_, v) = call(&ctx, "GET", "/api/v1/search?q=vektor", Some(&admin), None).await;
     assert_eq!(v["albums"][0]["name"], "Blaue Stunde");

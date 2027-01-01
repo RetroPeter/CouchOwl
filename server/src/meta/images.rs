@@ -6,12 +6,21 @@ use image::ImageFormat;
 use std::path::PathBuf;
 
 pub const MAX_BYTES: usize = 15 * 1024 * 1024;
-/// Bildrechner von TheTVDB und OMDb; der von TMDB steht in den Einstellungen des Servers
-const HOSTS: [&str; 3] = [
+/// Bildrechner der Quellen; die von TMDB und dem Cover Art Archive stehen zudem in den
+/// Einstellungen des Servers
+const HOSTS: [&str; 7] = [
     "artworks.thetvdb.com",
     "m.media-amazon.com",
     "image.tmdb.org",
+    "assets.fanart.tv",
+    "r2.theaudiodb.com",
+    "www.theaudiodb.com",
+    "coverartarchive.org",
 ];
+/// Das Cover Art Archive leitet zu seinem Speicher bei archive.org weiter
+const REDIRECT_DOMAIN: &str = "archive.org";
+/// So oft folgt das Laden einer Weiterleitung
+const MAX_REDIRECTS: usize = 4;
 
 pub fn dir(state: &AppState) -> PathBuf {
     state.cfg.data_dir.join("images")
@@ -39,12 +48,23 @@ pub fn person_stem(url: &str) -> String {
 }
 
 pub fn allowed(state: &AppState, url: &str) -> bool {
-    if url.starts_with(&format!("{}/", state.cfg.tmdb_image_url)) {
+    if [&state.cfg.tmdb_image_url, &state.cfg.caa_url]
+        .iter()
+        .any(|base| url.starts_with(&format!("{base}/")))
+    {
         return true;
     }
     reqwest::Url::parse(url).is_ok_and(|u| {
         u.scheme() == "https" && u.host_str().is_some_and(|host| HOSTS.contains(&host))
     })
+}
+
+/// Ziel einer Weiterleitung: nur zu archive.org, nur über https
+fn redirect_allowed(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && url.host_str().is_some_and(|host| {
+            host == REDIRECT_DOMAIN || host.ends_with(&format!(".{REDIRECT_DOMAIN}"))
+        })
 }
 
 /// Lädt ein Bild. `None`: Adresse nicht erlaubt, nicht erreichbar, zu groß oder kein Bild.
@@ -53,6 +73,20 @@ pub async fn fetch(state: &AppState, url: &str) -> Option<(Vec<u8>, ImageFormat)
         return None;
     }
     let mut response = state.http.get(url).send().await.ok()?;
+    // Der Server folgt Weiterleitungen sonst nie; hier nur den erlaubten, und selbst
+    for _ in 0..MAX_REDIRECTS {
+        if !response.status().is_redirection() {
+            break;
+        }
+        let next = response
+            .headers()
+            .get(reqwest::header::LOCATION)?
+            .to_str()
+            .ok()
+            .and_then(|l| response.url().join(l).ok())
+            .filter(redirect_allowed)?;
+        response = state.http.get(next).send().await.ok()?;
+    }
     if !response.status().is_success()
         || response
             .content_length()
@@ -141,7 +175,11 @@ pub async fn sweep(state: &AppState) -> sqlx::Result<usize> {
          UNION SELECT thumb_dl FROM episodes WHERE thumb_dl IS NOT NULL
          UNION SELECT image_dl FROM people WHERE image_dl IS NOT NULL
          UNION SELECT cover_dl FROM season_art WHERE cover_dl IS NOT NULL
-         UNION SELECT cover_dl FROM albums WHERE cover_dl IS NOT NULL",
+         UNION SELECT cover_dl FROM albums WHERE cover_dl IS NOT NULL
+         UNION SELECT cover_web FROM albums WHERE cover_web IS NOT NULL
+         UNION SELECT photo_dl FROM artists WHERE photo_dl IS NOT NULL
+         UNION SELECT backdrop_dl FROM artists WHERE backdrop_dl IS NOT NULL
+         UNION SELECT logo_dl FROM artists WHERE logo_dl IS NOT NULL",
     )
     .fetch_all(&state.db)
     .await?
@@ -169,6 +207,20 @@ pub async fn sweep(state: &AppState) -> sqlx::Result<usize> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_archive_org_redirects() {
+        for (url, ok) in [
+            ("https://archive.org/download/x/y.jpg", true),
+            ("https://ia800.us.archive.org/1/items/x/y.jpg", true),
+            ("http://archive.org/x.jpg", false),
+            ("https://evilarchive.org/x.jpg", false),
+            ("https://archive.org.evil.com/x.jpg", false),
+        ] {
+            let url = reqwest::Url::parse(url).unwrap();
+            assert_eq!(super::redirect_allowed(&url), ok, "{url}");
+        }
+    }
+
     #[test]
     fn names() {
         assert!(super::valid_name("t12-poster.jpg"));

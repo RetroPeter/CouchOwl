@@ -9,6 +9,7 @@ import '../widgets/setting_parts.dart';
 import 'auto_review_page.dart';
 import 'libraries_page.dart';
 import 'login_settings_page.dart';
+import 'maintenance_panels.dart';
 import 'settings_admin.dart';
 import 'settings_home.dart';
 import 'settings_more.dart';
@@ -27,6 +28,7 @@ enum SettingsArea {
   sources,
   trailers,
   matching,
+  cleanup,
   review,
   users,
   userDefaults,
@@ -41,6 +43,7 @@ enum SettingsArea {
     sources,
     trailers,
     matching,
+    cleanup,
     review,
     users,
     userDefaults,
@@ -59,6 +62,7 @@ enum SettingsArea {
     sources => Icons.cloud_outlined,
     trailers => Icons.smart_display_outlined,
     matching => Icons.description_outlined,
+    cleanup => Icons.cleaning_services_outlined,
     review => Icons.fact_check_outlined,
     users => Icons.group_outlined,
     userDefaults => Icons.person_add_alt,
@@ -78,6 +82,7 @@ enum SettingsArea {
     sources => const SourcesPanel(),
     trailers => const TrailersPanel(),
     matching => const MatchingPanel(),
+    cleanup => const CleanupPanel(),
     review => const AutoReviewPanel(),
     users => const UsersPanel(),
     tasks => const TasksPanel(),
@@ -295,6 +300,7 @@ class _AreasState extends State<_Areas> {
           (SettingsArea.trailers, l.trailersTitle),
           (SettingsArea.review, l.reviewTitle),
           (SettingsArea.matching, l.navMatching),
+          (SettingsArea.cleanup, l.cleanupTitle),
         ]),
       ),
       (

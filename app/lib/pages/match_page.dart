@@ -32,6 +32,10 @@ String sourceName(String source) => switch (source) {
   'imdb' => 'IMDb',
   'rt' => 'Rotten Tomatoes',
   'metacritic' => 'Metacritic',
+  'fanart' => 'fanart.tv',
+  'musicbrainz' => 'MusicBrainz',
+  'audiodb' => 'TheAudioDB',
+  'lrclib' => 'LRCLIB',
   final other => other,
 };
 

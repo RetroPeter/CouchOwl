@@ -18,8 +18,11 @@ String pictureLanguage(BuildContext context, Json picture) =>
       _ => '',
     };
 
-String pictureSource(Json picture) =>
-    picture['source'] == 'tvdb' ? 'TheTVDB' : 'TMDB';
+String pictureSource(Json picture) => switch (picture['source']) {
+  'tvdb' => 'TheTVDB',
+  'fanart' => 'fanart.tv',
+  _ => 'TMDB',
+};
 
 /// Seitenverhältnis der Kacheln für Logos (sie sind meist etwa 2,5-mal so breit wie hoch)
 const logoRatio = 2.4;
@@ -186,102 +189,119 @@ class PictureChoice extends StatelessWidget {
     final skin = context.skin;
     final picked = this.picked;
     final ratio = logo ? logoRatio : (backdrop ? 16 / 9 : 2 / 3);
+    final info = [
+      if (wide) ...[
+        Text(
+          l.picturesYourChoice,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 14),
+        if (picked != null)
+          Center(
+            child: SizedBox(
+              width: backdrop || logo ? 280 : 200,
+              child: AspectRatio(
+                aspectRatio: ratio,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: logo
+                      ? LogoOnChecker(picturePreview(picked))
+                      : ApiImage(picturePreview(picked)),
+                ),
+              ),
+            ),
+          )
+        else
+          Text(
+            l.picturesPickOne,
+            style: TextStyle(fontSize: 13, color: skin.muted),
+          ),
+        const SizedBox(height: 14),
+        if (picked != null)
+          for (final (name, value) in [
+            (l.picturesLanguage, pictureLanguage(context, picked)),
+            (l.picturesSize, '${picked['width']} × ${picked['height']}'),
+            (l.picturesSource, pictureSource(picked)),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 80,
+                    child: Text(
+                      name,
+                      style: TextStyle(fontSize: 13, color: skin.muted),
+                    ),
+                  ),
+                  Text(value, style: const TextStyle(fontSize: 13)),
+                ],
+              ),
+            ),
+        const SizedBox(height: 14),
+      ],
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFC46B).withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.lock_outline, size: 16),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                l.picturesLockNote,
+                style: const TextStyle(fontSize: 13, height: 1.45),
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (error case final error?)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(error, style: const TextStyle(color: Color(0xFFE5484D))),
+        ),
+    ];
+    final buttons = [
+      FilledButton(
+        onPressed: onApply,
+        child: Text(
+          logo
+              ? l.picturesApplyLogo
+              : (backdrop ? l.picturesApplyBackdrop : l.picturesApply),
+        ),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: onCancel,
+        child: Text(saved ? l.picturesDone : l.cancel),
+      ),
+    ];
+    // Breit: Die Angaben scrollen, die Knöpfe bleiben unten immer sichtbar
+    if (wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: info,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...buttons,
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (wide) ...[
-          Text(
-            l.picturesYourChoice,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 14),
-          if (picked != null)
-            Center(
-              child: SizedBox(
-                width: backdrop || logo ? 280 : 200,
-                child: AspectRatio(
-                  aspectRatio: ratio,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: logo
-                        ? LogoOnChecker(picturePreview(picked))
-                        : ApiImage(picturePreview(picked)),
-                  ),
-                ),
-              ),
-            )
-          else
-            Text(
-              l.picturesPickOne,
-              style: TextStyle(fontSize: 13, color: skin.muted),
-            ),
-          const SizedBox(height: 14),
-          if (picked != null)
-            for (final (name, value) in [
-              (l.picturesLanguage, pictureLanguage(context, picked)),
-              (l.picturesSize, '${picked['width']} × ${picked['height']}'),
-              (l.picturesSource, pictureSource(picked)),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 80,
-                      child: Text(
-                        name,
-                        style: TextStyle(fontSize: 13, color: skin.muted),
-                      ),
-                    ),
-                    Text(value, style: const TextStyle(fontSize: 13)),
-                  ],
-                ),
-              ),
-          const SizedBox(height: 14),
-        ],
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFC46B).withValues(alpha: .14),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.lock_outline, size: 16),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  l.picturesLockNote,
-                  style: const TextStyle(fontSize: 13, height: 1.45),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (error case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              error,
-              style: const TextStyle(color: Color(0xFFE5484D)),
-            ),
-          ),
-        if (wide) const Spacer() else const SizedBox(height: 12),
-        FilledButton(
-          onPressed: onApply,
-          child: Text(
-            logo
-                ? l.picturesApplyLogo
-                : (backdrop ? l.picturesApplyBackdrop : l.picturesApply),
-          ),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: onCancel,
-          child: Text(saved ? l.picturesDone : l.cancel),
-        ),
-      ],
+      children: [...info, const SizedBox(height: 12), ...buttons],
     );
   }
 }

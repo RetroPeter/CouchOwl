@@ -364,6 +364,67 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
 - **Wartezeit der Datenbank:** `busy_timeout` 30 s statt 5 s, damit Abgleich und Weiterschauen
   während einer großen Schreibrunde warten statt mit „database is locked“ abzubrechen.
 
+## Seit 0.2.0
+
+- **Einlesen als eigene Aufgabe:** Das Einlesen läuft als eigene Aufgabe; `AppState.scanning`
+  nennt die einlesende Bibliothek. Löschen bricht ihr Einlesen ab (`library::stop`), Wartende
+  bekommen `waiting_for` mit ihrem Namen. Beginn und Ende stehen im Docker-Protokoll
+  („Einlesen beginnt/fertig/abgebrochen: „Name““).
+  - Der Ordner `Extras` ist Zusatzmaterial (wie bei Jellyfin), bei Filmen und Serien; vorher
+    galt er bei Serien als Staffel 0. Staffel 0 bleibt `Specials`, `Season 0` oder `S00E..`.
+  - Neue Quellen (`meta::fanart`, `meta::musicbrainz`, `meta::audiodb`, `meta::lrclib`,
+    Migration 0020). fanart.tv braucht einen Schlüssel (`api_key` in der Adresse), kennt Filme
+    unter der TMDB- und Serien unter der TheTVDB-Nummer; es erscheint in der Bildauswahl und
+    füllt beim Abgleich ein fehlendes Logo (`meta::fill_logo`). MusicBrainz, TheAudioDB (ohne
+    eigenen Schlüssel der freie `123`) und LRCLIB sind Schalter, Vorgabe an.
+  - MusicBrainz: höchstens eine Anfrage je Sekunde für den ganzen Server
+    (`AppState.musicbrainz_gate`), Kennung mit Kontakt (`meta::USER_AGENT`). Cover kommen aus
+    dem Cover Art Archive (`front-250`/`front-1200`); dessen Weiterleitung zu archive.org folgt
+    `images::fetch` selbst, nur zu `*.archive.org` über https.
+  - Angaben aus dem Netz stehen in eigenen Spalten (`albums.name_web`, `artist_web`,
+    `year_web`, `cover_web`, `genre`, `label`; `tracks.title_web`) und gehen beim Anzeigen vor.
+    Das Einlesen ordnet weiter nach den Tags; `title_web` überlebt ein neues Einlesen. Die
+    MusicBrainz-Nummern aus den Tags (Picard) landen in `albums.mbid`/`artist_mbid`.
+  - Punkte für Alben (`meta::album::score`): Album 40, Künstler 30, Jahr 15, Zahl der Stücke 15;
+    Picard-Nummer = 100. Der automatische Abgleich (nach den Titeln in derselben Aufgabe)
+    übernimmt nur sichere Treffer (≥ 80, 15 Vorsprung) und nur in leere Felder (Cover, Jahr,
+    Genre, Label, Künstler); unsichere bekommen `auto_tried` und warten auf den Abgleich von
+    Hand. Ein Start der Aufgabe von Hand setzt `auto_tried` zurück.
+  - Künstler in `artists`, unter dem Namen, den die App zeigt: Foto und Biografie von
+    TheAudioDB (über die MusicBrainz-Nummer, sonst nur bei gleichem Namen), Hintergrund und
+    fehlendes Logo/Foto von fanart.tv. `GET /music/artist?name=`, Bilder unter
+    `/music/artist/image?name=&kind=photo|backdrop|logo`; ohne sichtbares Album 404.
+  - Songtext: `.lrc` daneben, sonst Tags, sonst LRCLIB (`/get` mit Album und Länge, dann
+    `/search`); die Antwort nennt die Quelle. Der Aufruf prüft jetzt auch die gesperrten
+    Bibliotheken des Kontos.
+  - App: Albumseite mit „Album abgleichen“ (Verwalter) und antippbarem Künstler,
+    Künstlerseite (`artist_page.dart`), Songtext mit Herkunft, Mitrollen und Springen; im
+    Querformat öffnen Songtext und „Als Nächstes“ einen Bereich neben Cover und Bedienung.
+    Tote Klasse `BlankRow` entfernt. Ausgegraute Platzhalter (SyncPlay, Fernseher, AirPlay,
+    „Übertragen“) sind ausgeblendet, bis es die Funktionen gibt.
+  - Bilder in den Medienordnern (`media_images.rs`, Einstellung `media_images`, Aufgabe
+    `media_images`): Je Feld zählt das Bild, das die App zeigt (von Hand gewählt, sonst neben
+    der Datei, sonst geladen). Es kommt unter den eigenen Namen (liegt es schon neben der
+    Datei, wird es umbenannt, sonst aus dem Datenordner kopiert), andere Namen derselben Art
+    fallen weg; die Datenbank zeigt danach auf die neue Datei. Staffel-Cover stehen im Ordner
+    der Serie, die im Staffelordner fallen weg. Album-Cover nur, wo ein Album allein in seinem
+    Ordner liegt; Künstlerbilder nur im gemeinsamen Ordner der Alben, wenn er wie der
+    Künstler heißt. Nach jedem Abgleich, jeder Bildwahl und jedem entfernten Logo läuft
+    dasselbe für diesen Titel bzw. dieses Album (`media_images::sync`). Die Vorschau zählt die
+    Schritte, ohne etwas anzufassen.
+  - Bibliothek aufräumen (`cleanup.rs`, `GET/POST /maintenance/cleanup`): Die Liste entsteht
+    frisch von der Platte, die App schickt nur Arten. Bilder gelten als ungenutzt, wenn die
+    Datenbank sie nicht kennt (Plakat, Hintergrund, Logo, Staffel, Folge, Album). `@eaDir`,
+    `#recycle` und versteckte Ordner bleiben unberührt. Löschen verlangt `confirm: "LÖSCHEN"`.
+  - Suche ohne Satzzeichen und ohne Groß/Klein, auch bei Umlauten: Die Datenbank liefert mit
+    einem groben LIKE-Muster Kandidaten (Wörter durch `%` getrennt, Zeichen außerhalb von
+    ASCII als `_`), `search::fold` vergleicht danach genau („Hör mal wer da hämmert“ findet
+    „Hör mal, wer da Hämmert“).
+  - Ordner mit ISO-Abbildern (und bei Serien jede `.iso`) stehen unter „Nicht eingelesen“ mit
+    dem Grund `iso`; abgespielt werden sie nicht.
+  - Bildauswahl: Fenster bis 1400 × 1200, die Knöpfe „Übernehmen“ stehen fest unten, die
+    Quellenzeile rutscht unter die Filter, wenn der Platz nicht reicht.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

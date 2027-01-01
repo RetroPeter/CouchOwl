@@ -55,7 +55,7 @@ pub struct Pictures {
     errors: Vec<SourceError>,
 }
 
-/// Was TMDB und, bei bekannter Nummer, TheTVDB an Bildern zu einem Titel haben.
+/// Was TMDB, TheTVDB und fanart.tv bei bekannter Nummer an Bildern zu einem Titel haben.
 pub async fn list(
     State(state): State<AppState>,
     _: Admin,
@@ -76,6 +76,11 @@ pub async fn list(
         Slot::Poster | Slot::Season => Art::Poster,
     };
     let season = season_of(q.kind, q.season)?;
+    // fanart.tv kennt Filme unter der TMDB-Nummer, Serien unter der von TheTVDB
+    let fanart_id = match kind {
+        Kind::Movie => tmdb.clone(),
+        Kind::Show => tvdb.clone(),
+    };
     let mut out = Pictures {
         pictures: Vec::new(),
         errors: Vec::new(),
@@ -104,6 +109,13 @@ pub async fn list(
                 None => meta::tvdb::pictures(&state, &keys, kind, &id, art).await,
             },
         );
+    }
+    if let (Some(id), None, Some(_)) = (fanart_id, season, keys.fanart()) {
+        match meta::fanart::title_pictures(&state, &keys, kind, &id, art).await {
+            // Kein Bild bei fanart.tv ist kein Fehler
+            Err(meta::MetaError::NotFound) => {}
+            got => take(meta::fanart::SOURCE, got),
+        }
     }
     Ok(Json(out))
 }
@@ -141,6 +153,7 @@ async fn apply(
                 .await
                 .ok();
         }
+        crate::media_images::sync(state, crate::media_images::Only::Title(title)).await;
         return Ok(StatusCode::NO_CONTENT);
     }
     let (column, lock) = slot.column();
@@ -178,6 +191,7 @@ async fn apply(
             .await
             .ok();
     }
+    crate::media_images::sync(state, crate::media_images::Only::Title(title)).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -271,6 +285,7 @@ pub async fn remove_logo(
             .await
             .ok();
     }
+    crate::media_images::sync(&state, crate::media_images::Only::Title(id)).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -405,9 +420,10 @@ pub async fn person(
     .fetch_all(&state.db)
     .await?;
     let albums = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT id, name, year, (cover IS NOT NULL OR cover_dl IS NOT NULL) AS has_cover
-         FROM albums WHERE artist = ? COLLATE NOCASE AND {}
-         ORDER BY year DESC, name LIMIT 200",
+        "SELECT id, COALESCE(name_web, name) AS name, COALESCE(year_web, year) AS year,
+                (cover IS NOT NULL OR cover_dl IS NOT NULL OR cover_web IS NOT NULL) AS has_cover
+         FROM albums WHERE COALESCE(artist_web, artist) = ? COLLATE NOCASE AND {}
+         ORDER BY 3 DESC, 2 LIMIT 200",
         user.sees_library("library_id")
     )))
     .bind(name)

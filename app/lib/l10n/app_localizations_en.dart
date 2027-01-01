@@ -883,6 +883,9 @@ class LEn extends L {
   String get skipDisc => 'DVD or Blu-ray folder, cannot be played';
 
   @override
+  String get skipIso => 'ISO image, not played (please convert to MKV)';
+
+  @override
   String get skipTooDeep => 'Nested too deeply';
 
   @override
@@ -1200,7 +1203,7 @@ class LEn extends L {
 
   @override
   String get taskAutoMatchInfo =>
-      'Fetches details from TMDB, TheTVDB and OMDb for titles that are not matched yet: by a known ID or by a search with points. Only fills empty fields. Anything not certain enough goes to “Review matches”. Runs on its own after every scan.';
+      'Fetches details from TMDB, TheTVDB and OMDb for titles that are not matched yet: by a known ID or by a search with points. Only fills empty fields. Anything not certain enough goes to “Review matches”. Then the albums: with the Picard ID or a clear match at MusicBrainz; uncertain ones are left for matching by hand. Runs on its own after every scan.';
 
   @override
   String get taskFilesInfo =>
@@ -1251,7 +1254,7 @@ class LEn extends L {
 
   @override
   String get aboutNote2Text =>
-      'Meant for your own media, lawfully acquired or created by you. Descriptions and images from TMDB, TheTVDB and OMDb belong to their rights holders and are for private use only.';
+      'Meant for your own media, lawfully acquired or created by you. Descriptions, images and lyrics from TMDB, TheTVDB, OMDb, fanart.tv, MusicBrainz, TheAudioDB and LRCLIB belong to their rights holders and are for private use only.';
 
   @override
   String get aboutNote3Title => '3. Operation.';
@@ -1298,7 +1301,7 @@ class LEn extends L {
 
   @override
   String get privacy3 =>
-      'The server’s operator, usually you, is responsible for the data on the server. The server only sends requests to TMDB, TheTVDB and OMDb (a movie’s title, year or ID and your key) and downloads images from there.';
+      'The server’s operator, usually you, is responsible for the data on the server. The server only sends requests to the metadata sources: TMDB, TheTVDB, OMDb and fanart.tv (a movie’s title, year or ID and your key), for music MusicBrainz, Cover Art Archive, TheAudioDB and LRCLIB (album, artist and track name), and downloads images from there. The music sources can be switched off one by one.';
 
   @override
   String get privacy4 =>
@@ -1427,6 +1430,347 @@ class LEn extends L {
   @override
   String get scanWaiting =>
       'Waiting until another library has finished scanning …';
+
+  @override
+  String scanWaitingFor(String name) {
+    return 'Waiting until “$name” has finished scanning …';
+  }
+
+  @override
+  String get sourcesMovies => 'Films and shows';
+
+  @override
+  String get sourcesMusic => 'Music';
+
+  @override
+  String get sourceFanartHint =>
+      'High-quality logos, backgrounds and posters, also for older and German titles. For music: artist backgrounds and logos. Free key at fanart.tv.';
+
+  @override
+  String get sourceMusicbrainzHint =>
+      'Album, artist, year, track list and high-resolution covers (Cover Art Archive). No key; at most one request per second, so the first match of a large collection takes a while. The server uses Picard IDs from the tags directly.';
+
+  @override
+  String get sourceAudiodbHint =>
+      'Artist photos, biographies and artist logos. Without your own key the free test key applies with fewer results; full access for a small contribution at TheAudioDB.';
+
+  @override
+  String get sourceLrclibHint =>
+      'Lyrics, time-synced where available. No key. The server only asks when you tap “Lyrics” in the player and there is no text next to the file or in the tags.';
+
+  @override
+  String get sourceKeyOptional => 'Own key (optional)';
+
+  @override
+  String get sourceUse => 'Use';
+
+  @override
+  String get sourceNoKeyNeeded => 'On, no key needed';
+
+  @override
+  String get sourceOff => 'Off';
+
+  @override
+  String get albumMatch => 'Match album';
+
+  @override
+  String get albumMatchPoints =>
+      'Points as for films: album, artist, year and number of tracks. If a MusicBrainz ID from Picard is in the tags, the match is certain (100).';
+
+  @override
+  String get albumMatchNote =>
+      'Greyed out: already correct. Automatic matching no longer changes a matched album. Nothing is written into the music files.';
+
+  @override
+  String get albumMatchNoSources =>
+      'MusicBrainz and TheAudioDB are switched off. Turn them on under Settings › Metadata sources.';
+
+  @override
+  String get albumFieldCover => 'Cover';
+
+  @override
+  String get albumFieldName => 'Album';
+
+  @override
+  String get albumFieldArtist => 'Album artist';
+
+  @override
+  String get albumFieldYear => 'Year';
+
+  @override
+  String get albumFieldGenre => 'Genre';
+
+  @override
+  String get albumFieldLabel => 'Label';
+
+  @override
+  String get albumFieldTracks => 'Track list';
+
+  @override
+  String get albumFieldArtistInfo => 'Artist picture';
+
+  @override
+  String albumTracksNamed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks with names and order',
+      one: '1 named track',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get albumArtistInfoNext =>
+      'Photo and biography from TheAudioDB and fanart.tv';
+
+  @override
+  String get artistLabel => 'Artist';
+
+  @override
+  String artistAbout(String name) {
+    return 'About $name';
+  }
+
+  @override
+  String get artistAlbums => 'Albums in your collection';
+
+  @override
+  String get artistPlayAll => 'Play all';
+
+  @override
+  String get artistShuffle => 'Shuffle';
+
+  @override
+  String artistSince(int year) {
+    return 'since $year';
+  }
+
+  @override
+  String artistSource(String source) {
+    return 'Photo and biography: $source';
+  }
+
+  @override
+  String get artistBackdropSource => 'Background: fanart.tv';
+
+  @override
+  String get lyricsSynced => 'time-synced';
+
+  @override
+  String get lyricsFromFile => 'from the .lrc file';
+
+  @override
+  String get lyricsFromTags => 'from the tags';
+
+  @override
+  String get lyricsHint => 'Tap a line to jump there.';
+
+  @override
+  String get mediaImagesTitle => 'Save images in the media folders';
+
+  @override
+  String get mediaImagesHint =>
+      'Downloaded and chosen images sit next to the files instead of only in the server’s data folder. That way they survive a move and belong to your media.';
+
+  @override
+  String get mediaImagesWarning =>
+      'Existing images will be overwritten or deleted.';
+
+  @override
+  String get mediaImagesFilms => 'Films and shows';
+
+  @override
+  String get mediaImagesMusic => 'Music';
+
+  @override
+  String get mediaImagesRemoved =>
+      'Other names for the same kind of image are deleted';
+
+  @override
+  String get mediaImagesArtistFolder =>
+      'folder.jpg · fanart.jpg · logo.png (artist folder)';
+
+  @override
+  String get mediaImagesAlbumFolder => 'cover.jpg (album folder)';
+
+  @override
+  String get mediaImagesSeasonFolder => 'poster.jpg in the season folder';
+
+  @override
+  String get mediaImagesConfirmTitle => 'Write images to the media folders?';
+
+  @override
+  String get mediaImagesConfirmText =>
+      'A task now writes all downloaded and chosen images next to the files and deletes other images of the same kind. After that every new image goes there straight away.';
+
+  @override
+  String get mediaImagesWrite => 'Images to write';
+
+  @override
+  String get mediaImagesOverwrite => 'Existing ones overwritten';
+
+  @override
+  String get mediaImagesDelete => 'Other images deleted';
+
+  @override
+  String get mediaImagesIrreversible =>
+      'This cannot be undone. A folder without write access stays as it is.';
+
+  @override
+  String get mediaImagesOn => 'Turn on and write';
+
+  @override
+  String get settingsImages => 'Images';
+
+  @override
+  String get settingsFiles => 'Files';
+
+  @override
+  String get taskMediaImages => 'Write images to the media folders';
+
+  @override
+  String get taskMediaImagesInfo =>
+      'Writes the images the app shows next to the files under fixed names and deletes other images of the same kind. Starts when you turn it on under Metadata files.';
+
+  @override
+  String get cleanupTitle => 'Clean up library';
+
+  @override
+  String get cleanupIntro =>
+      'Files in your libraries that CouchOwl never reads. Nothing is ticked in advance.';
+
+  @override
+  String get cleanupSearch => 'Search again';
+
+  @override
+  String get cleanupKindText => 'Text files (.txt)';
+
+  @override
+  String get cleanupKindWeb => 'Web pages and links (.html, .htm, .url)';
+
+  @override
+  String get cleanupKindChecksums => 'Checksums (.sfv, .md5)';
+
+  @override
+  String get cleanupKindPrograms => 'Programs (.exe)';
+
+  @override
+  String get cleanupKindSystem =>
+      'Windows and macOS leftovers (Thumbs.db, desktop.ini, .DS_Store)';
+
+  @override
+  String get cleanupKindSamples => 'Sample videos (-sample)';
+
+  @override
+  String get cleanupKindImages =>
+      'Images CouchOwl does not use (thumb.jpg, banner.jpg, landscape.jpg …)';
+
+  @override
+  String cleanupFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleanupMore(int count) {
+    return '… $count more';
+  }
+
+  @override
+  String get cleanupNotListed =>
+      'Not in the list: NFO files (own button under Metadata files), the Synology’s @eaDir and #recycle, subtitles, trailers and extras.';
+
+  @override
+  String cleanupDelete(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count files ($size)',
+      one: 'Delete 1 file ($size)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleanupChecked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kinds ticked',
+      one: '1 kind ticked',
+      zero: 'Nothing ticked',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleanupStep(int step) {
+    return 'Step $step of 2';
+  }
+
+  @override
+  String cleanupConfirmTitle(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count files ($size)?',
+      one: 'Delete 1 file ($size)?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleanupConfirmFinal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count files for good?',
+      one: 'Delete 1 file for good?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cleanupConfirmType(String word) {
+    return 'The files do not go to the Synology’s recycle bin. To confirm, type $word.';
+  }
+
+  @override
+  String get cleanupWord => 'DELETE';
+
+  @override
+  String get cleanupFinal => 'Delete for good';
+
+  @override
+  String cleanupResult(int deleted, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      deleted,
+      locale: localeName,
+      other: '$deleted files deleted',
+      one: '1 file deleted',
+    );
+    return '$_temp0 ($size).';
+  }
+
+  @override
+  String cleanupFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files could not be deleted (read-only folder):',
+      one: '1 file could not be deleted (read-only folder):',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cleanupNothing => 'Nothing found, the library is tidy.';
 
   @override
   String get libraryAdd => 'Add library';
@@ -2324,7 +2668,7 @@ class LEn extends L {
 
   @override
   String get aboutAttribution =>
-      'This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata is also provided by TheTVDB and OMDb; please consider adding missing information there or supporting the services.';
+      'This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata is also provided by TheTVDB, OMDb and fanart.tv, for music by MusicBrainz, the Cover Art Archive, TheAudioDB and LRCLIB; please consider adding missing information there or supporting the services.';
 
   @override
   String get aboutLicenses => 'Licenses of the components used';
@@ -2624,7 +2968,7 @@ class LEn extends L {
   String get err_not_an_image => 'This is not a JPG, PNG or WebP image.';
 
   @override
-  String get picturesSources => 'Sources: TMDB, TheTVDB';
+  String get picturesSources => 'Sources: TMDB, TheTVDB, fanart.tv';
 
   @override
   String get picturesSize => 'Size';

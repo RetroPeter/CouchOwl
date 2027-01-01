@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.1.5). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.2.0). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -39,7 +39,8 @@
   (e.g. "Not readable – check read permissions").
 - **Reuses existing metadata:** the server reads the NFO files and images Jellyfin placed next to
   the files (title, description, age rating, genres, poster, backdrop, episode images).
-- **Metadata from the internet:** matching against TMDB, TheTVDB and OMDb. You pick the result
+- **Metadata from the internet:** matching against TMDB, TheTVDB and OMDb, images also from
+  fanart.tv. You pick the result
   and tick field by field what gets applied: description, cast, ratings, images, trailer,
   episode names.
 - **Automatic matching:** after every scan the server matches new titles itself: instantly
@@ -82,7 +83,18 @@
   show both kinds, the browser text subtitles. In the apps, headphone buttons and the control
   centre also control the running film.
 - **Favourites and playlists:** titles and songs with a heart, own playlists per account,
-  lyrics (also timed from `.lrc` files), repeat one track or the list.
+  lyrics (also timed from `.lrc` files or from LRCLIB), repeat one track or the list.
+- **Images in the media folders** (switch, off by default): the image the app shows is saved
+  next to the files under fixed names; other programs' images of the same kind are deleted.
+  **Clean up library** lists files CouchOwl never reads (texts, web pages, checksums,
+  programs, Windows/macOS leftovers, sample videos, unused images) and deletes only the kinds
+  you tick, after two confirmations. Both need write access to the media folders.
+- **Music from the internet:** match albums with MusicBrainz and TheAudioDB (cover from the
+  Cover Art Archive, year, genre, label, track list), field by field as for films. Picard IDs
+  in the tags apply at once. An artist page shows photo, biography and background
+  (TheAudioDB, fanart.tv) and all of the artist's albums. The server writes nothing into the
+  music files. MusicBrainz, TheAudioDB (free test key) and LRCLIB need no key and are on by
+  default; each can be switched off under Settings › Metadata sources.
 - **Continue watching:** position per account, resume where you stopped, "up next" for shows,
   seen and unseen, watchlist.
 - **Skip intro and credits:** the server finds them from chapters or from the theme music the
@@ -101,8 +113,8 @@
 - **Appearance:** dark, OLED and light, four accent colours, and every title page takes its
   colour from its poster. Account picture, own background for the home and sign-in page,
   server name, text size.
-- **Images:** cover, backdrop, logo and a cover per season from everything TMDB and TheTVDB
-  have, or your own file. The logo replaces the title text on the title page (can be turned
+- **Images:** cover, backdrop, logo and a cover per season from everything TMDB, TheTVDB and
+  fanart.tv have, or your own file. The logo replaces the title text on the title page (can be turned
   off per account); `logo.png` or
   `clearlogo.png` in the folder (as with Jellyfin) is read too.
 - **Phone, tablet, browser:** separate layouts for phones, for tablets in portrait and for wide
@@ -183,7 +195,7 @@ device can play the file, it arrives unchanged (direct play). Audio and repackin
 any computing power. Re-encoding the picture is expensive: a NAS without a graphics unit will
 not manage 4K smoothly. In the browser you can pick the audio track, the quality and burned-in
 image subtitles; a title's cover and backdrop, and a cover per season, can be chosen from
-everything TMDB and TheTVDB offer, or uploaded.
+everything TMDB, TheTVDB and fanart.tv offer, or uploaded.
 
 Settings in `docker-compose.yml`:
 
@@ -201,9 +213,11 @@ so. HDR is mapped to a normal picture when re-encoding. Dolby Vision without an 
 
 **The app** only talks to your own server. No ads, no usage analytics, no crash reports.
 
-**The server** collects no data for third parties. It only goes online if the administrator
-has entered keys for metadata sources, and then only to TMDB, TheTVDB and OMDb: it sends the
-title or ID of a movie or show and fetches texts and images. The images are then served by
+**The server** collects no data for third parties. It only goes online to the metadata
+sources: to TMDB, TheTVDB, OMDb and fanart.tv if the administrator has entered keys for them,
+and to MusicBrainz, the Cover Art Archive, TheAudioDB and LRCLIB while they are switched on
+(default: on, once there is a music library). It sends the title or ID of a movie or show, for
+music the album, artist and track name, and fetches texts and images. The images are then served by
 your own server; the app loads nothing from other hosts. The only exception are YouTube
 trailers if the administrator turns them on: only when you press play does the player load
 from youtube-nocookie.com. On every sign-in and every failed attempt it writes user name and IP address to its
@@ -259,7 +273,7 @@ server/src/library.rs      scanning a library into the database
 server/src/nfo.rs          reading Jellyfin NFO files
 server/src/probe.rs        technical data of a file via ffprobe
 server/src/color.rs        colour of a title from its poster
-server/src/meta/           TMDB, TheTVDB, OMDb: search, fetch, apply, load images
+server/src/meta/           TMDB, TheTVDB, OMDb, fanart.tv, MusicBrainz, TheAudioDB, LRCLIB
 server/src/sidecar.rs      the own metadata file couchowl.json
 server/src/subs.rs         subtitles as separate files next to the video
 server/src/music.rs        scanning music and grouping it into albums

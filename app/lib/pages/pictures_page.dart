@@ -27,7 +27,8 @@ Future<bool> openPictures(
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1300, maxHeight: 800),
+        // Groß wie möglich: mehr Bilder auf einen Blick, die Knöpfe passen immer
+        constraints: const BoxConstraints(maxWidth: 1400, maxHeight: 1200),
         child: PicturesDialog(
           title,
           backdrop: backdrop,
@@ -320,33 +321,53 @@ class _PicturesDialogState extends State<PicturesDialog> {
                   ),
                 ),
               ),
-            Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+            LayoutBuilder(
+              builder: (context, box) {
+                final sources = Text(
+                  l.picturesSources,
+                  style: TextStyle(fontSize: 13, color: skin.muted),
+                );
+                // Zu schmal für Filter und Quellen in einer Zeile (iPad hochkant):
+                // Die Quellen rutschen darunter, statt die Filter abzuschneiden
+                final roomy = box.maxWidth >= 820;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        chip(l.picturesAll, null),
-                        chip(l.languageGerman, 'de'),
-                        chip(l.languageEnglish, 'en'),
-                        chip(l.picturesTextless, ''),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                chip(l.picturesAll, null),
+                                chip(l.languageGerman, 'de'),
+                                chip(l.languageEnglish, 'en'),
+                                chip(l.picturesTextless, ''),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (_logo && current != null)
+                          TextButton.icon(
+                            onPressed: _busy ? null : _removeLogo,
+                            icon: const Icon(
+                              Icons.hide_image_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l.logoRemove),
+                          ),
+                        if (wide && roomy) sources,
                       ],
                     ),
-                  ),
-                ),
-                if (_logo && current != null)
-                  TextButton.icon(
-                    onPressed: _busy ? null : _removeLogo,
-                    icon: const Icon(Icons.hide_image_outlined, size: 18),
-                    label: Text(l.logoRemove),
-                  ),
-                if (wide)
-                  Text(
-                    l.picturesSources,
-                    style: TextStyle(fontSize: 13, color: skin.muted),
-                  ),
-              ],
+                    if (wide && !roomy)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: sources,
+                      ),
+                  ],
+                );
+              },
             ),
             for (final error in errors)
               Padding(
@@ -531,19 +552,11 @@ class _PicturesDialogState extends State<PicturesDialog> {
                       width: 1,
                       color: skin.text.withValues(alpha: .08),
                     ),
-                    // Bei wenig Höhe (Browser) scrollt die Spalte, sonst stehen die Knöpfe unten
                     SizedBox(
                       width: 330,
-                      child: CustomScrollView(
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-                            sliver: SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: choice,
-                            ),
-                          ),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+                        child: choice,
                       ),
                     ),
                   ],

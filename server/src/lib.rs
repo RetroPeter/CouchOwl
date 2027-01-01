@@ -1,9 +1,11 @@
 pub mod access;
 pub mod auth;
+pub mod cleanup;
 pub mod color;
 pub mod config;
 pub mod error;
 pub mod library;
+pub mod media_images;
 pub mod meta;
 pub mod music;
 pub mod netguard;
@@ -131,6 +133,18 @@ pub fn app(state: state::AppState) -> Router {
         )
         .route("/meta/image", get(metadata::remote_image))
         .route("/images/{name}", get(metadata::stored_image))
+        .route(
+            "/settings/media-images",
+            get(routes::maintenance::get_media_images).put(routes::maintenance::put_media_images),
+        )
+        .route(
+            "/settings/media-images/preview",
+            get(routes::maintenance::media_images_preview),
+        )
+        .route(
+            "/maintenance/cleanup",
+            get(routes::maintenance::cleanup_preview).post(routes::maintenance::cleanup_delete),
+        )
         .route("/maintenance/nfo", get(metadata::nfo_preview))
         .route("/maintenance/nfo/delete", post(metadata::nfo_delete))
         .route(
@@ -152,6 +166,16 @@ pub fn app(state: state::AppState) -> Router {
         .route("/music/albums", get(routes::music::albums))
         .route("/music/albums/{id}", get(routes::music::album))
         .route("/music/albums/{id}/cover", get(routes::music::cover))
+        .route(
+            "/music/albums/{id}/match",
+            get(routes::album_match::search).post(routes::album_match::apply),
+        )
+        .route(
+            "/music/albums/{id}/match/{source}/{remote}",
+            get(routes::album_match::preview),
+        )
+        .route("/music/artist", get(routes::music::artist))
+        .route("/music/artist/image", get(routes::music::artist_image))
         .route("/tracks/{id}/stream", get(routes::music::stream))
         .route("/tracks/{id}/ticket", post(playback::track_ticket))
         .route("/extras/{id}/stream", get(titles::extra_stream))

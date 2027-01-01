@@ -9,12 +9,13 @@ use std::sync::LazyLock;
 pub(crate) const VIDEO: [&str; 12] = [
     "mkv", "mp4", "m4v", "avi", "mov", "ts", "m2ts", "wmv", "webm", "mpg", "mpeg", "flv",
 ];
-const IMAGE: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
+pub(crate) const IMAGE: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 const AUDIO: [&str; 11] = [
     "mp3", "flac", "m4a", "ogg", "opus", "wav", "aac", "wma", "aiff", "ape", "wv",
 ];
 /// Ordner mit Zusatzmaterial, wie Jellyfin und Plex sie kennen
-const EXTRA_FOLDERS: [&str; 9] = [
+const EXTRA_FOLDERS: [&str; 10] = [
+    "extras",
     "trailers",
     "trailer",
     "featurettes",
@@ -153,6 +154,11 @@ fn list(root: &Path, rel: &str, found: &mut Found) -> Option<Vec<(String, bool)>
 }
 
 /// DVD- und Blu-ray-Ordner kann der Server nicht abspielen
+/// Abbild einer Scheibe: wird nicht abgespielt, soll aber als solches gemeldet werden
+fn is_iso(name: &str) -> bool {
+    extension_in(name, &["iso"])
+}
+
 fn is_disc(name: &str) -> bool {
     name.eq_ignore_ascii_case("VIDEO_TS") || name.eq_ignore_ascii_case("BDMV")
 }
@@ -283,12 +289,13 @@ fn parse_episode(file: &str) -> Option<(i64, i64)> {
     Some((c[1].parse().ok()?, c[2].parse().ok()?))
 }
 
-/// Staffel aus dem Ordnernamen: „Season 2“, „Staffel 11“, „Specials“.
+/// Staffel aus dem Ordnernamen: „Season 2“, „Staffel 11“, „Specials“. „Extras“ ist
+/// Zusatzmaterial, keine Staffel.
 fn parse_season(folder: &str) -> Option<i64> {
     static RE: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)^(?:season|staffel|s)\s*(\d{1,4})$").unwrap());
     let folder = folder.trim();
-    if folder.eq_ignore_ascii_case("specials") || folder.eq_ignore_ascii_case("extras") {
+    if folder.eq_ignore_ascii_case("specials") {
         return Some(0);
     }
     RE.captures(folder)?[1].parse().ok()
@@ -336,7 +343,7 @@ fn file(root: &Path, path: String) -> Option<FoundFile> {
 
 /// `season01-poster` → 1, `season-specials-poster` → 0 (so legt Jellyfin sie in den Ordner
 /// der Serie)
-fn season_of_poster(stem: &str) -> Option<i64> {
+pub(crate) fn season_of_poster(stem: &str) -> Option<i64> {
     let name = stem.to_ascii_lowercase();
     let number = name.strip_prefix("season")?.strip_suffix("-poster")?;
     if number == "-specials" {
@@ -416,6 +423,8 @@ fn movie_folder(root: &Path, rel: &str, depth: usize, found: &mut Found) {
             .collect();
         if inside.iter().any(|(n, is_dir)| *is_dir && is_disc(n)) {
             found.skip(rel, "disc");
+        } else if inside.iter().any(|(n, is_dir)| !is_dir && is_iso(n)) {
+            found.skip(rel, "iso");
         } else if below.is_empty() {
             found.skip(rel, "no_video");
         } else if depth >= MAX_DEPTH {
@@ -578,6 +587,10 @@ fn episodes(
             }
             continue;
         }
+        if is_iso(name) {
+            found.skip(path, "iso");
+            continue;
+        }
         if !extension_in(name, &VIDEO) || is_extra(name) {
             continue;
         }
@@ -664,6 +677,7 @@ mod tests {
                 "Lang/Lang cd2.avi",
                 "Leer/folder.jpg",
                 "Scheibe/VIDEO_TS/VTS_01_1.VOB",
+                "Abbild/Film.iso",
             ],
         );
         let found = walk(dir.path(), LibraryKind::Movies).unwrap();
@@ -700,7 +714,10 @@ mod tests {
             .iter()
             .map(|s| (s.path.as_str(), s.reason.as_str()))
             .collect();
-        assert_eq!(skipped, [("Leer", "no_video"), ("Scheibe", "disc")]);
+        assert_eq!(
+            skipped,
+            [("Abbild", "iso"), ("Leer", "no_video"), ("Scheibe", "disc")]
+        );
     }
 
     #[test]
@@ -778,6 +795,7 @@ mod tests {
             ("Staffel 11", Some(11)),
             ("S3", Some(3)),
             ("Specials", Some(0)),
+            ("Extras", None),
             ("Bonus", None),
             ("Staffel", None),
         ] {

@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.1.5). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.2.0). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -40,7 +40,8 @@
 - **Vorhandene Metadaten weiternutzen:** Der Server liest die NFO-Dateien und Bilder, die
   Jellyfin neben die Dateien gelegt hat (Titel, Beschreibung, Freigabe, Genres, Plakat,
   Hintergrundbild, Folgenbilder).
-- **Metadaten aus dem Netz:** Abgleich mit TMDB, TheTVDB und OMDb. Du wählst den Treffer und
+- **Metadaten aus dem Netz:** Abgleich mit TMDB, TheTVDB und OMDb, Bilder zusätzlich von
+  fanart.tv. Du wählst den Treffer und
   hakst Feld für Feld an, was übernommen wird: Beschreibung, Besetzung, Bewertungen, Bilder,
   Trailer, Namen der Folgen.
 - **Automatischer Abgleich:** Nach jedem Einlesen gleicht der Server neue Titel selbst ab: mit
@@ -81,9 +82,15 @@
   beide Arten, der Browser Textuntertitel.
   In den Apps steuern Kopfhörertasten und Kontrollzentrum auch den laufenden Film.
 - **Favoriten und Playlists:** Titel und Lieder mit Herz, eigene Playlists je Konto,
-  Liedtexte (auch zeitgenau aus `.lrc`-Dateien), Wiederholen eines Stücks oder der Liste.
-- **Bilder wählen:** Cover, Hintergrundbild, Logo und ein Cover je Staffel aus allem, was TMDB
-  und TheTVDB haben, oder eine eigene Datei. Das Logo steht auf der Titelseite statt der
+  Liedtexte (auch zeitgenau aus `.lrc`-Dateien oder von LRCLIB), Wiederholen eines Stücks oder
+  der Liste.
+- **Musik aus dem Netz:** Alben abgleichen mit MusicBrainz und TheAudioDB (Cover aus dem Cover
+  Art Archive, Jahr, Genre, Label, Titelliste), Feld für Feld wie bei Filmen. Nummern von Picard
+  in den Tags gelten sofort. Eine Künstlerseite zeigt Foto, Biografie und Hintergrund
+  (TheAudioDB, fanart.tv) und alle Alben des Künstlers. In die Musikdateien schreibt der
+  Server nichts.
+- **Bilder wählen:** Cover, Hintergrundbild, Logo und ein Cover je Staffel aus allem, was TMDB,
+  TheTVDB und fanart.tv haben, oder eine eigene Datei. Das Logo steht auf der Titelseite statt der
   Schrift (je Konto abschaltbar); `logo.png` oder `clearlogo.png` im Ordner (wie bei Jellyfin) wird mitgelesen. Die Serienseite zeigt die Staffeln als Reihe mit
   ihren Covern; der Abgleich holt sie mit, ein Bild im Staffelordner gilt vor dem geholten.
 - **Besetzung:** Ein Klick auf einen Kopf zeigt, in welchen deiner Filme, Serien und Alben er
@@ -198,9 +205,29 @@ Unter *Einstellungen › Metadaten-Quellen* trägt der Verwalter die Schlüssel 
 - **TheTVDB:** Ein Schlüssel gehört dort zu einem Projekt. Das fertige Image kann einen
   Schlüssel des Projekts mitbringen; ein eigener im Feld hat Vorrang. Verlangt der Schlüssel
   ein Abo, kommt die PIN aus dem eigenen TheTVDB-Konto dazu.
+- **fanart.tv:** kostenloser Schlüssel unter fanart.tv; Logos, Hintergründe und Plakate, bei
+  Musik Hintergründe und Logos der Künstler. Fehlt TMDB ein Logo, füllt fanart.tv die Lücke.
+- **MusicBrainz und Cover Art Archive:** ohne Schlüssel, eingeschaltet. MusicBrainz erlaubt
+  eine Anfrage pro Sekunde; das erste Abgleichen einer großen Sammlung dauert deshalb.
+- **TheAudioDB:** ohne eigenen Schlüssel mit dem freien Testschlüssel (weniger Treffer),
+  eingeschaltet. Ein eigener Schlüssel gibt vollen Zugang.
+- **LRCLIB:** Songtexte, ohne Schlüssel, eingeschaltet. Der Server fragt erst, wenn jemand im
+  Player auf „Songtext“ tippt und weder eine `.lrc`-Datei noch die Tags einen Text haben.
+
+Die drei Quellen ohne Pflichtschlüssel lassen sich dort einzeln ausschalten.
 
 Damit der Server `couchowl.json` schreiben und alte NFO entfernen kann, braucht er Schreibrecht
-auf den Medienordnern (so im Beispiel). Mit `:ro` hinter dem Ordner bleiben die Angaben nur in
+auf den Medienordnern (so im Beispiel). Dasselbe gilt für zwei Schalter unter
+*Einstellungen*:
+
+- **Bilder in den Medienordnern speichern** (Metadaten-Dateien, Vorgabe aus): Das Bild, das die
+  App zeigt, liegt dann unter festen Namen neben den Dateien (`poster`, `fanart`, `logo`,
+  `seasonNN-poster`, `<Folge>-thumb`, bei Musik `cover` und im Künstlerordner `folder`,
+  `fanart`, `logo`). Bilder anderer Programme derselben Art (`folder.jpg`, `backdrop.jpg`,
+  `clearlogo.png` …) werden gelöscht. Beim Einschalten schreibt eine Aufgabe alles einmal.
+- **Bibliothek aufräumen:** zeigt Dateien, die CouchOwl nie liest (Texte, Webseiten,
+  Prüfsummen, Programme, Reste von Windows und macOS, Beispiel-Videos, ungenutzte Bilder),
+  nach Art sortiert. Gelöscht wird nur, was du anhakst, nach zwei Bestätigungen. Mit `:ro` hinter dem Ordner bleiben die Angaben nur in
 der Datenbank.
 
 ### Umwandlung beim Abspielen
@@ -226,9 +253,12 @@ HDR wird beim Neukodieren auf normales Bild abgebildet. Dolby Vision ohne HDR10-
 **Die App** spricht nur mit deinem eigenen Server. Keine Werbung, keine Nutzungsanalyse, keine
 Absturzberichte.
 
-**Der Server** sammelt keine Daten für Dritte. Ins Internet geht er nur, wenn der Verwalter
-Schlüssel für Metadaten-Quellen eingetragen hat, und dann nur zu TMDB, TheTVDB und OMDb: Er
-schickt den Titel oder die Nummer eines Films oder einer Serie und holt Texte und Bilder. Die
+**Der Server** sammelt keine Daten für Dritte. Ins Internet geht er nur zu den
+Metadaten-Quellen: zu TMDB, TheTVDB, OMDb und fanart.tv, wenn der Verwalter Schlüssel dafür
+eingetragen hat, und zu MusicBrainz, dem Cover Art Archive, TheAudioDB und LRCLIB, solange sie
+eingeschaltet sind (Vorgabe: an, sobald es eine Musik-Bibliothek gibt). Er schickt den Titel
+oder die Nummer eines Films oder einer Serie, bei Musik Album, Künstler und Name eines Stücks,
+und holt Texte und Bilder. Die
 Bilder liefert danach der eigene Server aus; die App lädt nichts von fremden Rechnern. Einzige
 Ausnahme sind YouTube-Trailer, wenn der Verwalter sie einschaltet: Erst beim Tipp auf Abspielen
 lädt der Player von youtube-nocookie.com. Bei jeder Anmeldung und jedem Fehlversuch schreibt er Benutzername und IP-Adresse in sein
@@ -285,7 +315,7 @@ server/src/library.rs      Einlesen einer Bibliothek in die Datenbank
 server/src/nfo.rs          NFO-Dateien von Jellyfin lesen
 server/src/probe.rs        technische Daten einer Datei über ffprobe
 server/src/color.rs        Farbe eines Titels aus seinem Plakat
-server/src/meta/           TMDB, TheTVDB, OMDb: suchen, holen, übernehmen, Bilder laden
+server/src/meta/           TMDB, TheTVDB, OMDb, fanart.tv, MusicBrainz, TheAudioDB, LRCLIB
 server/src/sidecar.rs      die eigene Metadaten-Datei couchowl.json
 server/src/subs.rs         Untertitel als eigene Dateien neben dem Video
 server/src/music.rs        Musik einlesen und zu Alben ordnen

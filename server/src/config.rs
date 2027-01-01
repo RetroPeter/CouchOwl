@@ -22,6 +22,11 @@ pub struct Config {
     pub tmdb_image_url: String,
     pub tvdb_url: String,
     pub omdb_url: String,
+    pub musicbrainz_url: String,
+    pub caa_url: String,
+    pub audiodb_url: String,
+    pub fanart_url: String,
+    pub lrclib_url: String,
     /// Grafikeinheit für das Neukodieren: „vaapi“ (Intel, AMD), „nvenc“ (Nvidia) oder leer
     pub hwaccel: String,
     /// Gerät für VAAPI im Container
@@ -43,6 +48,11 @@ impl Default for Config {
             tmdb_image_url: "https://image.tmdb.org/t/p".into(),
             tvdb_url: "https://api4.thetvdb.com/v4".into(),
             omdb_url: "https://www.omdbapi.com".into(),
+            musicbrainz_url: "https://musicbrainz.org/ws/2".into(),
+            caa_url: "https://coverartarchive.org".into(),
+            audiodb_url: "https://www.theaudiodb.com/api/v1/json".into(),
+            fanart_url: "https://webservice.fanart.tv/v3".into(),
+            lrclib_url: "https://lrclib.net/api".into(),
             hwaccel: String::new(),
             vaapi_device: "/dev/dri/renderD128".into(),
             transcodes: 2,

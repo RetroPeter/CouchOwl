@@ -75,11 +75,33 @@ pub async fn begin(db: &SqlitePool, library: i64) -> ApiResult<bool> {
     Ok(changed == 1)
 }
 
+/// Bricht das Einlesen von [library] ab, falls es gerade läuft (die Bibliothek wird gelöscht).
+pub fn stop(state: &AppState, library: i64) {
+    if let Ok(now) = state.scanning.lock()
+        && let Some(scan) = now.as_ref().filter(|s| s.library == library)
+    {
+        scan.abort.abort();
+    }
+}
+
+/// Wer gerade einliest; die Wartenden zeigen den Namen
+pub fn scanning_name(state: &AppState) -> Option<String> {
+    state.scanning.lock().ok()?.as_ref().map(|s| s.name.clone())
+}
+
 /// Liest die Bibliothek ein; vorher [`begin`] aufrufen. Der Bericht wird immer gespeichert,
 /// auch nach einem Fehler, damit „läuft“ nicht stehen bleibt.
 pub async fn run(state: &AppState, library: i64) -> ScanReport {
     // Der Reihe nach: Eine angelegte oder angestoßene Bibliothek wartet, bis die vorige fertig ist
     let _turn = state.scans.lock().await;
+    let name: String = sqlx::query_scalar("SELECT name FROM libraries WHERE id = ?")
+        .bind(library)
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    tracing::info!("Einlesen beginnt: „{name}“");
     // Jetzt ist sie dran: „wartet“ wird zu „läuft“
     if let Err(e) = sqlx::query(
         "UPDATE libraries SET scan = json_set(scan, '$.waiting', json('false')) WHERE id = ?",
@@ -90,13 +112,42 @@ pub async fn run(state: &AppState, library: i64) -> ScanReport {
     {
         tracing::warn!("Einlesen: Stand „läuft“ nicht gespeichert: {e:?}");
     }
-    let mut report = match scan_library(state, library).await {
-        Ok(report) => report,
-        Err(code) => ScanReport {
+    // Eigene Aufgabe, damit Löschen der Bibliothek das Einlesen abbrechen kann (`stop`)
+    let work = tokio::spawn({
+        let state = state.clone();
+        async move { scan_library(&state, library).await }
+    });
+    if let Ok(mut now) = state.scanning.lock() {
+        *now = Some(crate::state::Scanning {
+            library,
+            name: name.clone(),
+            abort: work.abort_handle(),
+        });
+    }
+    let result = work.await;
+    if let Ok(mut now) = state.scanning.lock() {
+        *now = None;
+    }
+    let mut report = match result {
+        Ok(Ok(report)) => report,
+        Ok(Err(code)) => ScanReport {
             error: Some(code.to_owned()),
             ..Default::default()
         },
+        // Abgebrochen, weil die Bibliothek gelöscht wurde
+        Err(_) => ScanReport {
+            error: Some("library_not_found".to_owned()),
+            ..Default::default()
+        },
     };
+    match &report.error {
+        None => tracing::info!(
+            "Einlesen fertig: „{name}“, {} Titel, {} Dateien",
+            report.titles,
+            report.files
+        ),
+        Some(code) => tracing::warn!("Einlesen abgebrochen: „{name}“ ({code})"),
+    }
     // Nach dem Einlesen sind verschwundene Titel gelöscht; ihre Bilder gehen mit
     if report.error.is_none()
         && let Err(e) = crate::meta::images::sweep(state).await

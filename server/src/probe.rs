@@ -43,6 +43,9 @@ pub struct AudioTags {
     /// ReplayGain in dB, z. B. aus „-6.54 dB“
     pub track_gain: Option<f64>,
     pub album_gain: Option<f64>,
+    /// Nummern bei MusicBrainz, von Picard eingetragen
+    pub mb_album: Option<String>,
+    pub mb_album_artist: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -253,7 +256,30 @@ pub fn parse_tags(json: &str) -> Option<AudioTags> {
         codec: audio.codec_name.clone(),
         track_gain: get(&["replaygain_track_gain"]).and_then(|g| gain(&g)),
         album_gain: get(&["replaygain_album_gain"]).and_then(|g| gain(&g)),
+        mb_album: get(&["musicbrainz_albumid", "musicbrainz album id"]).and_then(|v| mbid(&v)),
+        mb_album_artist: get(&["musicbrainz_albumartistid", "musicbrainz album artist id"])
+            .and_then(|v| mbid(&v)),
     })
+}
+
+/// Die erste Nummer aus „id1/id2“ oder „id1; id2“, wenn sie wie eine MusicBrainz-Nummer aussieht
+pub fn mbid(text: &str) -> Option<String> {
+    let first = text
+        .split(['/', ';', ','])
+        .next()?
+        .trim()
+        .to_ascii_lowercase();
+    is_mbid(&first).then_some(first)
+}
+
+/// 8-4-4-4-12 Zeichen aus 0–9 und a–f
+pub fn is_mbid(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('-').collect();
+    parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12])
+        && parts.iter().all(|p| {
+            p.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
 }
 
 /// „-6.54 dB“ → -6.54; Unsinn fällt weg
@@ -341,6 +367,30 @@ pub async fn available() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn musicbrainz_numbers_from_tags() {
+        let id = "8ce3a3a0-b7a2-4a2e-9a3e-0f6f1d2b5c11";
+        assert_eq!(mbid(id).as_deref(), Some(id));
+        assert_eq!(
+            mbid(&format!(
+                " {} / 1b2c3d4e-0000-4000-8000-000000000000",
+                id.to_uppercase()
+            ))
+            .as_deref(),
+            Some(id)
+        );
+        assert_eq!(mbid("kein-nummer"), None);
+        assert_eq!(mbid("8ce3a3a0-b7a2-4a2e-9a3e-0f6f1d2b5c1"), None);
+        let json = format!(
+            r#"{{"format": {{"tags": {{"MusicBrainz Album Id": "{id}"}}}},
+                "streams": [{{"codec_type": "audio", "codec_name": "mp3",
+                  "tags": {{"MUSICBRAINZ_ALBUMARTISTID": "{id}"}}}}]}}"#
+        );
+        let tags = parse_tags(&json).unwrap();
+        assert_eq!(tags.mb_album.as_deref(), Some(id));
+        assert_eq!(tags.mb_album_artist.as_deref(), Some(id));
+    }
 
     #[test]
     fn lyrics_from_format_or_stream_tags() {

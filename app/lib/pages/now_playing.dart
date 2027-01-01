@@ -9,6 +9,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import 'album_page.dart';
+import 'artist_page.dart';
 import 'now_playing_wide.dart';
 import 'lyrics_sheet.dart';
 
@@ -212,11 +213,15 @@ class NowPlaying extends StatelessWidget {
                         ),
                       ),
                       if (item != null)
-                        Text(
-                          '${item.track.artist} · ${item.album.name}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 16, color: skin.body),
+                        // Ein Tipp öffnet die Seite des Albumkünstlers
+                        InkWell(
+                          onTap: () => openArtist(context, item.album.artist),
+                          child: Text(
+                            '${item.track.artist} · ${item.album.name}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 16, color: skin.body),
+                          ),
                         ),
                     ],
                   ),

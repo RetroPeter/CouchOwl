@@ -1596,8 +1596,14 @@ async fn movies_with_several_files_are_listed() {
     assert_eq!(s, StatusCode::BAD_REQUEST);
     auto["min_score"] = json!(80);
     auto["enabled"] = json!(false);
-    // Liest gerade eine andere Bibliothek ein, wartet die neue und sagt es
+    // Liest gerade eine andere Bibliothek ein, wartet die neue und sagt auf wen
     let turn = ctx.state.scans.lock().await;
+    let other = tokio::spawn(std::future::pending::<()>());
+    *ctx.state.scanning.lock().unwrap() = Some(couchowl::state::Scanning {
+        library: 999,
+        name: "Musik".into(),
+        abort: other.abort_handle(),
+    });
     let (s, v) = call(
         &ctx,
         "POST",
@@ -1608,9 +1614,17 @@ async fn movies_with_several_files_are_listed() {
     .await;
     assert_eq!((s, &v["show_poster"]), (StatusCode::CREATED, &json!(false)));
     assert_eq!(
-        (&v["scan"]["running"], &v["scan"]["waiting"]),
-        (&json!(true), &json!(true))
+        (
+            &v["scan"]["running"],
+            &v["scan"]["waiting"],
+            &v["waiting_for"]
+        ),
+        (&json!(true), &json!(true), &json!("Musik"))
     );
+    // Wird die einlesende Bibliothek gelöscht, bricht ihr Einlesen ab und die Reihe wird frei
+    couchowl::library::stop(&ctx.state, 999);
+    assert!(other.await.unwrap_err().is_cancelled());
+    *ctx.state.scanning.lock().unwrap() = None;
     drop(turn);
     let id = v["id"].as_i64().unwrap();
     let (_, stored) = call(
@@ -1645,4 +1659,16 @@ async fn movies_with_several_files_are_listed() {
         )
     );
     assert_eq!(list.as_array().unwrap().len(), 1);
+
+    // Löschen bricht ein laufendes Einlesen dieser Bibliothek ab
+    let work = tokio::spawn(std::future::pending::<()>());
+    *ctx.state.scanning.lock().unwrap() = Some(couchowl::state::Scanning {
+        library: id,
+        name: "Filme".into(),
+        abort: work.abort_handle(),
+    });
+    let uri = format!("/api/v1/libraries/{id}");
+    let (s, _) = call(&ctx, "DELETE", &uri, Some(&admin), None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert!(work.await.unwrap_err().is_cancelled());
 }

@@ -7,6 +7,8 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import 'album_match.dart';
+import 'artist_page.dart';
 import 'playlists_page.dart';
 
 /// Quadratisches Bild eines Albums; ohne Bild eine Fläche mit Note.
@@ -46,7 +48,9 @@ class AlbumPage extends StatefulWidget {
 }
 
 class _AlbumPageState extends State<AlbumPage> {
-  late final Future<(Album, List<Track>)> _album = context.app.session.api
+  late Future<(Album, List<Track>)> _album = _load();
+
+  Future<(Album, List<Track>)> _load() => context.app.session.api
       .get<Json>('/music/albums/${widget.albumId}')
       .then(
         (j) => (
@@ -54,6 +58,15 @@ class _AlbumPageState extends State<AlbumPage> {
           [for (final t in j['tracks_list'] as List) Track.fromJson(t as Json)],
         ),
       );
+
+  Future<void> _match() async {
+    if (await openAlbumMatch(context, widget.albumId) && mounted) {
+      ApiImage.clear();
+      setState(() {
+        _album = _load();
+      });
+    }
+  }
 
   Future<void> _play(Album album, List<Track> tracks, int start) =>
       MusicPlayer.instance.playQueue(context.app.session.api, [
@@ -97,12 +110,34 @@ class _AlbumPageState extends State<AlbumPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    [
-                      album.artist,
-                      ?album.year?.toString(),
-                      l.musicTrackCount(tracks.length),
-                    ].join(' · '),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        // Ein Tipp auf den Künstler öffnet seine Seite
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: InkWell(
+                            onTap: () => openArtist(context, album.artist),
+                            child: Text(
+                              album.artist,
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: skin.text,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        TextSpan(
+                          text: [
+                            '',
+                            ?album.year?.toString(),
+                            l.musicTrackCount(tracks.length),
+                          ].join(' · '),
+                        ),
+                      ],
+                    ),
                     style: TextStyle(fontSize: 15, color: skin.body),
                   ),
                   const SizedBox(height: 16),
@@ -128,13 +163,21 @@ class _AlbumPageState extends State<AlbumPage> {
                     24 + under,
                   ),
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        tooltip: l.back,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.chevron_left),
-                      ),
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: l.back,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        const Spacer(),
+                        if (context.app.session.user?.isAdmin ?? false)
+                          TextButton.icon(
+                            onPressed: _match,
+                            icon: const Icon(Icons.travel_explore, size: 18),
+                            label: Text(l.albumMatch),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     if (phone)

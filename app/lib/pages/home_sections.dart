@@ -717,40 +717,6 @@ class _HomeRowsState extends State<HomeRows> {
   }
 }
 
-/// Reihe leerer Flächen für etwas, das es noch nicht gibt.
-class BlankRow extends StatelessWidget {
-  const BlankRow({
-    super.key,
-    required this.edge,
-    required this.height,
-    required this.count,
-    required this.builder,
-    this.gap = 14,
-  });
-
-  final double gap;
-
-  final double edge;
-  final double height;
-  final int count;
-  final WidgetBuilder builder;
-
-  @override
-  Widget build(BuildContext context) => NotYet(
-    child: SizedBox(
-      height: height,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: edge),
-        itemCount: count,
-        separatorBuilder: (_, _) => SizedBox(width: gap),
-        itemBuilder: (context, _) => builder(context),
-      ),
-    ),
-  );
-}
-
 /// Die große Bühne: Hintergrundbild, kleines Plakat, Titel, Angaben, Knöpfe.
 class _Stage extends StatelessWidget {
   const _Stage(

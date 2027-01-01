@@ -7,6 +7,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import 'album_page.dart';
+import 'artist_page.dart';
 import 'music_mixes.dart';
 import 'now_playing.dart';
 import 'playlists_page.dart';
@@ -29,7 +30,6 @@ class _MusicViewState extends State<MusicView> {
 
   /// 0 Entdecken, 1 Alben, 2 Künstler
   int _tab = 0;
-  String? _artist;
 
   void _open(Album album) => Navigator.of(
     context,
@@ -63,9 +63,6 @@ class _MusicViewState extends State<MusicView> {
         for (final album in albums) {
           artists[album.artist] = (artists[album.artist] ?? 0) + 1;
         }
-        final shown = _artist == null
-            ? albums
-            : albums.where((a) => a.artist == _artist).toList();
         final tabs = SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -77,10 +74,7 @@ class _MusicViewState extends State<MusicView> {
                 l.musicPlaylists,
               ].indexed)
                 TextButton(
-                  onPressed: () => setState(() {
-                    _tab = i;
-                    if (i != 1) _artist = null;
-                  }),
+                  onPressed: () => setState(() => _tab = i),
                   style: TextButton.styleFrom(
                     foregroundColor: _tab == i ? skin.text : skin.muted,
                     textStyle: TextStyle(
@@ -103,20 +97,7 @@ class _MusicViewState extends State<MusicView> {
         } else if (_tab == 3) {
           body = const PlaylistsView();
         } else if (_tab == 1) {
-          body = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_artist case final artist?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: InputChip(
-                    label: Text(artist),
-                    onDeleted: () => setState(() => _artist = null),
-                  ),
-                ),
-              _AlbumGrid(shown, onOpen: _open),
-            ],
-          );
+          body = AlbumGrid(albums, onOpen: _open);
         } else if (_tab == 2) {
           final names = artists.keys.toList()
             ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -131,10 +112,7 @@ class _MusicViewState extends State<MusicView> {
                   ),
                   subtitle: Text(l.musicAlbumCount(artists[name]!)),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => setState(() {
-                    _artist = name;
-                    _tab = 1;
-                  }),
+                  onTap: () => openArtist(context, name),
                 ),
             ],
           );
@@ -152,12 +130,12 @@ class _MusicViewState extends State<MusicView> {
                 ),
               ),
               const SizedBox(height: 14),
-              _AlbumGrid(
+              AlbumGrid(
                 newest.take(layout == Layout.phone ? 4 : 6).toList(),
                 onOpen: _open,
               ),
               const SizedBox(height: 28),
-              const _UpNext(),
+              const UpNextList(),
             ],
           );
           body = layout == Layout.wide
@@ -186,8 +164,9 @@ class _MusicViewState extends State<MusicView> {
   }
 }
 
-class _AlbumGrid extends StatelessWidget {
-  const _AlbumGrid(this.albums, {required this.onOpen});
+/// Alben als Raster, so breit wie der Platz
+class AlbumGrid extends StatelessWidget {
+  const AlbumGrid(this.albums, {super.key, required this.onOpen});
 
   final List<Album> albums;
   final ValueChanged<Album> onOpen;
@@ -250,8 +229,11 @@ class _AlbumTile extends StatelessWidget {
 }
 
 /// „Als Nächstes“: die Warteschlange nach dem laufenden Stück.
-class _UpNext extends StatelessWidget {
-  const _UpNext();
+class UpNextList extends StatelessWidget {
+  const UpNextList({super.key, this.heading = true});
+
+  /// Ohne Überschrift im Bereich neben dem Player, der sie schon als Knopf trägt
+  final bool heading;
 
   @override
   Widget build(BuildContext context) {
@@ -266,8 +248,10 @@ class _UpNext extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            RowHeading(context.l.statusNext),
-            const SizedBox(height: 10),
+            if (heading) ...[
+              RowHeading(context.l.statusNext),
+              const SizedBox(height: 10),
+            ],
             for (final (i, item) in next.take(8).indexed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),

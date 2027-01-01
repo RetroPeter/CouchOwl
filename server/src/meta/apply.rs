@@ -361,5 +361,7 @@ pub async fn apply(
             .execute(db)
             .await?;
     }
+    // Eingeschaltet: die neuen Bilder gleich neben die Dateien
+    crate::media_images::sync(state, crate::media_images::Only::Title(title_id)).await;
     Ok(())
 }

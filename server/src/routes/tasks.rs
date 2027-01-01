@@ -19,7 +19,9 @@ pub const SEGMENTS: &str = "segments";
 pub const THUMBS: &str = "thumbs";
 /// Automatischer Abgleich (`meta::auto`); startet nach jedem Einlesen
 pub const AUTO: &str = "auto_match";
-const ALL: [&str; 5] = [SCAN, AUTO, FILES, SEGMENTS, THUMBS];
+/// Bilder in die Medienordner schreiben (`media_images`); startet beim Einschalten
+pub const MEDIA_IMAGES: &str = "media_images";
+const ALL: [&str; 6] = [SCAN, AUTO, FILES, SEGMENTS, THUMBS, MEDIA_IMAGES];
 
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct TaskStatus {
@@ -73,6 +75,9 @@ pub async fn run(
         sqlx::query("DELETE FROM auto_review")
             .execute(&state.db)
             .await?;
+        sqlx::query("UPDATE albums SET auto_tried = NULL")
+            .execute(&state.db)
+            .await?;
     }
     if start(&state, id) {
         Ok(StatusCode::ACCEPTED)
@@ -109,14 +114,30 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
         let error = match id {
             SCAN => scan_all(&state).await,
             AUTO => {
-                crate::meta::auto::run(&state, |done, total, skipped| {
+                let films = crate::meta::auto::run(&state, |done, total, skipped| {
                     update(&state, AUTO, |s| {
                         s.done = done;
                         s.total = total;
                         s.skipped = skipped;
                     })
                 })
-                .await
+                .await;
+                // Danach die Alben; ihr Fortschritt zählt zu dem der Titel dazu
+                let before = state
+                    .tasks
+                    .lock()
+                    .ok()
+                    .and_then(|t| t.get(AUTO).map(|s| (s.done, s.total, s.skipped)))
+                    .unwrap_or_default();
+                let albums = crate::meta::album::run(&state, |done, total, skipped| {
+                    update(&state, AUTO, |s| {
+                        s.done = before.0 + done;
+                        s.total = before.1 + total;
+                        s.skipped = before.2 + skipped;
+                    })
+                })
+                .await;
+                films.and(albums)
             }
             SEGMENTS => crate::segments::run(&state, |done, total| {
                 update(&state, SEGMENTS, |s| {
@@ -126,6 +147,16 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
             })
             .await
             .map_err(|_| DB),
+            MEDIA_IMAGES => {
+                crate::media_images::run_all(&state, |done, total, failed| {
+                    update(&state, MEDIA_IMAGES, |s| {
+                        s.done = done;
+                        s.total = total;
+                        s.skipped = failed;
+                    })
+                })
+                .await
+            }
             THUMBS => crate::routes::titles::prepare_thumbs(&state, |done, total| {
                 update(&state, THUMBS, |s| {
                     s.done = done;

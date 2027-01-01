@@ -1097,18 +1097,6 @@ class _PlayerPageState extends State<PlayerPage> {
                         _controls = false;
                       }),
                     ),
-                    // SyncPlay und Fernseher kommen später
-                    const SizedBox(width: 12),
-                    NotYet(
-                      child: PlayerCircle(
-                        icon: Icons.groups_outlined,
-                        label: l.syncPlay,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    NotYet(
-                      child: PlayerCircle(icon: Icons.cast, label: l.castToTv),
-                    ),
                   ],
                 ),
                 Expanded(
@@ -1304,13 +1292,6 @@ class _PlayerPageState extends State<PlayerPage> {
                       label: l.settings,
                       clear: true,
                       onTap: _openSettings,
-                    ),
-                    NotYet(
-                      child: PlayerCircle(
-                        icon: Icons.airplay,
-                        label: l.airPlay,
-                        clear: true,
-                      ),
                     ),
                     if (device.canFullscreen)
                       PlayerCircle(

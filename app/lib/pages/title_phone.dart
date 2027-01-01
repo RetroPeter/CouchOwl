@@ -122,18 +122,9 @@ class PhoneTitle extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const BackCircle(),
-                            // Verwalter: abgleichen und bearbeiten; sonst der Platz
-                            // für den Fernseher, der später kommt
+                            // Verwalter: abgleichen und bearbeiten
                             if (context.app.session.user?.isAdmin ?? false)
-                              TitleMenu(actions)
-                            else
-                              NotYet(
-                                child: GhostCircle(
-                                  icon: Icons.cast,
-                                  label: l.castToTv,
-                                  size: 46,
-                                ),
-                              ),
+                              TitleMenu(actions),
                           ],
                         ),
                       ),

@@ -26,6 +26,16 @@ pub struct AppState {
     /// Es liest immer nur eine Bibliothek ein; die anderen warten. Gleichzeitig hielte die
     /// große Schreibrunde der einen die Datenbank so lange, dass die andere abbräche.
     pub scans: Arc<tokio::sync::Mutex<()>>,
+    /// Die Bibliothek, die gerade einliest: für „wartet auf …“ und zum Abbrechen beim Löschen
+    pub scanning: Arc<Mutex<Option<Scanning>>>,
+    /// Letzte Anfrage an MusicBrainz: Dort ist nur eine je Sekunde erlaubt
+    pub musicbrainz_gate: Arc<tokio::sync::Mutex<Option<tokio::time::Instant>>>,
+}
+
+pub struct Scanning {
+    pub library: i64,
+    pub name: String,
+    pub abort: tokio::task::AbortHandle,
 }
 
 impl AppState {
@@ -96,6 +106,8 @@ impl AppState {
             guard: Arc::new(guard),
             tickets: Arc::default(),
             scans: Arc::default(),
+            scanning: Arc::default(),
+            musicbrainz_gate: Arc::default(),
         })
     }
 }

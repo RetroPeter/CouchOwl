@@ -201,7 +201,12 @@ class _LibraryLine extends StatelessWidget {
                     children: [
                       Icon(Icons.hourglass_empty, size: 14, color: skin.muted),
                       const SizedBox(width: 6),
-                      Text(l.scanWaiting, style: muted),
+                      Flexible(
+                        child: Text(switch (library.waitingFor) {
+                          final name? => l.scanWaitingFor(name),
+                          null => l.scanWaiting,
+                        }, style: muted),
+                      ),
                     ],
                   )
                 else if (scan.running)
@@ -351,6 +356,7 @@ class _SkippedDialog extends StatelessWidget {
             'bad_name' => l.skipBadName,
             'no_video' => l.skipNoVideo,
             'disc' => l.skipDisc,
+            'iso' => l.skipIso,
             'too_deep' => l.skipTooDeep,
             'loose_file' => l.skipLooseFile,
             _ => l.skipNoEpisode,

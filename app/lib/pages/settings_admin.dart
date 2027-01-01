@@ -9,6 +9,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
 import 'account_avatar.dart' show UserAvatar;
+import 'maintenance_panels.dart' show MediaImagesCard;
 import 'user_dialog.dart';
 import 'settings_panels.dart' show say;
 
@@ -36,9 +37,10 @@ class _Loaded<T> extends StatelessWidget {
   );
 }
 
-/// Metadaten-Quellen: die Schlüssel für TMDB, OMDb und TheTVDB. Der Server zeigt sie nie
-/// wieder an; die Felder sind deshalb leer und ersetzen den Schlüssel nur, wenn etwas
-/// darin steht.
+/// Metadaten-Quellen: die Schlüssel für TMDB, OMDb, TheTVDB, fanart.tv und TheAudioDB,
+/// dazu die Schalter der Musik-Quellen ohne Pflichtschlüssel. Der Server zeigt die
+/// Schlüssel nie wieder an; die Felder sind deshalb leer und ersetzen den Schlüssel nur,
+/// wenn etwas darin steht.
 class SourcesPanel extends StatefulWidget {
   const SourcesPanel({super.key});
 
@@ -55,6 +57,8 @@ class _SourcesPanelState extends State<SourcesPanel> {
     'omdb_key': TextEditingController(),
     'tvdb_key': TextEditingController(),
     'tvdb_pin': TextEditingController(),
+    'fanart_key': TextEditingController(),
+    'audiodb_key': TextEditingController(),
   };
   Map<String, String> _status = const {};
   bool _busy = false;
@@ -121,8 +125,11 @@ class _SourcesPanelState extends State<SourcesPanel> {
               String hint, {
               required bool set,
               required List<(String, String)> fields,
+              // Quellen ohne Pflichtschlüssel: an oder aus; `set` heißt dann „an“
+              String? toggle,
             }) {
               final status = _status[source];
+              final keyless = toggle != null;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 18),
                 child: SettingCard(
@@ -167,9 +174,12 @@ class _SourcesPanelState extends State<SourcesPanel> {
                           Expanded(
                             child: Text(
                               switch (status) {
+                                null when keyless =>
+                                  set ? l.sourceNoKeyNeeded : l.sourceOff,
                                 null =>
                                   set ? l.sourceKeySet : l.sourceKeyMissing,
                                 'ok' => l.sourceOk,
+                                'not_set' when keyless => l.sourceOff,
                                 'not_set' => l.sourceKeyMissing,
                                 final code => errorText(
                                   context,
@@ -189,6 +199,28 @@ class _SourcesPanelState extends State<SourcesPanel> {
                         style: TextStyle(fontSize: 13, color: skin.muted),
                       ),
                     ),
+                    if (toggle != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l.sourceUse,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Switch(
+                              value: set,
+                              onChanged: _busy
+                                  ? null
+                                  : (on) => _save({toggle: on}),
+                            ),
+                          ],
+                        ),
+                      ),
                     for (final (key, label) in fields)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -213,9 +245,23 @@ class _SourcesPanelState extends State<SourcesPanel> {
               );
             }
 
+            Widget heading(String text) => Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 10),
+              child: Text(
+                text.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: skin.muted,
+                ),
+              ),
+            );
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                heading(l.sourcesMovies),
                 source(
                   'tmdb',
                   'TMDB',
@@ -241,6 +287,38 @@ class _SourcesPanelState extends State<SourcesPanel> {
                   l.sourceOmdbHint,
                   set: s['omdb_key_set'] == true,
                   fields: [('omdb_key', l.sourceKey)],
+                ),
+                source(
+                  'fanart',
+                  'fanart.tv',
+                  l.sourceFanartHint,
+                  set: s['fanart_key_set'] == true,
+                  fields: [('fanart_key', l.sourceKey)],
+                ),
+                heading(l.sourcesMusic),
+                source(
+                  'musicbrainz',
+                  'MusicBrainz & Cover Art Archive',
+                  l.sourceMusicbrainzHint,
+                  set: s['musicbrainz'] != false,
+                  fields: const [],
+                  toggle: 'musicbrainz',
+                ),
+                source(
+                  'audiodb',
+                  'TheAudioDB',
+                  l.sourceAudiodbHint,
+                  set: s['audiodb'] != false,
+                  fields: [('audiodb_key', l.sourceKeyOptional)],
+                  toggle: 'audiodb',
+                ),
+                source(
+                  'lrclib',
+                  'LRCLIB',
+                  l.sourceLrclibHint,
+                  set: s['lrclib'] != false,
+                  fields: const [],
+                  toggle: 'lrclib',
                 ),
                 SettingCard(
                   children: [
@@ -389,8 +467,11 @@ class _MatchingPanelState extends State<MatchingPanel> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PanelTitle(l.navMatching, l.matchingIntro),
+        const MediaImagesCard(),
+        const SizedBox(height: 18),
         // Offene Titel gleicht man unter „Abgleich prüfen“ der Reihe nach ab
         SettingCard(
+          title: l.settingsFiles,
           children: [
             SettingLine(
               l.taskFiles,
@@ -617,6 +698,10 @@ class _TasksPanelState extends State<TasksPanel> {
                     'segments' => (l.taskSegments, l.taskSegmentsInfo),
                     'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
                     'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
+                    'media_images' => (
+                      l.taskMediaImages,
+                      l.taskMediaImagesInfo,
+                    ),
                     _ => (l.taskFiles, l.taskFilesInfo),
                   };
                   return SettingLine(

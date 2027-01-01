@@ -33,7 +33,8 @@ pub struct ListTrack {
     album_gain: Option<f64>,
 }
 
-pub const LIST_TRACK: &str = "SELECT t.id, t.title, t.artist, t.album_id, a.name AS album,
+pub const LIST_TRACK: &str =
+    "SELECT t.id, t.title, t.artist, t.album_id, COALESCE(a.name_web, a.name) AS album,
     t.duration_s, t.codec, t.track_gain, t.album_gain
     FROM tracks t JOIN albums a ON a.id = t.album_id";
 

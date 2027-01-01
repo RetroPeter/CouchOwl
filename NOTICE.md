@@ -33,10 +33,12 @@ be presented as the original.
 ## Metadaten-Quellen / Metadata sources
 
 Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch
-zertifiziert. Metadaten stammen außerdem von TheTVDB und OMDb, sofern der Betreiber eines
-Servers dafür Schlüssel einträgt. Die Inhalte dieser Dienste gehören nicht zu CouchOwl und
+zertifiziert. Metadaten stammen außerdem von TheTVDB, OMDb und fanart.tv, sofern der
+Betreiber eines Servers dafür Schlüssel einträgt, und für Musik von MusicBrainz, dem Cover Art
+Archive, TheAudioDB und LRCLIB. Die Inhalte dieser Dienste gehören nicht zu CouchOwl und
 unterliegen deren Bedingungen.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata is also
-provided by TheTVDB and OMDb if the operator of a server enters keys for them. The content of
-these services is not part of CouchOwl and is subject to their terms.
+provided by TheTVDB, OMDb and fanart.tv if the operator of a server enters keys for them, and
+for music by MusicBrainz, the Cover Art Archive, TheAudioDB and LRCLIB. The content of these
+services is not part of CouchOwl and is subject to their terms.

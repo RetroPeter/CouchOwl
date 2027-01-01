@@ -29,6 +29,12 @@ pub struct Sources {
     /// Der Server bringt einen Schlüssel des Projekts mit
     tvdb_builtin: bool,
     tvdb_pin_set: bool,
+    fanart_key_set: bool,
+    audiodb_key_set: bool,
+    /// Quellen ohne Pflichtschlüssel: eingeschaltet
+    musicbrainz: bool,
+    audiodb: bool,
+    lrclib: bool,
     language: String,
 }
 
@@ -39,6 +45,11 @@ fn sources(keys: &Keys) -> Sources {
         tvdb_key_set: !keys.tvdb_key.trim().is_empty(),
         tvdb_builtin: Keys::builtin_tvdb().is_some(),
         tvdb_pin_set: !keys.tvdb_pin.trim().is_empty(),
+        fanart_key_set: keys.fanart().is_some(),
+        audiodb_key_set: !keys.audiodb_key.trim().is_empty(),
+        musicbrainz: keys.musicbrainz(),
+        audiodb: !keys.audiodb_off,
+        lrclib: keys.lrclib(),
         language: keys.code().into(),
     }
 }
@@ -55,6 +66,11 @@ pub struct SourcesInput {
     omdb_key: Option<String>,
     tvdb_key: Option<String>,
     tvdb_pin: Option<String>,
+    fanart_key: Option<String>,
+    audiodb_key: Option<String>,
+    musicbrainz: Option<bool>,
+    audiodb: Option<bool>,
+    lrclib: Option<bool>,
     language: Option<String>,
 }
 
@@ -69,6 +85,8 @@ pub async fn put_sources(
         (&mut keys.omdb_key, new.omdb_key),
         (&mut keys.tvdb_key, new.tvdb_key),
         (&mut keys.tvdb_pin, new.tvdb_pin),
+        (&mut keys.fanart_key, new.fanart_key),
+        (&mut keys.audiodb_key, new.audiodb_key),
     ] {
         let Some(value) = value else { continue };
         let value = value.trim();
@@ -76,6 +94,15 @@ pub async fn put_sources(
             return Err(ApiError::bad_request("invalid_setting"));
         }
         *target = value.to_owned();
+    }
+    for (target, on) in [
+        (&mut keys.musicbrainz_off, new.musicbrainz),
+        (&mut keys.audiodb_off, new.audiodb),
+        (&mut keys.lrclib_off, new.lrclib),
+    ] {
+        if let Some(on) = on {
+            *target = !on;
+        }
     }
     if let Some(language) = new.language {
         if !meta::LANGUAGES.iter().any(|l| l.0 == language) {
@@ -109,25 +136,40 @@ pub async fn test_sources(
         Err(meta::MetaError::NotFound) => "ok",
         Err(e) => e.code(),
     };
-    let (tmdb, tvdb, omdb) = tokio::join!(
+    let (tmdb, tvdb, omdb, fanart, musicbrainz, audiodb, lrclib) = tokio::join!(
         meta::tmdb::search(&state, &keys, Kind::Movie, "Matrix", None),
         meta::tvdb::search(&state, &keys, "Matrix", None),
         meta::omdb::details(&state, &keys, "tt0133093"),
+        meta::fanart::title_pictures(&state, &keys, Kind::Movie, "603", meta::Art::Logo),
+        meta::musicbrainz::search(&state, &keys, "Abbey Road", Some("The Beatles")),
+        meta::audiodb::artist(&state, &keys, "Coldplay", None),
+        async {
+            if keys.lrclib() {
+                meta::lrclib::find(&state, "Fleetwood Mac", "The Chain", "Rumours", Some(271.0))
+                    .await
+                    .map(|_| ())
+            } else {
+                Err(meta::MetaError::NoKey)
+            }
+        },
     );
-    Ok(Json(vec![
-        SourceState {
-            source: "tmdb",
-            status: status(tmdb.map(|_| ())),
-        },
-        SourceState {
-            source: "tvdb",
-            status: status(tvdb.map(|_| ())),
-        },
-        SourceState {
-            source: "omdb",
-            status: status(omdb.map(|_| ())),
-        },
-    ]))
+    Ok(Json(
+        [
+            ("tmdb", tmdb.map(|_| ())),
+            ("tvdb", tvdb.map(|_| ())),
+            ("omdb", omdb.map(|_| ())),
+            ("fanart", fanart.map(|_| ())),
+            ("musicbrainz", musicbrainz.map(|_| ())),
+            ("audiodb", audiodb.map(|_| ())),
+            ("lrclib", lrclib),
+        ]
+        .into_iter()
+        .map(|(source, result)| SourceState {
+            source,
+            status: status(result),
+        })
+        .collect(),
+    ))
 }
 
 async fn kind_of(state: &AppState, title: i64) -> ApiResult<(Kind, String, Option<i64>)> {

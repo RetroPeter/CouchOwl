@@ -150,8 +150,7 @@ async fn album_color(state: &AppState, album: i64) -> ApiResult<Option<String>> 
         return Ok(known);
     }
     let found: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT l.path, a.cover, a.cover_dl FROM albums a JOIN libraries l ON l.id = a.library_id
-         WHERE a.id = ?",
+        sqlx::AssertSqlSafe(format!("{} WHERE a.id = ?", super::music::COVER)),
     )
     .bind(album)
     .fetch_optional(&state.db)

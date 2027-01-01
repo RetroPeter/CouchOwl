@@ -1,5 +1,6 @@
 //! Musik: Stücke einlesen und zu Alben ordnen. Die Angaben stehen in den Dateien selbst
-//! (von Picard oder einem anderen Programm eingetragen); aus dem Netz holt der Server nichts.
+//! (von Picard oder einem anderen Programm eingetragen); was aus dem Netz kommt, steht in
+//! eigenen Spalten (`meta::album`) und bleibt beim Einlesen unberührt.
 
 use crate::library::ScanReport;
 use crate::now;
@@ -336,10 +337,12 @@ async fn store(
         own,
     } = key;
     let album_id: i64 = sqlx::query_scalar(
-        "INSERT INTO albums (library_id, artist, name, year, cover, added_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+        "INSERT INTO albums (library_id, artist, name, year, cover, added_at, mbid, artist_mbid)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(library_id, artist, name) DO UPDATE SET
-           year = COALESCE(excluded.year, year), cover = COALESCE(excluded.cover, cover)
+           year = COALESCE(excluded.year, year), cover = COALESCE(excluded.cover, cover),
+           mbid = COALESCE(mbid, excluded.mbid),
+           artist_mbid = COALESCE(artist_mbid, excluded.artist_mbid)
          RETURNING id",
     )
     .bind(library)
@@ -348,6 +351,8 @@ async fn store(
     .bind(year)
     .bind(&track.cover)
     .bind(now())
+    .bind(&tags.mb_album)
+    .bind(&tags.mb_album_artist)
     .fetch_one(db)
     .await?;
     sqlx::query(
@@ -357,7 +362,8 @@ async fn store(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(library_id, path) DO UPDATE SET
            album_id = excluded.album_id, size = excluded.size, mtime = excluded.mtime,
-           title = excluded.title, artist = excluded.artist, disc_no = excluded.disc_no,
+           title = COALESCE(tracks.title_web, excluded.title), artist = excluded.artist,
+           disc_no = excluded.disc_no,
            track_no = excluded.track_no, duration_s = excluded.duration_s,
            codec = excluded.codec, genre = excluded.genre,
            track_gain = excluded.track_gain, album_gain = excluded.album_gain,
@@ -420,6 +426,7 @@ async fn embedded_covers(state: &AppState, library: i64, root: &Path) -> sqlx::R
                 .bind(album)
                 .execute(&state.db)
                 .await?;
+            crate::media_images::sync(state, crate::media_images::Only::Album(album)).await;
         } else {
             tokio::fs::remove_file(&temp).await.ok();
         }

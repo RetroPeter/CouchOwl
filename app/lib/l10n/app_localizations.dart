@@ -1618,6 +1618,12 @@ abstract class L {
   /// **'DVD- oder Blu-ray-Ordner, kann nicht abgespielt werden'**
   String get skipDisc;
 
+  /// No description provided for @skipIso.
+  ///
+  /// In de, this message translates to:
+  /// **'ISO-Abbild, wird nicht abgespielt (bitte in MKV umwandeln)'**
+  String get skipIso;
+
   /// No description provided for @skipTooDeep.
   ///
   /// In de, this message translates to:
@@ -2179,7 +2185,7 @@ abstract class L {
   /// No description provided for @taskAutoMatchInfo.
   ///
   /// In de, this message translates to:
-  /// **'Holt für Titel, die noch nicht abgeglichen sind, Angaben von TMDB, TheTVDB und OMDb: über eine bekannte Nummer oder per Suche mit Punkten. Füllt nur leere Felder. Was nicht sicher genug ist, landet in „Abgleich prüfen“. Läuft nach jedem Einlesen von selbst.'**
+  /// **'Holt für Titel, die noch nicht abgeglichen sind, Angaben von TMDB, TheTVDB und OMDb: über eine bekannte Nummer oder per Suche mit Punkten. Füllt nur leere Felder. Was nicht sicher genug ist, landet in „Abgleich prüfen“. Danach die Alben: mit der Nummer von Picard oder einem eindeutigen Treffer bei MusicBrainz; unsichere bleiben für den Abgleich von Hand. Läuft nach jedem Einlesen von selbst.'**
   String get taskAutoMatchInfo;
 
   /// No description provided for @taskFilesInfo.
@@ -2263,7 +2269,7 @@ abstract class L {
   /// No description provided for @aboutNote2Text.
   ///
   /// In de, this message translates to:
-  /// **'Gedacht für eigene, rechtmäßig erworbene oder selbst erstellte Medien. Beschreibungen und Bilder von TMDB, TheTVDB und OMDb gehören ihren Rechteinhabern und dienen nur dem privaten Gebrauch.'**
+  /// **'Gedacht für eigene, rechtmäßig erworbene oder selbst erstellte Medien. Beschreibungen, Bilder und Songtexte von TMDB, TheTVDB, OMDb, fanart.tv, MusicBrainz, TheAudioDB und LRCLIB gehören ihren Rechteinhabern und dienen nur dem privaten Gebrauch.'**
   String get aboutNote2Text;
 
   /// No description provided for @aboutNote3Title.
@@ -2341,7 +2347,7 @@ abstract class L {
   /// No description provided for @privacy3.
   ///
   /// In de, this message translates to:
-  /// **'Für die Daten auf dem Server ist sein Betreiber verantwortlich, in der Regel du selbst. Nach außen sendet der Server nur Anfragen an TMDB, TheTVDB und OMDb (Titel, Jahr oder Nummer eines Films und dein Schlüssel) und lädt von dort Bilder.'**
+  /// **'Für die Daten auf dem Server ist sein Betreiber verantwortlich, in der Regel du selbst. Nach außen sendet der Server nur Anfragen an die Metadaten-Quellen: TMDB, TheTVDB, OMDb und fanart.tv (Titel, Jahr oder Nummer eines Films und dein Schlüssel), bei Musik MusicBrainz, Cover Art Archive, TheAudioDB und LRCLIB (Album, Künstler und Name eines Stücks), und lädt von dort Bilder. Die Musik-Quellen lassen sich einzeln ausschalten.'**
   String get privacy3;
 
   /// No description provided for @privacy4.
@@ -2535,6 +2541,492 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Wartet, bis eine andere Bibliothek fertig eingelesen ist …'**
   String get scanWaiting;
+
+  /// No description provided for @scanWaitingFor.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet, bis „{name}“ fertig eingelesen ist …'**
+  String scanWaitingFor(String name);
+
+  /// No description provided for @sourcesMovies.
+  ///
+  /// In de, this message translates to:
+  /// **'Filme und Serien'**
+  String get sourcesMovies;
+
+  /// No description provided for @sourcesMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Musik'**
+  String get sourcesMusic;
+
+  /// No description provided for @sourceFanartHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Logos, Hintergründe und Plakate in hoher Qualität, auch für ältere und deutsche Titel. Bei Musik: Hintergründe und Logos der Künstler. Kostenloser Schlüssel unter fanart.tv.'**
+  String get sourceFanartHint;
+
+  /// No description provided for @sourceMusicbrainzHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Album, Künstler, Jahr, Titelliste und Cover in hoher Auflösung (Cover Art Archive). Ohne Schlüssel; höchstens eine Anfrage pro Sekunde, das erste Abgleichen großer Sammlungen dauert daher. Nummern von Picard in den Tags nutzt der Server direkt.'**
+  String get sourceMusicbrainzHint;
+
+  /// No description provided for @sourceAudiodbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Künstlerfotos, Biografien und Künstler-Logos. Ohne eigenen Schlüssel gilt der freie Testschlüssel mit weniger Treffern; voller Zugang gegen kleinen Beitrag bei TheAudioDB.'**
+  String get sourceAudiodbHint;
+
+  /// No description provided for @sourceLrclibHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Songtexte, wo vorhanden zeitgenau zum Mitlesen. Ohne Schlüssel. Der Server fragt erst, wenn du im Player auf „Songtext“ tippst und kein Text neben der Datei oder in den Tags steht.'**
+  String get sourceLrclibHint;
+
+  /// No description provided for @sourceKeyOptional.
+  ///
+  /// In de, this message translates to:
+  /// **'Eigener Schlüssel (freiwillig)'**
+  String get sourceKeyOptional;
+
+  /// No description provided for @sourceUse.
+  ///
+  /// In de, this message translates to:
+  /// **'Verwenden'**
+  String get sourceUse;
+
+  /// No description provided for @sourceNoKeyNeeded.
+  ///
+  /// In de, this message translates to:
+  /// **'Eingeschaltet, ohne Schlüssel'**
+  String get sourceNoKeyNeeded;
+
+  /// No description provided for @sourceOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgeschaltet'**
+  String get sourceOff;
+
+  /// No description provided for @albumMatch.
+  ///
+  /// In de, this message translates to:
+  /// **'Album abgleichen'**
+  String get albumMatch;
+
+  /// No description provided for @albumMatchPoints.
+  ///
+  /// In de, this message translates to:
+  /// **'Punkte wie beim Film: Album, Künstler, Jahr und Zahl der Stücke. Steht eine MusicBrainz-Nummer von Picard in den Tags, ist der Treffer sicher (100).'**
+  String get albumMatchPoints;
+
+  /// No description provided for @albumMatchNote.
+  ///
+  /// In de, this message translates to:
+  /// **'Ausgegraut: stimmt schon. Der automatische Abgleich ändert ein abgeglichenes Album nicht mehr. In die Musikdateien wird nichts geschrieben.'**
+  String get albumMatchNote;
+
+  /// No description provided for @albumMatchNoSources.
+  ///
+  /// In de, this message translates to:
+  /// **'MusicBrainz und TheAudioDB sind ausgeschaltet. Das geht unter Einstellungen › Metadaten-Quellen.'**
+  String get albumMatchNoSources;
+
+  /// No description provided for @albumFieldCover.
+  ///
+  /// In de, this message translates to:
+  /// **'Cover'**
+  String get albumFieldCover;
+
+  /// No description provided for @albumFieldName.
+  ///
+  /// In de, this message translates to:
+  /// **'Album'**
+  String get albumFieldName;
+
+  /// No description provided for @albumFieldArtist.
+  ///
+  /// In de, this message translates to:
+  /// **'Albumkünstler'**
+  String get albumFieldArtist;
+
+  /// No description provided for @albumFieldYear.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahr'**
+  String get albumFieldYear;
+
+  /// No description provided for @albumFieldGenre.
+  ///
+  /// In de, this message translates to:
+  /// **'Genre'**
+  String get albumFieldGenre;
+
+  /// No description provided for @albumFieldLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Label'**
+  String get albumFieldLabel;
+
+  /// No description provided for @albumFieldTracks.
+  ///
+  /// In de, this message translates to:
+  /// **'Titelliste'**
+  String get albumFieldTracks;
+
+  /// No description provided for @albumFieldArtistInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Künstlerbild'**
+  String get albumFieldArtistInfo;
+
+  /// No description provided for @albumTracksNamed.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Stück mit Namen} other{{count} Stücke mit Namen und Reihenfolge}}'**
+  String albumTracksNamed(int count);
+
+  /// No description provided for @albumArtistInfoNext.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto und Biografie von TheAudioDB und fanart.tv'**
+  String get albumArtistInfoNext;
+
+  /// No description provided for @artistLabel.
+  ///
+  /// In de, this message translates to:
+  /// **'Künstler'**
+  String get artistLabel;
+
+  /// No description provided for @artistAbout.
+  ///
+  /// In de, this message translates to:
+  /// **'Über {name}'**
+  String artistAbout(String name);
+
+  /// No description provided for @artistAlbums.
+  ///
+  /// In de, this message translates to:
+  /// **'Alben bei dir'**
+  String get artistAlbums;
+
+  /// No description provided for @artistPlayAll.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle abspielen'**
+  String get artistPlayAll;
+
+  /// No description provided for @artistShuffle.
+  ///
+  /// In de, this message translates to:
+  /// **'Zufällig'**
+  String get artistShuffle;
+
+  /// No description provided for @artistSince.
+  ///
+  /// In de, this message translates to:
+  /// **'seit {year}'**
+  String artistSince(int year);
+
+  /// No description provided for @artistSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto und Biografie: {source}'**
+  String artistSource(String source);
+
+  /// No description provided for @artistBackdropSource.
+  ///
+  /// In de, this message translates to:
+  /// **'Hintergrund: fanart.tv'**
+  String get artistBackdropSource;
+
+  /// No description provided for @lyricsSynced.
+  ///
+  /// In de, this message translates to:
+  /// **'zeitgenau'**
+  String get lyricsSynced;
+
+  /// No description provided for @lyricsFromFile.
+  ///
+  /// In de, this message translates to:
+  /// **'aus der .lrc-Datei'**
+  String get lyricsFromFile;
+
+  /// No description provided for @lyricsFromTags.
+  ///
+  /// In de, this message translates to:
+  /// **'aus den Tags'**
+  String get lyricsFromTags;
+
+  /// No description provided for @lyricsHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Tippen auf eine Zeile springt an die Stelle.'**
+  String get lyricsHint;
+
+  /// No description provided for @mediaImagesTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder in den Medienordnern speichern'**
+  String get mediaImagesTitle;
+
+  /// No description provided for @mediaImagesHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Geladene und gewählte Bilder liegen neben den Dateien statt nur im Datenordner des Servers. So bleiben sie bei einem Umzug erhalten und gehören zu deinen Medien.'**
+  String get mediaImagesHint;
+
+  /// No description provided for @mediaImagesWarning.
+  ///
+  /// In de, this message translates to:
+  /// **'Bereits vorhandene Bilder werden überschrieben oder gelöscht.'**
+  String get mediaImagesWarning;
+
+  /// No description provided for @mediaImagesFilms.
+  ///
+  /// In de, this message translates to:
+  /// **'Filme und Serien'**
+  String get mediaImagesFilms;
+
+  /// No description provided for @mediaImagesMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Musik'**
+  String get mediaImagesMusic;
+
+  /// No description provided for @mediaImagesRemoved.
+  ///
+  /// In de, this message translates to:
+  /// **'Gelöscht werden andere Namen für dieselbe Art Bild'**
+  String get mediaImagesRemoved;
+
+  /// No description provided for @mediaImagesArtistFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'folder.jpg · fanart.jpg · logo.png (Künstlerordner)'**
+  String get mediaImagesArtistFolder;
+
+  /// No description provided for @mediaImagesAlbumFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'cover.jpg (Albumordner)'**
+  String get mediaImagesAlbumFolder;
+
+  /// No description provided for @mediaImagesSeasonFolder.
+  ///
+  /// In de, this message translates to:
+  /// **'poster.jpg im Staffelordner'**
+  String get mediaImagesSeasonFolder;
+
+  /// No description provided for @mediaImagesConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder in die Medienordner schreiben?'**
+  String get mediaImagesConfirmTitle;
+
+  /// No description provided for @mediaImagesConfirmText.
+  ///
+  /// In de, this message translates to:
+  /// **'Eine Aufgabe schreibt jetzt alle geladenen und gewählten Bilder neben die Dateien und löscht fremde Bilder derselben Art. Danach kommt jedes neue Bild gleich dorthin.'**
+  String get mediaImagesConfirmText;
+
+  /// No description provided for @mediaImagesWrite.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder schreiben'**
+  String get mediaImagesWrite;
+
+  /// No description provided for @mediaImagesOverwrite.
+  ///
+  /// In de, this message translates to:
+  /// **'Vorhandene überschreiben'**
+  String get mediaImagesOverwrite;
+
+  /// No description provided for @mediaImagesDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'Fremde Bilder löschen'**
+  String get mediaImagesDelete;
+
+  /// No description provided for @mediaImagesIrreversible.
+  ///
+  /// In de, this message translates to:
+  /// **'Das lässt sich nicht rückgängig machen. Ohne Schreibrecht auf einem Ordner bleibt er, wie er ist.'**
+  String get mediaImagesIrreversible;
+
+  /// No description provided for @mediaImagesOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Einschalten und schreiben'**
+  String get mediaImagesOn;
+
+  /// No description provided for @settingsImages.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder'**
+  String get settingsImages;
+
+  /// No description provided for @settingsFiles.
+  ///
+  /// In de, this message translates to:
+  /// **'Dateien'**
+  String get settingsFiles;
+
+  /// No description provided for @taskMediaImages.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder in die Medienordner schreiben'**
+  String get taskMediaImages;
+
+  /// No description provided for @taskMediaImagesInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Schreibt die Bilder, die die App zeigt, unter festen Namen neben die Dateien und löscht fremde Bilder derselben Art. Startet beim Einschalten unter Metadaten-Dateien.'**
+  String get taskMediaImagesInfo;
+
+  /// No description provided for @cleanupTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Bibliothek aufräumen'**
+  String get cleanupTitle;
+
+  /// No description provided for @cleanupIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Dateien in deinen Bibliotheken, die CouchOwl nie liest. Nichts ist vorab angehakt.'**
+  String get cleanupIntro;
+
+  /// No description provided for @cleanupSearch.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu suchen'**
+  String get cleanupSearch;
+
+  /// No description provided for @cleanupKindText.
+  ///
+  /// In de, this message translates to:
+  /// **'Textdateien (.txt)'**
+  String get cleanupKindText;
+
+  /// No description provided for @cleanupKindWeb.
+  ///
+  /// In de, this message translates to:
+  /// **'Webseiten und Links (.html, .htm, .url)'**
+  String get cleanupKindWeb;
+
+  /// No description provided for @cleanupKindChecksums.
+  ///
+  /// In de, this message translates to:
+  /// **'Prüfsummen (.sfv, .md5)'**
+  String get cleanupKindChecksums;
+
+  /// No description provided for @cleanupKindPrograms.
+  ///
+  /// In de, this message translates to:
+  /// **'Programme (.exe)'**
+  String get cleanupKindPrograms;
+
+  /// No description provided for @cleanupKindSystem.
+  ///
+  /// In de, this message translates to:
+  /// **'Reste von Windows und macOS (Thumbs.db, desktop.ini, .DS_Store)'**
+  String get cleanupKindSystem;
+
+  /// No description provided for @cleanupKindSamples.
+  ///
+  /// In de, this message translates to:
+  /// **'Beispiel-Videos (-sample)'**
+  String get cleanupKindSamples;
+
+  /// No description provided for @cleanupKindImages.
+  ///
+  /// In de, this message translates to:
+  /// **'Bilder, die CouchOwl nicht nutzt (thumb.jpg, banner.jpg, landscape.jpg …)'**
+  String get cleanupKindImages;
+
+  /// No description provided for @cleanupFiles.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Datei} other{{count} Dateien}}'**
+  String cleanupFiles(int count);
+
+  /// No description provided for @cleanupMore.
+  ///
+  /// In de, this message translates to:
+  /// **'… {count} weitere'**
+  String cleanupMore(int count);
+
+  /// No description provided for @cleanupNotListed.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht in der Liste: NFO-Dateien (eigener Knopf unter Metadaten-Dateien), @eaDir und #recycle der Synology, Untertitel, Trailer und Extras.'**
+  String get cleanupNotListed;
+
+  /// No description provided for @cleanupDelete.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Datei löschen ({size})} other{{count} Dateien löschen ({size})}}'**
+  String cleanupDelete(int count, String size);
+
+  /// No description provided for @cleanupChecked.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =0{Nichts angehakt} =1{1 Art angehakt} other{{count} Arten angehakt}}'**
+  String cleanupChecked(int count);
+
+  /// No description provided for @cleanupStep.
+  ///
+  /// In de, this message translates to:
+  /// **'Schritt {step} von 2'**
+  String cleanupStep(int step);
+
+  /// No description provided for @cleanupConfirmTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Datei ({size}) löschen?} other{{count} Dateien ({size}) löschen?}}'**
+  String cleanupConfirmTitle(int count, String size);
+
+  /// No description provided for @cleanupConfirmFinal.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Datei endgültig löschen?} other{{count} Dateien endgültig löschen?}}'**
+  String cleanupConfirmFinal(int count);
+
+  /// No description provided for @cleanupConfirmType.
+  ///
+  /// In de, this message translates to:
+  /// **'Die Dateien gehen nicht in den Papierkorb der Synology. Zum Bestätigen tippe {word} ein.'**
+  String cleanupConfirmType(String word);
+
+  /// No description provided for @cleanupWord.
+  ///
+  /// In de, this message translates to:
+  /// **'LÖSCHEN'**
+  String get cleanupWord;
+
+  /// No description provided for @cleanupFinal.
+  ///
+  /// In de, this message translates to:
+  /// **'Endgültig löschen'**
+  String get cleanupFinal;
+
+  /// No description provided for @cleanupResult.
+  ///
+  /// In de, this message translates to:
+  /// **'{deleted, plural, =1{1 Datei gelöscht} other{{deleted} Dateien gelöscht}} ({size}).'**
+  String cleanupResult(int deleted, String size);
+
+  /// No description provided for @cleanupFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Datei ließ sich nicht löschen (Ordner nur lesbar):} other{{count} Dateien ließen sich nicht löschen (Ordner nur lesbar):}}'**
+  String cleanupFailed(int count);
+
+  /// No description provided for @cleanupNothing.
+  ///
+  /// In de, this message translates to:
+  /// **'Nichts gefunden, die Bibliothek ist aufgeräumt.'**
+  String get cleanupNothing;
 
   /// No description provided for @libraryAdd.
   ///
@@ -4051,7 +4543,7 @@ abstract class L {
   /// No description provided for @aboutAttribution.
   ///
   /// In de, this message translates to:
-  /// **'Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch zertifiziert. Metadaten stammen außerdem von TheTVDB und OMDb; bitte erwäge, dort fehlende Angaben zu ergänzen oder die Dienste zu unterstützen.'**
+  /// **'Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch zertifiziert. Metadaten stammen außerdem von TheTVDB, OMDb und fanart.tv, für Musik von MusicBrainz, dem Cover Art Archive, TheAudioDB und LRCLIB; bitte erwäge, dort fehlende Angaben zu ergänzen oder die Dienste zu unterstützen.'**
   String get aboutAttribution;
 
   /// No description provided for @aboutLicenses.
@@ -4555,7 +5047,7 @@ abstract class L {
   /// No description provided for @picturesSources.
   ///
   /// In de, this message translates to:
-  /// **'Quellen: TMDB, TheTVDB'**
+  /// **'Quellen: TMDB, TheTVDB, fanart.tv'**
   String get picturesSources;
 
   /// No description provided for @picturesSize.

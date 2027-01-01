@@ -1,9 +1,16 @@
-//! Metadaten aus dem Netz: TMDB, TheTVDB und OMDb. Jede Quelle liefert dieselbe Form
-//! ([`Candidate`], [`Details`]); was davon in die Datenbank kommt, entscheidet `apply`.
+//! Metadaten aus dem Netz: TMDB, TheTVDB und OMDb für Filme und Serien, fanart.tv für
+//! Bilder, MusicBrainz, TheAudioDB und LRCLIB für Musik. Filme und Serien kommen in
+//! derselben Form ([`Candidate`], [`Details`]); was davon in die Datenbank kommt,
+//! entscheidet `apply`. Die Musik hat ihre eigene Form in `album`.
 
+pub mod album;
 pub mod apply;
+pub mod audiodb;
 pub mod auto;
+pub mod fanart;
 pub mod images;
+pub mod lrclib;
+pub mod musicbrainz;
 pub mod omdb;
 pub mod tmdb;
 pub mod tvdb;
@@ -19,6 +26,14 @@ const SETTING: &str = "metadata";
 /// Sprachen der Texte aus dem Netz: Kürzel wie in der App, bei TMDB und bei TheTVDB. Die
 /// erste gilt, wenn nichts eingestellt ist; eine neue Sprache ist eine Zeile mehr.
 pub const LANGUAGES: [(&str, &str, &str); 2] = [("de", "de-DE", "deu"), ("en", "en-US", "eng")];
+/// Der freie Testschlüssel von TheAudioDB; ein eigener in den Einstellungen hat Vorrang
+const AUDIODB_FREE_KEY: &str = "123";
+/// Kennung bei Quellen ohne Schlüssel: MusicBrainz und LRCLIB verlangen eine mit Kontakt
+pub const USER_AGENT: &str = concat!(
+    "CouchOwl/",
+    env!("CARGO_PKG_VERSION"),
+    " ( https://github.com/RetroPeter/CouchOwl )"
+);
 /// Der Schlüssel des Projekts für TheTVDB, beim Bauen des Abbilds mitgegeben. Ein eigener
 /// Schlüssel in den Einstellungen hat Vorrang.
 const BUILTIN_TVDB_KEY: Option<&str> = option_env!("COUCHOWL_TVDB_KEY");
@@ -32,6 +47,13 @@ pub struct Keys {
     pub tvdb_key: String,
     /// Nummer eines TheTVDB-Abos; nur nötig, wenn der Schlüssel sie verlangt
     pub tvdb_pin: String,
+    pub fanart_key: String,
+    /// Freiwillig: ohne gilt der freie Testschlüssel
+    pub audiodb_key: String,
+    /// Ausgeschaltete Quellen ohne Pflichtschlüssel
+    pub musicbrainz_off: bool,
+    pub audiodb_off: bool,
+    pub lrclib_off: bool,
     /// „de“ oder „en“: Sprache der Texte
     pub language: String,
     /// Quellen, die der automatische Abgleich einer Bibliothek nicht fragen soll
@@ -90,6 +112,30 @@ impl Keys {
 
     pub fn omdb(&self) -> Option<&str> {
         Some(self.omdb_key.trim()).filter(|k| !k.is_empty() && !self.off.omdb)
+    }
+
+    pub fn fanart(&self) -> Option<&str> {
+        Some(self.fanart_key.trim()).filter(|k| !k.is_empty())
+    }
+
+    pub fn audiodb(&self) -> Option<&str> {
+        if self.audiodb_off {
+            return None;
+        }
+        let own = self.audiodb_key.trim();
+        Some(if own.is_empty() {
+            AUDIODB_FREE_KEY
+        } else {
+            own
+        })
+    }
+
+    pub fn musicbrainz(&self) -> bool {
+        !self.musicbrainz_off
+    }
+
+    pub fn lrclib(&self) -> bool {
+        !self.lrclib_off
     }
 
     fn language(&self) -> (&'static str, &'static str, &'static str) {
@@ -449,7 +495,23 @@ pub async fn details(
     {
         found.ratings.extend(extra.ratings);
     }
+    fill_logo(state, keys, kind, &mut found).await;
     Ok(found)
+}
+
+/// Hat die Quelle kein Logo, füllt fanart.tv die Lücke (Filme über die TMDB-Nummer,
+/// Serien über die von TheTVDB).
+async fn fill_logo(state: &AppState, keys: &Keys, kind: Kind, found: &mut Details) {
+    if found.logo.is_some() || keys.fanart().is_none() {
+        return;
+    }
+    let id = match kind {
+        Kind::Movie => found.tmdb_id.clone(),
+        Kind::Show => found.tvdb_id.clone(),
+    };
+    if let Some(id) = id {
+        found.logo = fanart::best_logo(state, keys, kind, &id).await;
+    }
 }
 
 /// Namen und Beschreibungen der Folgen. OMDb kennt keine.
@@ -502,6 +564,7 @@ pub async fn by_ids(
     {
         found.ratings.extend(extra.ratings);
     }
+    fill_logo(state, keys, kind, &mut found).await;
     Ok(found)
 }
 

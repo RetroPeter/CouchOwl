@@ -374,6 +374,35 @@ class _Server {
         json(_sources);
       case ('PUT', '/settings/metadata'):
         json({..._sources, 'omdb_key_set': true});
+      case ('GET', '/settings/media-images'):
+        json({'enabled': false});
+      case ('GET', '/settings/media-images/preview'):
+        json({'write': 4812, 'overwrite': 1730, 'delete': 612});
+      case ('PUT', '/settings/media-images'):
+        json({'enabled': true});
+      case ('GET', '/maintenance/cleanup'):
+        json([
+          {
+            'id': 'text',
+            'count': 2,
+            'bytes': 2048,
+            'files': ['Filme/A/Info.txt', 'Filme/B/x.txt'],
+          },
+          {'id': 'web', 'count': 0, 'bytes': 0, 'files': <Object>[]},
+          {
+            'id': 'images',
+            'count': 1,
+            'bytes': 1048576,
+            'files': ['Filme/A/banner.jpg'],
+          },
+        ]);
+      case ('POST', '/maintenance/cleanup'):
+        json({
+          'deleted': 2,
+          'bytes': 2048,
+          'failed': <Object>[],
+          'failed_count': 0,
+        });
       case ('POST', '/settings/metadata/test'):
         json([
           {'source': 'tmdb', 'status': 'ok'},
@@ -478,6 +507,79 @@ class _Server {
               'codec': 'flac',
             },
           ],
+        });
+      case ('GET', '/music/albums/1/match'):
+        json({
+          'query': 'Blaue Stunde',
+          'candidates': [
+            {
+              'source': 'musicbrainz',
+              'id': 'mb1',
+              'title': 'Blaue Stunde',
+              'artist': 'Vektor 84',
+              'year': 2024,
+              'tracks': 2,
+              'info': 'DE · Digital Media',
+              'image': null,
+              'score': 100,
+            },
+            {
+              'source': 'audiodb',
+              'id': '7',
+              'title': 'Blaue Stunde Live',
+              'artist': 'Vektor 84',
+              'year': 2019,
+              'tracks': null,
+              'info': null,
+              'image': null,
+              'score': 45,
+            },
+          ],
+          'errors': <Object>[],
+          'any_source': true,
+        });
+      case ('GET', '/music/albums/1/match/musicbrainz/mb1'):
+        json({
+          'source': 'musicbrainz',
+          'id': 'mb1',
+          'title': 'Blaue Stunde',
+          'artist': 'Vektor 84',
+          'year': 2024,
+          'genres': ['Synthwave'],
+          'label': 'Nachtlabel',
+          'cover': null,
+          'tracks': [
+            {
+              'disc': 1,
+              'number': 1,
+              'title': 'Spiegelsee',
+              'duration_s': 239.0,
+            },
+            {'disc': 1, 'number': 2, 'title': 'Neonfluss', 'duration_s': 252.0},
+          ],
+        });
+      case ('POST', '/music/albums/1/match'):
+        r.response.statusCode = 204;
+      case ('GET', '/music/artist'):
+        json({
+          'name': 'Vektor 84',
+          'info': {
+            'country': 'Deutschland',
+            'genre': 'Synthwave',
+            'formed': 2019,
+            'bio': 'Synthwave aus dem Norden.',
+            'bio_source': 'TheAudioDB',
+            'has_photo': false,
+            'has_backdrop': false,
+            'has_logo': false,
+          },
+          'albums': [_album],
+        });
+      case ('GET', '/tracks/11/lyrics'):
+        json({
+          'text': '[00:00.00]Aus dem Netz\n[09:00.00]Viel später',
+          'synced': true,
+          'source': 'lrclib',
         });
       case ('POST', '/tracks/11/ticket') || ('POST', '/tracks/12/ticket'):
         json({'ticket': 'karte', 'expires_in': 100});
@@ -883,15 +985,20 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('https://img/a.jpg')));
     await settle(tester);
-    // Niedriges Browserfenster: die rechte Spalte scrollt bis zum Knopf
+    // Niedriges, schmales Fenster (iPad hochkant, kleiner Browser): Die Knöpfe bleiben
+    // ohne Scrollen sichtbar, die Quellen rutschen unter die Filter
     final size = tester.view.physicalSize;
-    tester.view.physicalSize = Size(
-      size.width,
-      560 * tester.view.devicePixelRatio,
+    final ratio = tester.view.devicePixelRatio;
+    tester.view.physicalSize = Size(1000 * ratio, 560 * ratio);
+    await settle(tester);
+    expect(
+      tester.getTopLeft(find.text('Quellen: TMDB, TheTVDB, fanart.tv')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Ohne Schrift  1')).dy),
     );
-    await settle(tester);
-    await tester.ensureVisible(find.text('Cover übernehmen'));
-    await settle(tester);
+    expect(
+      tester.getBottomLeft(find.text('Cover übernehmen')).dy,
+      lessThan(560),
+    );
     await tester.tap(find.text('Cover übernehmen'));
     await settle(tester);
     await settle(tester);
@@ -1141,7 +1248,11 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Blaue Stunde, Vektor 84').first);
       await settle(tester);
       await settle(tester);
-      expect(find.text('Vektor 84 · 2024 · 2 Stücke'), findsOneWidget);
+      expect(find.text('Vektor 84'), findsWidgets);
+      expect(
+        find.textContaining('2024 · 2 Stücke', findRichText: true),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Spiegelsee'));
       await settle(tester);
       // Mit Karte, nie mit dem Zugriffstoken
@@ -1235,6 +1346,133 @@ void main() {
     });
   }
 
+  appTest('Musik: Album abgleichen, Künstlerseite, Songtext von LRCLIB', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.text('Musik').first);
+    await settle(tester);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Blaue Stunde, Vektor 84').first);
+    await settle(tester);
+    await settle(tester);
+    await tester.tap(find.text('Album abgleichen'));
+    await settle(tester);
+    await settle(tester);
+    // Der sichere Treffer ist gewählt; was schon stimmt, ist nicht angehakt
+    expect(find.text('100'), findsOneWidget);
+    expect(find.text('Titelliste'), findsOneWidget);
+    expect(find.text('2 Stücke mit Namen und Reihenfolge'), findsOneWidget);
+    await tester.tap(find.textContaining('übernehmen'));
+    await settle(tester);
+    await settle(tester);
+    final sent = server.body('POST', '/music/albums/1/match')! as Map;
+    expect(sent['source'], 'musicbrainz');
+    expect((sent['fields'] as List).toSet(), {
+      'genre',
+      'label',
+      'tracks',
+      'artist_info',
+    });
+    expect(find.text('Album abgleichen'), findsOneWidget, reason: 'zu');
+
+    // Ein Tipp auf den Künstler öffnet seine Seite
+    await tester.tap(find.text('Vektor 84').first);
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Über Vektor 84'), findsOneWidget);
+    expect(find.text('Synthwave aus dem Norden.'), findsOneWidget);
+    expect(find.text('Foto und Biografie: TheAudioDB'), findsOneWidget);
+    expect(find.text('Alben bei dir'), findsOneWidget);
+    await tester.tap(find.byTooltip('Zurück').first);
+    await settle(tester);
+
+    // Songtext: woher er kommt, die aktuelle Zeile zuerst
+    await tester.tap(find.text('Spiegelsee'));
+    await settle(tester);
+    // Im Querformat öffnet die Leiste „Jetzt läuft“; der Songtext steht dann rechts
+    await tester.tap(find.byType(MiniPlayer));
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Songtext').first);
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('zeitgenau · LRCLIB'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Als Nächstes'), findsOneWidget);
+    expect(find.text('Aus dem Netz'), findsOneWidget);
+    expect(
+      find.text('Tippen auf eine Zeile springt an die Stelle.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+    // Aufräumen für die folgenden Tests: Blatt zu, Musik aus
+    await tester.tap(find.bySemanticsLabel('Schließen').last);
+    await settle(tester);
+    await tester.runAsync(MusicPlayer.instance.stop);
+    await settle(tester);
+  });
+
+  appTest('Metadaten-Dateien: Bilder-Schalter, Bibliothek aufräumen', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Metadaten-Dateien'));
+    await settle(tester);
+    expect(
+      find.text(
+        'Bereits vorhandene Bilder werden überschrieben oder gelöscht.',
+      ),
+      findsOneWidget,
+    );
+    // Einschalten fragt mit den Zahlen nach; Abbrechen lässt ihn aus
+    await tester.tap(find.byType(Switch).first);
+    await settle(tester);
+    expect(find.text('Bilder in die Medienordner schreiben?'), findsOneWidget);
+    expect(find.text('1730'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+    expect(server.sent.where((s) => s.$2 == '/settings/media-images'), isEmpty);
+    await tester.tap(find.byType(Switch).first);
+    await settle(tester);
+    await tester.tap(find.text('Einschalten und schreiben'));
+    await settle(tester);
+    expect(server.body('PUT', '/settings/media-images'), {'enabled': true});
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+
+    // Aufräumen: nichts vorab angehakt, zwei Bestätigungen
+    await tester.tap(find.text('Bibliothek aufräumen'));
+    await settle(tester);
+    expect(find.text('Textdateien (.txt)'), findsOneWidget);
+    expect(find.textContaining('Webseiten'), findsNothing, reason: 'leer');
+    expect(find.text('Nichts angehakt'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Textdateien (.txt)').first);
+    await settle(tester);
+    expect(find.text('1 Art angehakt'), findsOneWidget);
+    await tester.tap(find.textContaining('2 Dateien löschen'));
+    await settle(tester);
+    expect(find.text('Schritt 1 von 2'), findsOneWidget);
+    await tester.tap(find.text('Entfernen'));
+    await settle(tester);
+    expect(find.text('Schritt 2 von 2'), findsOneWidget);
+    final delete = find.widgetWithText(FilledButton, 'Endgültig löschen');
+    expect(tester.widget<FilledButton>(delete).onPressed, isNull);
+    await tester.enterText(find.byType(TextField).last, 'LÖSCHEN');
+    await settle(tester);
+    await tester.tap(delete);
+    await settle(tester);
+    expect(server.body('POST', '/maintenance/cleanup'), {
+      'kinds': ['text'],
+      'confirm': 'LÖSCHEN',
+    });
+    expect(find.textContaining('2 Dateien gelöscht'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // Die Verbindung zum nachgebauten Server schließt erst nach ein paar Sekunden
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   appTest('Musik beenden: X an der Leiste', (tester) async {
     final controls = MusicControls.following(MusicPlayer.instance);
     addTearDown(controls.detach);
@@ -1326,7 +1564,10 @@ void main() {
       findsNWidgets(2),
       reason: 'TMDB und der mitgelieferte von TheTVDB',
     );
-    expect(find.text('Kein Schlüssel'), findsOneWidget);
+    // OMDb und fanart.tv
+    expect(find.text('Kein Schlüssel'), findsNWidgets(2));
+    // MusicBrainz, TheAudioDB und LRCLIB brauchen keinen
+    expect(find.text('Eingeschaltet, ohne Schlüssel'), findsNWidgets(3));
     // Die Felder sind leer: Der Server gibt keinen Schlüssel heraus
     final fields = tester.widgetList<TextField>(find.byType(TextField));
     expect(
@@ -1339,13 +1580,19 @@ void main() {
     await settle(tester);
     // Nur das ausgefüllte Feld geht mit
     expect(server.body('PUT', '/settings/metadata'), {'omdb_key': 'omdb-neu'});
-    expect(find.text('Kein Schlüssel'), findsNothing);
+    expect(find.text('Kein Schlüssel'), findsOneWidget, reason: 'fanart.tv');
+    // Die Quellen ohne Schlüssel lassen sich ausschalten
+    await tester.ensureVisible(find.byType(Switch).last);
+    await tester.tap(find.byType(Switch).last);
+    await settle(tester);
+    expect(server.body('PUT', '/settings/metadata'), {'lrclib': false});
     // Lehnt eine Quelle den Schlüssel ab, steht dort ein rotes X statt des Hakens
     await tester.tap(find.text('Verbindung prüfen'));
     await settle(tester);
     expect(find.text('Die Quelle lehnt den Schlüssel ab.'), findsOneWidget);
     expect(find.byIcon(Icons.cancel), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+    // TMDB, TheTVDB und die drei Musik-Quellen
+    expect(find.byIcon(Icons.check_circle), findsNWidgets(5));
 
     await tester.ensureVisible(find.text('Laufende Aufgaben'));
     await settle(tester);

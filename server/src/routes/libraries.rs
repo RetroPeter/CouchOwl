@@ -23,6 +23,9 @@ pub struct Library {
     show_poster: bool,
     /// Filme mit mehr als einer Datei (Fassungen); erklärt, warum es mehr Dateien als Titel gibt
     multi_file: i64,
+    /// Nur solange sie wartet: die Bibliothek, die gerade einliest
+    #[serde(skip_serializing_if = "Option::is_none")]
+    waiting_for: Option<String>,
 }
 
 type Row = (i64, String, String, String, String, bool, i64, i64);
@@ -34,7 +37,11 @@ const SELECT: &str = "SELECT l.id, l.name, l.kind, l.path, l.scan, l.show_poster
         AND t.missing_since IS NULL AND (SELECT COUNT(*) FROM files f WHERE f.title_id = t.id) > 1)
     FROM libraries l";
 
-fn library((id, name, kind, path, scan, show_poster, titles, multi_file): Row) -> Library {
+fn library(
+    state: &AppState,
+    (id, name, kind, path, scan, show_poster, titles, multi_file): Row,
+) -> Library {
+    let scan: ScanReport = serde_json::from_str(&scan).unwrap_or_default();
     Library {
         id,
         name,
@@ -43,7 +50,11 @@ fn library((id, name, kind, path, scan, show_poster, titles, multi_file): Row) -
         titles,
         show_poster,
         multi_file,
-        scan: serde_json::from_str(&scan).unwrap_or_default(),
+        waiting_for: scan
+            .waiting
+            .then(|| library::scanning_name(state))
+            .flatten(),
+        scan,
     }
 }
 
@@ -57,7 +68,7 @@ pub async fn list(
     )))
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(rows.into_iter().map(library).collect()))
+    Ok(Json(rows.into_iter().map(|r| library(&state, r)).collect()))
 }
 
 #[derive(Deserialize)]
@@ -122,7 +133,8 @@ async fn load(state: &AppState, id: i64) -> ApiResult<Library> {
         .bind(id)
         .fetch_optional(&state.db)
         .await?;
-    row.map(library).ok_or(ApiError::not_found("not_found"))
+    row.map(|r| library(state, r))
+        .ok_or(ApiError::not_found("not_found"))
 }
 
 /// Was das letzte Einlesen übergangen hat, mit Grund
@@ -211,6 +223,8 @@ pub async fn delete(
     if deleted == 0 {
         return Err(ApiError::not_found("not_found"));
     }
+    // Ein laufendes Einlesen hielte sonst die Reihe für alle anderen besetzt
+    library::stop(&state, id);
     Ok(StatusCode::NO_CONTENT)
 }
 

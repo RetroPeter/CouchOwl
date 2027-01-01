@@ -6,9 +6,9 @@ use crate::routes::playback::{self, Target};
 use crate::routes::titles::serve;
 use crate::state::AppState;
 use axum::Json;
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::response::Response;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Album {
@@ -22,9 +22,16 @@ pub struct Album {
     added_at: i64,
 }
 
-const ALBUM: &str = "SELECT a.id, a.name, a.artist, a.year, (a.cover IS NOT NULL OR a.cover_dl IS NOT NULL) AS has_cover,
+/// Was aus dem Netz übernommen wurde, geht vor dem aus den Dateien
+const ALBUM: &str = "SELECT a.id, COALESCE(a.name_web, a.name) AS name,
+    COALESCE(a.artist_web, a.artist) AS artist, COALESCE(a.year_web, a.year) AS year,
+    (a.cover IS NOT NULL OR a.cover_dl IS NOT NULL OR a.cover_web IS NOT NULL) AS has_cover,
     (SELECT COUNT(*) FROM tracks t WHERE t.album_id = a.id) AS tracks, a.added_at
     FROM albums a";
+/// Bibliothek und Cover eines Albums: aus dem Netz, sonst im Ordner, sonst aus dem Stück
+pub const COVER: &str = "SELECT l.path,
+    CASE WHEN a.cover_web IS NULL THEN a.cover END, COALESCE(a.cover_web, a.cover_dl)
+    FROM albums a JOIN libraries l ON l.id = a.library_id";
 
 pub async fn albums(
     State(state): State<AppState>,
@@ -32,7 +39,7 @@ pub async fn albums(
 ) -> ApiResult<Json<Vec<Album>>> {
     Ok(Json(
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "{ALBUM} WHERE {} ORDER BY a.artist COLLATE NOCASE, a.year, a.name COLLATE NOCASE",
+            "{ALBUM} WHERE {} ORDER BY artist COLLATE NOCASE, year, name COLLATE NOCASE",
             user.sees_library("a.library_id")
         )))
         .fetch_all(&state.db)
@@ -57,6 +64,14 @@ pub struct Track {
 pub struct AlbumDetail {
     #[serde(flatten)]
     album: Album,
+    genre: Option<String>,
+    label: Option<String>,
+    /// Nummer bei MusicBrainz (aus den Tags oder vom Abgleich)
+    mbid: Option<String>,
+    matched_at: Option<i64>,
+    /// Wo das Album liegt, ab der Bibliothek (nur für den Verwalter)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
     tracks_list: Vec<Track>,
 }
 
@@ -81,7 +96,41 @@ pub async fn album(
     .bind(id)
     .fetch_all(&state.db)
     .await?;
-    Ok(Json(AlbumDetail { album, tracks_list }))
+    #[derive(sqlx::FromRow)]
+    struct More {
+        genre: Option<String>,
+        label: Option<String>,
+        mbid: Option<String>,
+        matched_at: Option<i64>,
+        first: Option<String>,
+    }
+    let More {
+        genre,
+        label,
+        mbid,
+        matched_at,
+        first,
+    } = sqlx::query_as(
+        "SELECT genre, label, mbid, matched_at,
+                (SELECT MIN(path) FROM tracks WHERE album_id = albums.id) AS first
+         FROM albums WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await?;
+    let folder = first.filter(|_| user.is_admin).map(|p| {
+        p.rsplit_once('/')
+            .map_or(String::new(), |(dir, _)| dir.to_owned())
+    });
+    Ok(Json(AlbumDetail {
+        album,
+        genre,
+        label,
+        mbid,
+        matched_at,
+        folder,
+        tracks_list,
+    }))
 }
 
 pub async fn cover(
@@ -92,15 +141,14 @@ pub async fn cover(
 ) -> ApiResult<Response> {
     let found: Option<(String, Option<String>, Option<String>)> =
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT l.path, a.cover, a.cover_dl FROM albums a JOIN libraries l ON l.id = a.library_id
-             WHERE a.id = ? AND {}",
+            "{COVER} WHERE a.id = ? AND {}",
             user.sees_library("a.library_id")
         )))
-    .bind(id)
-    .fetch_optional(&state.db)
-    .await?;
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
     match found {
-        // Kein Bild im Ordner: das aus dem Musikstück gelesene
+        // Aus dem Netz, oder kein Bild im Ordner: das abgelegte
         Some((_, None, Some(stored))) => {
             super::metadata::serve_stored(&state, &stored, req, "private, no-cache").await
         }
@@ -118,24 +166,32 @@ const MAX_LRC: u64 = 256 * 1024;
 pub struct Lyrics {
     /// `null`: keiner gefunden
     text: Option<String>,
-    /// Mit Zeitmarken „[01:23.45]“ je Zeile (aus einer `.lrc`-Datei)
+    /// Mit Zeitmarken „[01:23.45]“ je Zeile
     synced: bool,
+    /// `file` (`.lrc` daneben), `tags` oder `lrclib`; ohne Text `null`
+    source: Option<&'static str>,
 }
 
-/// Liedtext eines Stücks: aus einer `.lrc`-Datei gleichen Namens daneben, sonst aus den Tags.
+/// Liedtext eines Stücks: aus einer `.lrc`-Datei gleichen Namens daneben, sonst aus den
+/// Tags, sonst von LRCLIB.
 pub async fn lyrics(
     State(state): State<AppState>,
-    _: CurrentUser,
+    user: CurrentUser,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Lyrics>> {
-    let (library, path): (String, String) = sqlx::query_as(
-        "SELECT l.path, t.path FROM tracks t JOIN libraries l ON l.id = t.library_id
-         WHERE t.id = ?",
-    )
-    .bind(id)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::not_found("not_found"))?;
+    type Row = (String, String, String, String, String, Option<f64>);
+    let (library, path, title, artist, album, duration_s): Row =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT l.path, t.path, t.title, t.artist, COALESCE(a.name_web, a.name), t.duration_s
+             FROM tracks t JOIN libraries l ON l.id = t.library_id
+             JOIN albums a ON a.id = t.album_id
+             WHERE t.id = ? AND {}",
+            user.sees_library("t.library_id")
+        )))
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(ApiError::not_found("not_found"))?;
     let file = state.cfg.media_dir.join(library).join(path);
     let lrc = file.with_extension("lrc");
     let from_file = match tokio::fs::metadata(&lrc).await {
@@ -145,10 +201,23 @@ pub async fn lyrics(
             .filter(|t| !t.trim().is_empty()),
         _ => None,
     };
-    let text = match from_file {
-        Some(text) => Some(text),
-        None => crate::probe::lyrics(&file).await,
+    let (mut text, mut source) = match from_file {
+        Some(text) => (Some(text), Some("file")),
+        None => {
+            let tags = crate::probe::lyrics(&file).await;
+            let source = tags.as_ref().map(|_| "tags");
+            (tags, source)
+        }
     };
+    if text.is_none() && crate::meta::Keys::load(&state.db).await?.lrclib() {
+        // Nicht erreichbar oder nichts gefunden: dann eben kein Text
+        if let Ok(found) =
+            crate::meta::lrclib::find(&state, &artist, &title, &album, duration_s).await
+        {
+            text = Some(found.text);
+            source = Some("lrclib");
+        }
+    }
     // Zeitmarken stehen am Zeilenanfang: „[mm:ss“
     let synced = text.as_deref().is_some_and(|t| {
         t.lines().any(|l| {
@@ -160,7 +229,125 @@ pub async fn lyrics(
                 && b[3] == b':'
         })
     });
-    Ok(Json(Lyrics { text, synced }))
+    Ok(Json(Lyrics {
+        text,
+        synced,
+        source,
+    }))
+}
+
+#[derive(Deserialize)]
+pub struct ArtistQuery {
+    name: String,
+}
+
+#[derive(Deserialize)]
+pub struct ArtistImageQuery {
+    name: String,
+    kind: ArtistImage,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub enum ArtistImage {
+    Photo,
+    Backdrop,
+    Logo,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct ArtistInfo {
+    country: Option<String>,
+    genre: Option<String>,
+    formed: Option<i64>,
+    bio: Option<String>,
+    /// „TheAudioDB · fanart.tv“
+    bio_source: Option<String>,
+    has_photo: bool,
+    has_backdrop: bool,
+    has_logo: bool,
+}
+
+#[derive(Serialize)]
+pub struct Artist {
+    name: String,
+    /// `null`: noch nichts aus dem Netz
+    info: Option<ArtistInfo>,
+    albums: Vec<Album>,
+}
+
+fn artist_name(name: &str) -> ApiResult<&str> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 300 {
+        return Err(ApiError::bad_request("invalid_name"));
+    }
+    Ok(name)
+}
+
+/// Die Alben eines Künstlers, wie die App ihn nennt
+async fn artist_albums(state: &AppState, user: &CurrentUser, name: &str) -> ApiResult<Vec<Album>> {
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{ALBUM} WHERE COALESCE(a.artist_web, a.artist) = ? COLLATE NOCASE AND {}
+         ORDER BY year DESC, name COLLATE NOCASE",
+        user.sees_library("a.library_id")
+    )))
+    .bind(name)
+    .fetch_all(&state.db)
+    .await?)
+}
+
+/// Seite eines Künstlers: Foto, Biografie und seine Alben. Ohne sichtbares Album gibt es
+/// ihn nicht.
+pub async fn artist(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Query(q): Query<ArtistQuery>,
+) -> ApiResult<Json<Artist>> {
+    let name = artist_name(&q.name)?;
+    let albums = artist_albums(&state, &user, name).await?;
+    if albums.is_empty() {
+        return Err(ApiError::not_found("not_found"));
+    }
+    let info = sqlx::query_as(
+        "SELECT country, genre, formed, bio, bio_source, photo_dl IS NOT NULL AS has_photo,
+                backdrop_dl IS NOT NULL AS has_backdrop, logo_dl IS NOT NULL AS has_logo
+         FROM artists WHERE name = ?",
+    )
+    .bind(name)
+    .fetch_optional(&state.db)
+    .await?;
+    Ok(Json(Artist {
+        name: albums[0].artist.clone(),
+        info,
+        albums,
+    }))
+}
+
+pub async fn artist_image(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Query(q): Query<ArtistImageQuery>,
+    req: Request,
+) -> ApiResult<Response> {
+    let name = artist_name(&q.name)?;
+    if artist_albums(&state, &user, name).await?.is_empty() {
+        return Err(ApiError::not_found("not_found"));
+    }
+    // Der Spaltenname stammt aus dieser festen Liste
+    let column = match q.kind {
+        ArtistImage::Photo => "photo_dl",
+        ArtistImage::Backdrop => "backdrop_dl",
+        ArtistImage::Logo => "logo_dl",
+    };
+    let stored: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT {column} FROM artists WHERE name = ?"
+    )))
+    .bind(name)
+    .fetch_optional(&state.db)
+    .await?
+    .flatten();
+    let stored = stored.ok_or(ApiError::not_found("not_found"))?;
+    super::metadata::serve_stored(&state, &stored, req, "private, no-cache").await
 }
 
 /// Das Stück selbst, unverändert. Zugang mit Anmeldung oder Karte, wie bei Filmen.

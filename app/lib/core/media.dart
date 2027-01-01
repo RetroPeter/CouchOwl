@@ -22,6 +22,7 @@ class Library {
       titles = j['titles'] as int,
       showPoster = j['show_poster'] as bool? ?? true,
       multiFile = j['multi_file'] as int? ?? 0,
+      waitingFor = j['waiting_for'] as String?,
       scan = ScanReport.fromJson(j['scan'] as Json);
 
   final int id;
@@ -39,6 +40,9 @@ class Library {
 
   /// Filme mit mehr als einer Datei
   final int multiFile;
+
+  /// Solange sie wartet: die Bibliothek, die gerade einliest
+  final String? waitingFor;
   final ScanReport scan;
 }
 

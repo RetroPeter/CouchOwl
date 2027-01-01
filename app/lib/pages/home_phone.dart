@@ -26,11 +26,11 @@ class BottomNav extends StatelessWidget {
     final l = context.l;
     final skin = context.skin;
     final items = [
-      (l.navForYou, Icons.home_outlined, true),
-      (l.kindMovies, Icons.movie_outlined, true),
-      (l.kindShows, Icons.tv, true),
-      (l.navMusic, Icons.music_note_outlined, true),
-      (l.navSearch, Icons.search, true),
+      (l.navForYou, Icons.home_outlined),
+      (l.kindMovies, Icons.movie_outlined),
+      (l.kindShows, Icons.tv),
+      (l.navMusic, Icons.music_note_outlined),
+      (l.navSearch, Icons.search),
     ];
     return DecoratedBox(
       decoration: const ShapeDecoration(
@@ -53,7 +53,7 @@ class BottomNav extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (final (i, (label, icon, works)) in items.indexed)
+              for (final (i, (label, icon)) in items.indexed)
                 if (i == selected)
                   Semantics(
                     selected: true,
@@ -82,7 +82,7 @@ class BottomNav extends StatelessWidget {
                       ),
                     ),
                   )
-                else if (works)
+                else
                   Semantics(
                     button: true,
                     label: label,
@@ -94,14 +94,6 @@ class BottomNav extends StatelessWidget {
                         height: 52,
                         child: Icon(icon, size: 22, color: skin.muted),
                       ),
-                    ),
-                  )
-                else
-                  NotYet(
-                    child: SizedBox(
-                      width: 50,
-                      height: 52,
-                      child: Icon(icon, size: 22, color: skin.muted),
                     ),
                   ),
             ],
