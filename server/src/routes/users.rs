@@ -267,14 +267,7 @@ pub async fn put_defaults(
         return Err(ApiError::bad_request("invalid_setting"));
     }
     let value = serde_json::to_string(&new).map_err(|_| ApiError::INTERNAL)?;
-    sqlx::query(
-        "INSERT INTO settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .bind(DEFAULTS_KEY)
-    .bind(value)
-    .execute(&state.db)
-    .await?;
+    super::system::set_setting(&state.db, DEFAULTS_KEY, &value).await?;
     Ok(Json(new))
 }
 
@@ -426,15 +419,22 @@ pub async fn get_preferences(
     ))
 }
 
+/// Einstellungen als Text: ein JSON-Objekt, nicht größer als erlaubt
+fn preferences_text(value: &serde_json::Value) -> ApiResult<String> {
+    let raw = value.to_string();
+    if value.is_object() && raw.len() <= MAX_PREFERENCES_BYTES {
+        Ok(raw)
+    } else {
+        Err(ApiError::bad_request("invalid_preferences"))
+    }
+}
+
 pub async fn put_preferences(
     State(state): State<AppState>,
     user: CurrentUser,
     Json(value): Json<serde_json::Value>,
 ) -> ApiResult<StatusCode> {
-    let raw = value.to_string();
-    if !value.is_object() || raw.len() > MAX_PREFERENCES_BYTES {
-        return Err(ApiError::bad_request("invalid_preferences"));
-    }
+    let raw = preferences_text(&value)?;
     sqlx::query("INSERT INTO user_preferences (user_id, data) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data")
         .bind(user.id)
         .bind(raw)
@@ -450,10 +450,7 @@ pub async fn patch_preferences(
     user: CurrentUser,
     Json(value): Json<serde_json::Value>,
 ) -> ApiResult<StatusCode> {
-    let raw = value.to_string();
-    if !value.is_object() || raw.len() > MAX_PREFERENCES_BYTES {
-        return Err(ApiError::bad_request("invalid_preferences"));
-    }
+    let raw = preferences_text(&value)?;
     let mut tx = state.db.begin().await?;
     let merged: String = sqlx::query_scalar(
         "INSERT INTO user_preferences (user_id, data) VALUES (?, json_patch('{}', ?))

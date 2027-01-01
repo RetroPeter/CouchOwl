@@ -30,21 +30,37 @@ const UNAVAILABLE: ApiError =
 const BUSY: ApiError = ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "transcode_busy");
 const FAILED: ApiError = ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, "transcode_failed");
 
-pub async fn stream(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Query(plan): Query<Plan>,
-    mut parts: Parts,
-) -> ApiResult<Response> {
-    super::playback::authorize(&state, &mut parts, Target::File(id)).await?;
-    let (library, path, probe): (String, String, Option<String>) = sqlx::query_as(
+/// Prüft die Karte für die Datei und holt Bibliothek, Pfad und Messwerte
+async fn file_of(
+    state: &AppState,
+    parts: &mut Parts,
+    id: i64,
+) -> ApiResult<(String, String, Option<String>)> {
+    super::playback::authorize(state, parts, Target::File(id)).await?;
+    sqlx::query_as(
         "SELECT l.path, f.path, f.probe FROM files f JOIN libraries l ON l.id = f.library_id
          WHERE f.id = ?",
     )
     .bind(id)
     .fetch_optional(&state.db)
     .await?
-    .ok_or(ApiError::not_found("not_found"))?;
+    .ok_or(ApiError::not_found("not_found"))
+}
+
+/// Die Messwerte einer Datei; ohne sie lässt sich nichts umwandeln
+fn probed(probe: Option<String>) -> ApiResult<MediaInfo> {
+    probe
+        .and_then(|p| serde_json::from_str(&p).ok())
+        .ok_or(ApiError::new(StatusCode::CONFLICT, "not_probed"))
+}
+
+pub async fn stream(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Query(plan): Query<Plan>,
+    mut parts: Parts,
+) -> ApiResult<Response> {
+    let (library, path, probe) = file_of(&state, &mut parts, id).await?;
     let summary = plan.summary();
     // Jede Ablehnung kommt ins Protokoll; der Player zeigt nur, dass es nicht ging
     let refuse = |why: &str, error: ApiError| {
@@ -181,18 +197,8 @@ pub async fn subtitle(
     Path((id, n)): Path<(i64, usize)>,
     mut parts: Parts,
 ) -> ApiResult<Response> {
-    super::playback::authorize(&state, &mut parts, Target::File(id)).await?;
-    let (library, path, probe): (String, String, Option<String>) = sqlx::query_as(
-        "SELECT l.path, f.path, f.probe FROM files f JOIN libraries l ON l.id = f.library_id
-         WHERE f.id = ?",
-    )
-    .bind(id)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::not_found("not_found"))?;
-    let info = probe
-        .and_then(|p| serde_json::from_str::<MediaInfo>(&p).ok())
-        .ok_or(ApiError::new(StatusCode::CONFLICT, "not_probed"))?;
+    let (library, path, probe) = file_of(&state, &mut parts, id).await?;
+    let info = probed(probe)?;
     if state.transcoder.encoder.is_none() {
         return Err(UNAVAILABLE);
     }
@@ -256,18 +262,8 @@ pub async fn subtitle_file(
     Path((id, n, name)): Path<(i64, usize, String)>,
     mut parts: Parts,
 ) -> ApiResult<Response> {
-    super::playback::authorize(&state, &mut parts, Target::File(id)).await?;
-    let (library, path, probe): (String, String, Option<String>) = sqlx::query_as(
-        "SELECT l.path, f.path, f.probe FROM files f JOIN libraries l ON l.id = f.library_id
-         WHERE f.id = ?",
-    )
-    .bind(id)
-    .fetch_optional(&state.db)
-    .await?
-    .ok_or(ApiError::not_found("not_found"))?;
-    let info = probe
-        .and_then(|p| serde_json::from_str::<MediaInfo>(&p).ok())
-        .ok_or(ApiError::new(StatusCode::CONFLICT, "not_probed"))?;
+    let (library, path, probe) = file_of(&state, &mut parts, id).await?;
+    let info = probed(probe)?;
     let file = state.cfg.media_dir.join(library).join(path);
     let sub = external(&file, &info, n).await?;
     if !sub.image() {

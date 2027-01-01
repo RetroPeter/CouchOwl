@@ -87,15 +87,6 @@ class LEn extends L {
   }
 
   @override
-  String homeGreeting(String name) {
-    return 'Hello $name';
-  }
-
-  @override
-  String get homeEmpty =>
-      'You are connected. Movies, shows and music follow with the next stages.';
-
-  @override
   String get roleAdmin => 'Administrator';
 
   @override
@@ -902,7 +893,7 @@ class LEn extends L {
 
   @override
   String get logoHint =>
-      'Checkered means transparent. A “logo.png” or “clearlogo.png” in the title\'s folder (as with Jellyfin) is read when scanning and comes before a downloaded logo. One picked here comes before both.';
+      'Checkered means transparent. A “logo.png” or “clearlogo.png” in the title\'s folder (as with other providers) is read when scanning and comes before a downloaded logo. One picked here comes before both.';
 
   @override
   String get picturesApplyLogo => 'Use logo';
@@ -1045,7 +1036,7 @@ class LEn extends L {
 
   @override
   String get autoProtection =>
-      'Only empty fields are filled. What comes from Jellyfin\'s NFO stays. Fields changed by hand or locked are never touched. A title that was matched before is not matched again.';
+      'Only empty fields are filled. What comes from another provider\'s NFO stays. Fields changed by hand or locked are never touched. A title that was matched before is not matched again.';
 
   @override
   String get reviewTitle => 'Review matches';
@@ -1081,6 +1072,9 @@ class LEn extends L {
 
   @override
   String get reviewReasonBelowMin => 'Below the minimum score';
+
+  @override
+  String get reviewReasonPart => 'Only the title after the dash matches';
 
   @override
   String get reviewReasonNone => 'No match at TMDB and TVDB';
@@ -1861,19 +1855,10 @@ class LEn extends L {
   }
 
   @override
-  String get titleFiles => 'Files';
-
-  @override
-  String get mediaUnknown => 'Technical details not read yet';
-
-  @override
   String get mediaAudio => 'Audio';
 
   @override
   String get mediaSubtitles => 'Subtitles';
-
-  @override
-  String get mediaNone => 'none';
 
   @override
   String get err_invalid_path =>
@@ -1915,12 +1900,6 @@ class LEn extends L {
 
   @override
   String get edit => 'Edit';
-
-  @override
-  String get musicMatching => 'Music to match';
-
-  @override
-  String get musicMatchingSub => 'from your collection';
 
   @override
   String get tagNew => 'New';
@@ -2208,9 +2187,6 @@ class LEn extends L {
   String get pause => 'Pause';
 
   @override
-  String get audioAndSubs => 'Audio and subtitles';
-
-  @override
   String get lockScreen => 'Lock screen';
 
   @override
@@ -2342,8 +2318,7 @@ class LEn extends L {
       'No key for any source has been entered yet. Add one under Settings › Metadata sources.';
 
   @override
-  String get matchNoHits =>
-      'No results. Try without the year or with the original title.';
+  String get matchNoHits => 'No results. Try the original title or a number.';
 
   @override
   String get matchExact => 'Title + year match';
@@ -2658,9 +2633,6 @@ class LEn extends L {
   String get homeIntro => 'Which rows “For you” shows.';
 
   @override
-  String get homeContinueHint => 'Movies and episodes you started.';
-
-  @override
   String get homeMusicHint => 'The newest albums, once there is music.';
 
   @override
@@ -2750,7 +2722,7 @@ class LEn extends L {
 
   @override
   String get nfoCleanHint =>
-      'Removes the Jellyfin NFO for titles that already have their own metadata file. You see the list first.';
+      'Removes other providers\' NFO for titles that already have their own metadata file. You see the list first.';
 
   @override
   String get nfoPreview => 'Preview';
@@ -2826,6 +2798,29 @@ class LEn extends L {
   }
 
   @override
+  String get taskRatings => 'Update ratings';
+
+  @override
+  String get taskRatingsInfo =>
+      'Fetches the ratings again for every title with a number: TMDB, plus IMDb, Rotten Tomatoes and Metacritic through OMDb. Titles without those values come first. OMDb\'s free key covers 1,000 requests a day. At the limit the task stops and continues by itself every night until all titles are done.';
+
+  @override
+  String taskRatingsPaused(int done, int total) {
+    return 'OMDb\'s daily limit reached: $done of $total. Continues next night.';
+  }
+
+  @override
+  String taskNoRatings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ratings are missing for $count titles, OMDb did not answer',
+      one: 'Ratings are missing for 1 title, OMDb did not answer',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get backupIntro =>
       'Copies of the database in the “backups” folder next to the database. One is made every day, the last ten are kept.';
 
@@ -2847,7 +2842,7 @@ class LEn extends L {
 
   @override
   String get err_rate_limited =>
-      'The source is throttling: too many requests. Try again later.';
+      'The source accepts no more requests right now: limit reached (1,000 a day at OMDb). Try again later.';
 
   @override
   String get err_source_unreachable => 'The source does not respond.';
@@ -3073,9 +3068,6 @@ class LEn extends L {
   @override
   String get playerConvertStopped =>
       'The server stopped the conversion. Choose the quality \"Original\", or try again.';
-
-  @override
-  String get playerConvertedShort => 'converted';
 
   @override
   String get playerQualityDirect => 'played directly';

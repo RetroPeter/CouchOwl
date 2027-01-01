@@ -271,21 +271,7 @@ class _AlbumMatchDialogState extends State<AlbumMatchDialog> {
     final hits = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _query,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _guard(_search),
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search, size: 20),
-            isDense: true,
-            filled: true,
-            fillColor: skin.text.withValues(alpha: .07),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(22),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
+        MatchSearchField(_query, onSearch: () => _guard(_search)),
         const SizedBox(height: 10),
         for (final error in _errors)
           Padding(
@@ -389,57 +375,16 @@ class _AlbumMatchDialogState extends State<AlbumMatchDialog> {
       ),
     );
 
-    return Dialog(
-      insetPadding: EdgeInsets.all(wide ? 40 : 10),
-      backgroundColor: skin.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1300, maxHeight: 820),
-        child: Column(
-          children: [
-            header,
-            if (_busy) const LinearProgressIndicator(minHeight: 2),
-            if (_error case final error?)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Text(
-                  errorText(context, error),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            Expanded(
-              child: wide
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 450,
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(18),
-                            child: hits,
-                          ),
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(6, 18, 24, 18),
-                            child: compare,
-                          ),
-                        ),
-                      ],
-                    )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [hits, const SizedBox(height: 18), compare],
-                      ),
-                    ),
-            ),
-            footer,
-          ],
-        ),
-      ),
+    return MatchFrame(
+      wide: wide,
+      busy: _busy,
+      error: _error,
+      maxHeight: 820,
+      hitsWidth: 450,
+      header: header,
+      hits: hits,
+      compare: compare,
+      footer: footer,
     );
   }
 }

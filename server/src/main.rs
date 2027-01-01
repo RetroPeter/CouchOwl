@@ -42,6 +42,7 @@ async fn main() {
 
     tokio::spawn(couchowl::routes::backups::daily(state.clone()));
     tokio::spawn(couchowl::segments::nightly(state.clone()));
+    tokio::spawn(couchowl::meta::ratings::nightly(state.clone()));
     let bind = state.cfg.bind.clone();
     let listener = match tokio::net::TcpListener::bind(&bind).await {
         Ok(l) => l,

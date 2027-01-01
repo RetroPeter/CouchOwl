@@ -21,7 +21,9 @@ pub const THUMBS: &str = "thumbs";
 pub const AUTO: &str = "auto_match";
 /// Bilder in die Medienordner schreiben (`media_images`); startet beim Einschalten
 pub const MEDIA_IMAGES: &str = "media_images";
-const ALL: [&str; 6] = [SCAN, AUTO, FILES, SEGMENTS, THUMBS, MEDIA_IMAGES];
+/// Bewertungen aller Titel neu holen (`meta::ratings`); läuft nachts weiter, bis alle durch sind
+pub const RATINGS: &str = "ratings";
+const ALL: [&str; 7] = [SCAN, AUTO, RATINGS, FILES, SEGMENTS, THUMBS, MEDIA_IMAGES];
 
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct TaskStatus {
@@ -32,6 +34,8 @@ pub struct TaskStatus {
     pub total: i64,
     /// Was nicht ging, z. B. Titel ohne Treffer oder nicht beschreibbare Ordner
     pub skipped: i64,
+    /// Beim Abgleich: übernommene Titel, denen OMDb keine Bewertungen geliefert hat
+    pub no_ratings: i64,
     pub error: Option<&'static str>,
 }
 
@@ -114,11 +118,12 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
         let error = match id {
             SCAN => scan_all(&state).await,
             AUTO => {
-                let films = crate::meta::auto::run(&state, |done, total, skipped| {
+                let films = crate::meta::auto::run(&state, |done, total, skipped, no_ratings| {
                     update(&state, AUTO, |s| {
                         s.done = done;
                         s.total = total;
                         s.skipped = skipped;
+                        s.no_ratings = no_ratings;
                     })
                 })
                 .await;
@@ -138,6 +143,15 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                 })
                 .await;
                 films.and(albums)
+            }
+            RATINGS => {
+                crate::meta::ratings::run(&state, |done, total| {
+                    update(&state, RATINGS, |s| {
+                        s.done = done;
+                        s.total = total;
+                    })
+                })
+                .await
             }
             SEGMENTS => crate::segments::run(&state, |done, total| {
                 update(&state, SEGMENTS, |s| {
@@ -241,13 +255,7 @@ pub async fn put_segment_schedule(
     if new.hour.is_some_and(|h| !(0..24).contains(&h)) {
         return Err(ApiError::bad_request("invalid_setting"));
     }
-    sqlx::query(
-        "INSERT INTO settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .bind(crate::segments::SCHEDULE_KEY)
-    .bind(new.hour.map_or_else(|| "off".to_owned(), |h| h.to_string()))
-    .execute(&state.db)
-    .await?;
+    let value = new.hour.map_or_else(|| "off".to_owned(), |h| h.to_string());
+    super::system::set_setting(&state.db, crate::segments::SCHEDULE_KEY, &value).await?;
     Ok(Json(new))
 }

@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.2.0). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.2.1). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -37,7 +37,7 @@
   nothing in your files. It also finds movies in collection folders ("X-Files Collection/…")
   and splits several movies in one folder. What it could not scan is listed with a reason
   (e.g. "Not readable – check read permissions").
-- **Reuses existing metadata:** the server reads the NFO files and images Jellyfin placed next to
+- **Reuses existing metadata:** the server reads the NFO files and images other programs placed next to
   the files (title, description, age rating, genres, poster, backdrop, episode images).
 - **Metadata from the internet:** matching against TMDB, TheTVDB and OMDb, images also from
   fanart.tv. You pick the result
@@ -50,6 +50,13 @@
   already matched stay untouched. Anything uncertain goes to "Review matches" with the best
   suggestion, as do titles without any details. There everything open can be matched one by
   one; the window shows the title's folder so wrong results stand out.
+- **Forgiving search:** missing punctuation, spaces in other places and a typo do not get in
+  the way. If the source finds nothing, the server tries other spellings. A year in brackets
+  after the title is sent separately. With a name before the title ("Name - Title"), a result
+  for the title alone only counts if the name fits the collection folder or the cast;
+  otherwise it stays a suggestion.
+- **Update ratings:** a task fetches the ratings again for all titles with a TMDB or IMDb
+  ID. If OMDb's daily quota is not enough, it continues by itself every night.
 - **Edit and lock:** change details by hand. A locked field is no longer changed by matching.
   A sort title (also `<sorttitle>` from the NFO) sets the order in the library, e.g.
   “American Pie 1”; without it, the name counts.
@@ -116,7 +123,7 @@
 - **Images:** cover, backdrop, logo and a cover per season from everything TMDB, TheTVDB and
   fanart.tv have, or your own file. The logo replaces the title text on the title page (can be turned
   off per account); `logo.png` or
-  `clearlogo.png` in the folder (as with Jellyfin) is read too.
+  `clearlogo.png` in the folder (as with other providers) is read too.
 - **Phone, tablet, browser:** separate layouts for phones, for tablets in portrait and for wide
   screens. The app keeps posters on the device (size adjustable, 512 MB by default) and loads
   the next rows ahead.
@@ -270,7 +277,7 @@ Tests of the app: `cd app && flutter test`.
 server/src/lib.rs          all routes of the API
 server/src/scan.rs         reading folders: movies, shows, seasons, episodes
 server/src/library.rs      scanning a library into the database
-server/src/nfo.rs          reading Jellyfin NFO files
+server/src/nfo.rs          reading other providers' NFO files
 server/src/probe.rs        technical data of a file via ffprobe
 server/src/color.rs        colour of a title from its poster
 server/src/meta/           TMDB, TheTVDB, OMDb, fanart.tv, MusicBrainz, TheAudioDB, LRCLIB

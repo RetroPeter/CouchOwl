@@ -238,18 +238,6 @@ abstract class L {
   /// **'Server {version}'**
   String serverVersion(String version);
 
-  /// No description provided for @homeGreeting.
-  ///
-  /// In de, this message translates to:
-  /// **'Hallo {name}'**
-  String homeGreeting(String name);
-
-  /// No description provided for @homeEmpty.
-  ///
-  /// In de, this message translates to:
-  /// **'Die Verbindung steht. Filme, Serien und Musik folgen mit den nächsten Stufen.'**
-  String get homeEmpty;
-
   /// No description provided for @roleAdmin.
   ///
   /// In de, this message translates to:
@@ -1657,7 +1645,7 @@ abstract class L {
   /// No description provided for @logoHint.
   ///
   /// In de, this message translates to:
-  /// **'Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei Jellyfin) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.'**
+  /// **'Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei anderen Anbietern) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.'**
   String get logoHint;
 
   /// No description provided for @picturesApplyLogo.
@@ -1921,7 +1909,7 @@ abstract class L {
   /// No description provided for @autoProtection.
   ///
   /// In de, this message translates to:
-  /// **'Es werden nur leere Felder gefüllt. Was aus Jellyfins NFO kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.'**
+  /// **'Es werden nur leere Felder gefüllt. Was aus der NFO eines anderen Anbieters kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.'**
   String get autoProtection;
 
   /// No description provided for @reviewTitle.
@@ -1989,6 +1977,12 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Unter dem Mindestwert'**
   String get reviewReasonBelowMin;
+
+  /// No description provided for @reviewReasonPart.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur der Titel nach dem Strich passt'**
+  String get reviewReasonPart;
 
   /// No description provided for @reviewReasonNone.
   ///
@@ -3172,18 +3166,6 @@ abstract class L {
   /// **'Folge {number}'**
   String episodeNumber(int number);
 
-  /// No description provided for @titleFiles.
-  ///
-  /// In de, this message translates to:
-  /// **'Dateien'**
-  String get titleFiles;
-
-  /// No description provided for @mediaUnknown.
-  ///
-  /// In de, this message translates to:
-  /// **'Technische Daten noch nicht gelesen'**
-  String get mediaUnknown;
-
   /// No description provided for @mediaAudio.
   ///
   /// In de, this message translates to:
@@ -3195,12 +3177,6 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Untertitel'**
   String get mediaSubtitles;
-
-  /// No description provided for @mediaNone.
-  ///
-  /// In de, this message translates to:
-  /// **'keine'**
-  String get mediaNone;
 
   /// No description provided for @err_invalid_path.
   ///
@@ -3279,18 +3255,6 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Bearbeiten'**
   String get edit;
-
-  /// No description provided for @musicMatching.
-  ///
-  /// In de, this message translates to:
-  /// **'Passend dazu: Musik'**
-  String get musicMatching;
-
-  /// No description provided for @musicMatchingSub.
-  ///
-  /// In de, this message translates to:
-  /// **'aus deiner Sammlung'**
-  String get musicMatchingSub;
 
   /// No description provided for @tagNew.
   ///
@@ -3778,12 +3742,6 @@ abstract class L {
   /// **'Anhalten'**
   String get pause;
 
-  /// No description provided for @audioAndSubs.
-  ///
-  /// In de, this message translates to:
-  /// **'Ton und Untertitel'**
-  String get audioAndSubs;
-
   /// No description provided for @lockScreen.
   ///
   /// In de, this message translates to:
@@ -4003,7 +3961,7 @@ abstract class L {
   /// No description provided for @matchNoHits.
   ///
   /// In de, this message translates to:
-  /// **'Keine Treffer. Versuche es ohne Jahr oder mit dem Originaltitel.'**
+  /// **'Keine Treffer. Versuche es mit dem Originaltitel oder einer Nummer.'**
   String get matchNoHits;
 
   /// No description provided for @matchExact.
@@ -4522,12 +4480,6 @@ abstract class L {
   /// **'Welche Reihen „Für dich“ zeigt.'**
   String get homeIntro;
 
-  /// No description provided for @homeContinueHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Angefangene Filme und Folgen.'**
-  String get homeContinueHint;
-
   /// No description provided for @homeMusicHint.
   ///
   /// In de, this message translates to:
@@ -4687,7 +4639,7 @@ abstract class L {
   /// No description provided for @nfoCleanHint.
   ///
   /// In de, this message translates to:
-  /// **'Entfernt die NFO von Jellyfin bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.'**
+  /// **'Entfernt die NFO anderer Anbieter bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.'**
   String get nfoCleanHint;
 
   /// No description provided for @nfoPreview.
@@ -4786,6 +4738,30 @@ abstract class L {
   /// **'{skipped, plural, =0{Fertig: {done} erledigt} other{Fertig: {done} erledigt, {skipped} übersprungen}}'**
   String taskDone(int done, int skipped);
 
+  /// No description provided for @taskRatings.
+  ///
+  /// In de, this message translates to:
+  /// **'Bewertungen aktualisieren'**
+  String get taskRatings;
+
+  /// No description provided for @taskRatingsInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Holt für alle Titel mit Nummer die Bewertungen neu: TMDB, dazu über OMDb die von IMDb, Rotten Tomatoes und Metacritic. Titel ohne diese Werte kommen zuerst. Der kostenlose Schlüssel von OMDb reicht für 1.000 Anfragen am Tag. Am Limit hält die Aufgabe an und macht jede Nacht von selbst weiter, bis alle Titel durch sind.'**
+  String get taskRatingsInfo;
+
+  /// No description provided for @taskRatingsPaused.
+  ///
+  /// In de, this message translates to:
+  /// **'Tageslimit von OMDb erreicht: {done} von {total}. Weiter in der nächsten Nacht.'**
+  String taskRatingsPaused(int done, int total);
+
+  /// No description provided for @taskNoRatings.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{Bei 1 Titel fehlen die Bewertungen, OMDb hat nicht geantwortet} other{Bei {count} Titeln fehlen die Bewertungen, OMDb hat nicht geantwortet}}'**
+  String taskNoRatings(int count);
+
   /// No description provided for @backupIntro.
   ///
   /// In de, this message translates to:
@@ -4825,7 +4801,7 @@ abstract class L {
   /// No description provided for @err_rate_limited.
   ///
   /// In de, this message translates to:
-  /// **'Die Quelle bremst gerade: zu viele Anfragen. Später noch einmal.'**
+  /// **'Die Quelle nimmt gerade keine Anfragen mehr an: Limit erreicht (bei OMDb 1.000 am Tag). Später noch einmal.'**
   String get err_rate_limited;
 
   /// No description provided for @err_source_unreachable.
@@ -5163,12 +5139,6 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Der Server hat die Umwandlung abgebrochen. Wähle bei Qualität „Original“ oder versuche es noch einmal.'**
   String get playerConvertStopped;
-
-  /// No description provided for @playerConvertedShort.
-  ///
-  /// In de, this message translates to:
-  /// **'umgewandelt'**
-  String get playerConvertedShort;
 
   /// No description provided for @playerQualityDirect.
   ///

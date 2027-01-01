@@ -87,15 +87,6 @@ class LDe extends L {
   }
 
   @override
-  String homeGreeting(String name) {
-    return 'Hallo $name';
-  }
-
-  @override
-  String get homeEmpty =>
-      'Die Verbindung steht. Filme, Serien und Musik folgen mit den nächsten Stufen.';
-
-  @override
   String get roleAdmin => 'Verwalter';
 
   @override
@@ -908,7 +899,7 @@ class LDe extends L {
 
   @override
   String get logoHint =>
-      'Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei Jellyfin) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.';
+      'Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei anderen Anbietern) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.';
 
   @override
   String get picturesApplyLogo => 'Logo übernehmen';
@@ -1052,7 +1043,7 @@ class LDe extends L {
 
   @override
   String get autoProtection =>
-      'Es werden nur leere Felder gefüllt. Was aus Jellyfins NFO kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.';
+      'Es werden nur leere Felder gefüllt. Was aus der NFO eines anderen Anbieters kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.';
 
   @override
   String get reviewTitle => 'Abgleich prüfen';
@@ -1088,6 +1079,9 @@ class LDe extends L {
 
   @override
   String get reviewReasonBelowMin => 'Unter dem Mindestwert';
+
+  @override
+  String get reviewReasonPart => 'Nur der Titel nach dem Strich passt';
 
   @override
   String get reviewReasonNone => 'Kein Treffer bei TMDB und TVDB';
@@ -1871,19 +1865,10 @@ class LDe extends L {
   }
 
   @override
-  String get titleFiles => 'Dateien';
-
-  @override
-  String get mediaUnknown => 'Technische Daten noch nicht gelesen';
-
-  @override
   String get mediaAudio => 'Ton';
 
   @override
   String get mediaSubtitles => 'Untertitel';
-
-  @override
-  String get mediaNone => 'keine';
 
   @override
   String get err_invalid_path => 'Diesen Ordner gibt es im Medienordner nicht.';
@@ -1924,12 +1909,6 @@ class LDe extends L {
 
   @override
   String get edit => 'Bearbeiten';
-
-  @override
-  String get musicMatching => 'Passend dazu: Musik';
-
-  @override
-  String get musicMatchingSub => 'aus deiner Sammlung';
 
   @override
   String get tagNew => 'Neu';
@@ -2219,9 +2198,6 @@ class LDe extends L {
   String get pause => 'Anhalten';
 
   @override
-  String get audioAndSubs => 'Ton und Untertitel';
-
-  @override
   String get lockScreen => 'Bildschirm sperren';
 
   @override
@@ -2354,7 +2330,7 @@ class LDe extends L {
 
   @override
   String get matchNoHits =>
-      'Keine Treffer. Versuche es ohne Jahr oder mit dem Originaltitel.';
+      'Keine Treffer. Versuche es mit dem Originaltitel oder einer Nummer.';
 
   @override
   String get matchExact => 'Titel + Jahr passen';
@@ -2670,9 +2646,6 @@ class LDe extends L {
   String get homeIntro => 'Welche Reihen „Für dich“ zeigt.';
 
   @override
-  String get homeContinueHint => 'Angefangene Filme und Folgen.';
-
-  @override
   String get homeMusicHint => 'Die neuesten Alben, sobald es Musik gibt.';
 
   @override
@@ -2762,7 +2735,7 @@ class LDe extends L {
 
   @override
   String get nfoCleanHint =>
-      'Entfernt die NFO von Jellyfin bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.';
+      'Entfernt die NFO anderer Anbieter bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.';
 
   @override
   String get nfoPreview => 'Vorschau';
@@ -2839,6 +2812,30 @@ class LDe extends L {
   }
 
   @override
+  String get taskRatings => 'Bewertungen aktualisieren';
+
+  @override
+  String get taskRatingsInfo =>
+      'Holt für alle Titel mit Nummer die Bewertungen neu: TMDB, dazu über OMDb die von IMDb, Rotten Tomatoes und Metacritic. Titel ohne diese Werte kommen zuerst. Der kostenlose Schlüssel von OMDb reicht für 1.000 Anfragen am Tag. Am Limit hält die Aufgabe an und macht jede Nacht von selbst weiter, bis alle Titel durch sind.';
+
+  @override
+  String taskRatingsPaused(int done, int total) {
+    return 'Tageslimit von OMDb erreicht: $done von $total. Weiter in der nächsten Nacht.';
+  }
+
+  @override
+  String taskNoRatings(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Bei $count Titeln fehlen die Bewertungen, OMDb hat nicht geantwortet',
+      one: 'Bei 1 Titel fehlen die Bewertungen, OMDb hat nicht geantwortet',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get backupIntro =>
       'Kopien der Datenbank im Ordner „backups“ neben der Datenbank. Jeden Tag entsteht eine von selbst, die letzten zehn bleiben.';
 
@@ -2860,7 +2857,7 @@ class LDe extends L {
 
   @override
   String get err_rate_limited =>
-      'Die Quelle bremst gerade: zu viele Anfragen. Später noch einmal.';
+      'Die Quelle nimmt gerade keine Anfragen mehr an: Limit erreicht (bei OMDb 1.000 am Tag). Später noch einmal.';
 
   @override
   String get err_source_unreachable => 'Die Quelle antwortet nicht.';
@@ -3086,9 +3083,6 @@ class LDe extends L {
   @override
   String get playerConvertStopped =>
       'Der Server hat die Umwandlung abgebrochen. Wähle bei Qualität „Original“ oder versuche es noch einmal.';
-
-  @override
-  String get playerConvertedShort => 'umgewandelt';
 
   @override
   String get playerQualityDirect => 'direkt abgespielt';

@@ -16,9 +16,9 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   vor der Anmeldung, Ersteinrichtung, Anmelden, Abmelden, Darstellung Dunkel/OLED/Hell, Deutsch/Englisch.
 
 - Bibliotheken: Der Verwalter wählt einen Ordner unter dem Medienordner (`/media`) und die Art
-  (Filme oder Serien). Der Server liest ihn im Hintergrund ein und deutet die Namen wie Jellyfin:
+  (Filme oder Serien). Der Server liest ihn im Hintergrund ein und deutet die Namen nach dem verbreiteten Schema:
   `Film (2013)/Film (2013).mkv`, `Serie (1993)/Staffel 11/Serie S11E02.mkv` (auch „Season“, `1x02`).
-- Jellyfin-NFO (`movie.nfo`, `tvshow.nfo`, `<Folge>.nfo`) und die Bilder neben den Dateien
+- NFO-Dateien anderer Anbieter (`movie.nfo`, `tvshow.nfo`, `<Folge>.nfo`) und die Bilder neben den Dateien
   (`folder.jpg`, `backdrop.jpg`, `<Folge>-thumb.jpg`) werden übernommen. Geschrieben wird nichts.
 - Technische Daten je Datei über `ffprobe`: Laufzeit, Auflösung, HDR, Tonspuren, Untertitel.
   Das Docker-Image bringt ffprobe aus Debian mit (`/usr/bin/ffprobe`, Bibliotheken unter
@@ -135,7 +135,7 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   Umwandlung erst mit dem ersten Stück und wartet darauf höchstens 10 Minuten.
 - **Nach einem Aussetzer:** Der Player spielt erst weiter, wenn 30 Sekunden geladen sind
   oder der Puffer voll ist (mpv `cache-pause-wait`).
-- **Player-Bedienung nach dem Vorbild Jellyfin:** Kapitel zurück/vor, Kapitelmarken auf der
+- **Player-Bedienung nach verbreitetem Vorbild:** Kapitel zurück/vor, Kapitelmarken auf der
   Leiste, Restzeit, „Endet um“. Ton, Untertitel und Einstellungen (Seitenverhältnis,
   Geschwindigkeit, Qualität, Wiederholen, Wiedergabeinformationen) klappen als Flächen unten
   rechts auf (`player_panels.dart`, `player_settings.dart`).
@@ -370,7 +370,7 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   nennt die einlesende Bibliothek. Löschen bricht ihr Einlesen ab (`library::stop`), Wartende
   bekommen `waiting_for` mit ihrem Namen. Beginn und Ende stehen im Docker-Protokoll
   („Einlesen beginnt/fertig/abgebrochen: „Name““).
-  - Der Ordner `Extras` ist Zusatzmaterial (wie bei Jellyfin), bei Filmen und Serien; vorher
+  - Der Ordner `Extras` ist Zusatzmaterial (wie bei anderen Anbietern), bei Filmen und Serien; vorher
     galt er bei Serien als Staffel 0. Staffel 0 bleibt `Specials`, `Season 0` oder `S00E..`.
   - Neue Quellen (`meta::fanart`, `meta::musicbrainz`, `meta::audiodb`, `meta::lrclib`,
     Migration 0020). fanart.tv braucht einen Schlüssel (`api_key` in der Adresse), kennt Filme
@@ -425,6 +425,37 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   - Bildauswahl: Fenster bis 1400 × 1200, die Knöpfe „Übernehmen“ stehen fest unten, die
     Quellenzeile rutscht unter die Filter, wenn der Platz nicht reicht.
 
+## Seit 0.2.1
+
+- **Suche nachsichtiger** (`meta::auto`, `meta::search_wide`): Findet TMDB oder TheTVDB mit
+  Titel und Jahr nichts, folgen weitere Versuche: ohne Jahr, dann `variants` (Satzzeichen als
+  Leerzeichen, bei der Suche von Hand die Teile um „ - “ einzeln, dann ohne das letzte Wort
+  bis zwei Wörter bleiben; höchstens sechs). OMDb bekommt nur die erste Anfrage.
+- **Vergleich der Titel** (`title_points`): 40 Punkte auch, wenn nur Leerzeichen und
+  Satzzeichen anders sitzen; 20 auch bei einem Tippfehler (`near`: ein Zeichen ab 5, zwei ab
+  10 Zeichen, Ziffern müssen gleich sein).
+- **Jahr:** `split_year` schneidet „(JJJJ)“ am Ende ab, beim Einlesen der NFO, vor jeder Suche
+  und im getippten Suchtext. Die App schickt das Jahr als `year` mit; ein getipptes geht vor.
+  Eine Zahl ohne Klammern bleibt Titel.
+- **Name vor dem Titel:** Bringt „Name - Titel“ im Ganzen nichts Sicheres, sucht der
+  automatische Abgleich den Teil nach dem Strich. Er gilt nur, wenn der Teil davor der Name
+  des Sammelordners ist oder eine Person des Treffers (`named`); sonst steht der Titel mit dem
+  Grund `part` in „Abgleich prüfen“.
+- **OMDb:** Die Antwort `{"Response":"False","Error":…}` entscheidet über den Fehler, nicht
+  der Status: „limit“ im Text ist das Tageslimit (`rate_limited`), „api key“ der falsche
+  Schlüssel. Der automatische Abgleich fragt OMDb nur noch für den Treffer, den er übernimmt
+  (`meta::plain` und `meta::complete`), und zählt in `no_ratings`, wo die Antwort ausblieb.
+- **Aufgabe `ratings`** (`meta::ratings`, Migration 0021 `titles.ratings_at`): holt für alle
+  Titel mit Nummer die Werte von TMDB und OMDb, Titel ohne IMDb-Wert zuerst. Ein gesperrtes
+  Feld „Bewertungen“ bleibt; liegt eine `couchowl.json` neben dem Titel, wird sie
+  mitgeschrieben. Am Tageslimit endet der Lauf mit `omdb_limit`; die Runde bleibt offen
+  (`settings.ratings_round`) und läuft um 4 Uhr Ortszeit weiter, bis alle Titel durch sind.
+- **Bildauswahl im Abgleich:** `GET /titles/{id}/images` nimmt `tmdb_id` und `tvdb_id` des
+  gewählten Treffers; dann zählen nur diese, nicht die gespeicherten Nummern.
+- **Aufgeräumt:** `system::set_setting` für alle Einträge in `settings`, `transcode::file_of`
+  für die Prüfung der Karte samt Datei, `MatchFrame` und `MatchSearchField` für die beiden
+  Abgleich-Fenster der App.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert
@@ -443,7 +474,7 @@ Konten oder Plakate, auch nicht im Heimnetz, statt sie versehentlich nach außen
 - `server/` Rust (axum, sqlx, SQLite). Tests: `cargo test`, `cargo clippy --all-targets -- -D warnings`
 - `app/` Flutter. Tests: `flutter analyze`, `flutter test`
 - `testdata/server-addresses.json` gemeinsame Testadressen (in allen Projekten dieselbe Datei)
-- `testdata/nfo/` NFO-Dateien aus Jellyfin, `testdata/ffprobe/` eine echte Ausgabe von ffprobe,
+- `testdata/nfo/` NFO-Dateien eines anderen Anbieters, `testdata/ffprobe/` eine echte Ausgabe von ffprobe,
   `testdata/media/sample.mkv` ein Video von einer Sekunde für die Tests
 - `docker-compose.yml` für die NAS, Port 7070
 

@@ -1,34 +1,40 @@
 //! OMDb: Bewertungen von IMDb, Rotten Tomatoes und Metacritic, dazu eine Suche nach
 //! IMDb-Nummern. Die Texte dort sind englisch.
 
-use super::{
-    Candidate, Details, Keys, Kind, MetaError, MetaResult, Person, json, list, text, year,
-};
+use super::{Candidate, Details, Keys, Kind, MetaError, MetaResult, Person, list, text, year};
 use crate::state::AppState;
 use serde_json::Value;
 
 async fn get(state: &AppState, keys: &Keys, query: &[(&str, String)]) -> MetaResult<Value> {
     let key = keys.omdb().ok_or(MetaError::NoKey)?;
-    let answer = json(
-        state
-            .http
-            .get(format!("{}/", state.cfg.omdb_url))
-            .query(&[("apikey", key)])
-            .query(query),
-    )
-    .await?;
-    // OMDb meldet Fehler mit Status 200 und einem Text
+    let response = state
+        .http
+        .get(format!("{}/", state.cfg.omdb_url))
+        .query(&[("apikey", key)])
+        .query(query)
+        .send()
+        .await
+        .map_err(|_| MetaError::Unreachable)?;
+    let status = response.status().as_u16();
+    let answer: Value = response.json().await.unwrap_or_default();
+    // OMDb meldet Fehler als Text, mit Status 200 oder 401. Auch das verbrauchte Tageslimit
+    // kommt mit 401; nur der Text unterscheidet es vom falschen Schlüssel.
     if answer.get("Response").and_then(Value::as_str) == Some("False") {
         let error = text(&answer, "Error").unwrap_or_default().to_lowercase();
-        return Err(if error.contains("api key") {
-            MetaError::InvalidKey
-        } else if error.contains("limit") {
+        return Err(if error.contains("limit") {
             MetaError::RateLimited
+        } else if error.contains("api key") {
+            MetaError::InvalidKey
         } else {
             MetaError::NotFound
         });
     }
-    Ok(answer)
+    match status {
+        200..=299 => Ok(answer),
+        401 | 403 => Err(MetaError::InvalidKey),
+        429 => Err(MetaError::RateLimited),
+        _ => Err(MetaError::Unreachable),
+    }
 }
 
 fn poster(v: &Value) -> Option<String> {

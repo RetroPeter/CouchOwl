@@ -38,15 +38,6 @@
       }
     }
   },
-  "homeGreeting": "Hallo {name}",
-  "@homeGreeting": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "homeEmpty": "Die Verbindung steht. Filme, Serien und Musik folgen mit den nächsten Stufen.",
   "roleAdmin": "Verwalter",
   "roleUser": "Benutzer",
   "errorNetwork": "Server nicht erreichbar. Prüfe die Adresse und deine Verbindung.",
@@ -348,7 +339,7 @@
   "skipNoEpisode": "Staffel und Folge nicht erkannt",
   "fieldLogo": "Logo",
   "logoRemove": "Logo entfernen",
-  "logoHint": "Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei Jellyfin) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.",
+  "logoHint": "Kariert heißt durchsichtig. Ein „logo.png“ oder „clearlogo.png“ im Ordner des Titels (wie bei anderen Anbietern) wird beim Einlesen gelesen und gilt vor einem geladenen Logo. Ein hier gewähltes gilt vor beiden.",
   "picturesApplyLogo": "Logo übernehmen",
   "libraryEdit": "Bearbeiten",
   "libraryEditTitle": "Bibliothek bearbeiten · {name}",
@@ -394,7 +385,7 @@
   "autoFieldMore": "Weitere Angaben",
   "autoMoreHint": "Originaltitel, Jahr, Laufzeit, Erstausstrahlung, Studios, Untertitel des Films",
   "autoTitleHint": "Titel aus dem Ordnernamen gilt als leer",
-  "autoProtection": "Es werden nur leere Felder gefüllt. Was aus Jellyfins NFO kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.",
+  "autoProtection": "Es werden nur leere Felder gefüllt. Was aus der NFO eines anderen Anbieters kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.",
   "reviewTitle": "Abgleich prüfen",
   "reviewIntro": "Alle Titel, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und Titel ohne Angaben. Nichts davon wurde verändert.",
   "reviewUnsure": "Unsicher",
@@ -406,6 +397,7 @@
   "reviewReasonClose": "Zwei Treffer dicht beieinander",
   "reviewReasonNoYear": "Kein Jahr im Ordnernamen",
   "reviewReasonBelowMin": "Unter dem Mindestwert",
+  "reviewReasonPart": "Nur der Titel nach dem Strich passt",
   "reviewReasonNone": "Kein Treffer bei TMDB und TVDB",
   "reviewAllowAgain": "Wieder abgleichen",
   "reviewAccept": "Passt",
@@ -674,11 +666,8 @@
       }
     }
   },
-  "titleFiles": "Dateien",
-  "mediaUnknown": "Technische Daten noch nicht gelesen",
   "mediaAudio": "Ton",
   "mediaSubtitles": "Untertitel",
-  "mediaNone": "keine",
   "err_invalid_path": "Diesen Ordner gibt es im Medienordner nicht.",
   "err_invalid_name": "Bitte einen Namen eingeben (höchstens 100 Zeichen).",
   "err_scan_running": "Diese Bibliothek wird gerade eingelesen.",
@@ -692,8 +681,6 @@
   "play": "Abspielen",
   "continueWatching": "Weiterschauen",
   "edit": "Bearbeiten",
-  "musicMatching": "Passend dazu: Musik",
-  "musicMatchingSub": "aus deiner Sammlung",
   "tagNew": "Neu",
   "trailer": "Trailer",
   "tabOverview": "Übersicht",
@@ -866,7 +853,6 @@
   "back10": "10 Sekunden zurück",
   "forward10": "10 Sekunden vor",
   "pause": "Anhalten",
-  "audioAndSubs": "Ton und Untertitel",
   "lockScreen": "Bildschirm sperren",
   "playerError": "Diese Datei lässt sich hier nicht abspielen.",
   "playerErrorWeb": "Im Browser laufen nur Formate, die der Browser kennt. In der App für Handy und Tablet spielt die Datei.",
@@ -981,7 +967,7 @@
   "matchSearchHint": "Suche nach Titel oder ID",
   "matchSearchIds": "Auch möglich: tmdb:12345, tvdb:12345 oder tt1234567",
   "matchNoKeys": "Noch ist kein Schlüssel für eine Quelle eingetragen. Das geht unter Einstellungen › Metadaten-Quellen.",
-  "matchNoHits": "Keine Treffer. Versuche es ohne Jahr oder mit dem Originaltitel.",
+  "matchNoHits": "Keine Treffer. Versuche es mit dem Originaltitel oder einer Nummer.",
   "matchExact": "Titel + Jahr passen",
   "matchTitleOnly": "nur Titel ähnlich",
   "matchCompare": "Vergleich",
@@ -1143,7 +1129,6 @@
   "playbackBufferHint": "So viel lädt der Player auf diesem Gerät voraus. Mehr hilft bei kurzen Aussetzern im Netz und belegt mehr Arbeitsspeicher. „Auf dem Gerät“ legt den Puffer in den Gerätespeicher: Dann lädt der Player weiter voraus, so schnell das WLAN es schafft. Ist das WLAN langsamer als der Film, hilft es, ihn nach dem Start eine Weile pausiert laden zu lassen. Mindestens 2 GB bleiben frei; nach dem Film wird der Platz wieder frei. Gilt ab dem nächsten Film.",
   "languageOfFile": "Wie die Datei",
   "homeIntro": "Welche Reihen „Für dich“ zeigt.",
-  "homeContinueHint": "Angefangene Filme und Folgen.",
   "homeMusicHint": "Die neuesten Alben, sobald es Musik gibt.",
   "aboutSource": "Quelltext",
   "aboutAttribution": "Dieses Produkt nutzt die Schnittstelle von TMDB, ist aber weder von TMDB unterstützt noch zertifiziert. Metadaten stammen außerdem von TheTVDB, OMDb und fanart.tv, für Musik von MusicBrainz, dem Cover Art Archive, TheAudioDB und LRCLIB; bitte erwäge, dort fehlende Angaben zu ergänzen oder die Dienste zu unterstützen.",
@@ -1170,7 +1155,7 @@
   "taskRun": "Starten",
   "taskStarted": "Gestartet. Den Stand zeigt „Laufende Aufgaben“.",
   "nfoClean": "Alte NFO-Dateien aufräumen",
-  "nfoCleanHint": "Entfernt die NFO von Jellyfin bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.",
+  "nfoCleanHint": "Entfernt die NFO anderer Anbieter bei Titeln, die schon eine eigene Metadaten-Datei haben. Vorher siehst du die Liste.",
   "nfoPreview": "Vorschau",
   "nfoNothing": "Es gibt keine NFO, die eine eigene Metadaten-Datei abgelöst hat.",
   "nfoConfirmTitle": "{count, plural, =1{1 NFO-Datei entfernen?} other{{count} NFO-Dateien entfernen?}}",
@@ -1231,13 +1216,34 @@
       }
     }
   },
+  "taskRatings": "Bewertungen aktualisieren",
+  "taskRatingsInfo": "Holt für alle Titel mit Nummer die Bewertungen neu: TMDB, dazu über OMDb die von IMDb, Rotten Tomatoes und Metacritic. Titel ohne diese Werte kommen zuerst. Der kostenlose Schlüssel von OMDb reicht für 1.000 Anfragen am Tag. Am Limit hält die Aufgabe an und macht jede Nacht von selbst weiter, bis alle Titel durch sind.",
+  "taskRatingsPaused": "Tageslimit von OMDb erreicht: {done} von {total}. Weiter in der nächsten Nacht.",
+  "@taskRatingsPaused": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "taskNoRatings": "{count, plural, =1{Bei 1 Titel fehlen die Bewertungen, OMDb hat nicht geantwortet} other{Bei {count} Titeln fehlen die Bewertungen, OMDb hat nicht geantwortet}}",
+  "@taskNoRatings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "backupIntro": "Kopien der Datenbank im Ordner „backups“ neben der Datenbank. Jeden Tag entsteht eine von selbst, die letzten zehn bleiben.",
   "backupNow": "Jetzt sichern",
   "backupNone": "Noch keine Sicherung.",
   "backupRestoreHint": "Zurückspielen startet den Server neu; Docker muss ihn wieder starten (restart: unless-stopped in der Compose-Datei). Die Sicherung enthält auch die Schlüssel der Metadaten-Quellen.",
   "err_no_key": "Für diese Quelle ist kein Schlüssel eingetragen.",
   "err_invalid_key": "Die Quelle lehnt den Schlüssel ab.",
-  "err_rate_limited": "Die Quelle bremst gerade: zu viele Anfragen. Später noch einmal.",
+  "err_rate_limited": "Die Quelle nimmt gerade keine Anfragen mehr an: Limit erreicht (bei OMDb 1.000 am Tag). Später noch einmal.",
   "err_source_unreachable": "Die Quelle antwortet nicht.",
   "err_invalid_value": "Ein Wert passt nicht.",
   "err_invalid_field": "Dieses Feld gibt es nicht.",
@@ -1304,7 +1310,6 @@
   "musicCast": "Übertragen",
   "picturesDone": "Fertig",
   "playerConvertStopped": "Der Server hat die Umwandlung abgebrochen. Wähle bei Qualität „Original“ oder versuche es noch einmal.",
-  "playerConvertedShort": "umgewandelt",
   "playerQualityDirect": "direkt abgespielt",
   "playerQualityConverted": "wird vom Server umgewandelt",
   "playerQualityNote": "Umwandeln braucht Rechenleistung auf dem Server. Die Wahl gilt auf diesem Gerät für alle Titel.",

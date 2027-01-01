@@ -301,6 +301,7 @@ String _reason(BuildContext context, Json item) {
     'close' => l.reviewReasonClose,
     'no_year' => l.reviewReasonNoYear,
     'below_min' => l.reviewReasonBelowMin,
+    'part' => l.reviewReasonPart,
     'none' => l.reviewReasonNone,
     'untried' => l.reviewReasonUntried,
     _ => '',

@@ -96,14 +96,7 @@ pub async fn put_settings(
         return Err(ApiError::bad_request("invalid_setting"));
     }
     let value = serde_json::to_string(&new).map_err(|_| ApiError::INTERNAL)?;
-    sqlx::query(
-        "INSERT INTO settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .bind(KEY)
-    .bind(value)
-    .execute(&state.db)
-    .await?;
+    super::system::set_setting(&state.db, KEY, &value).await?;
     Ok(Json(new))
 }
 

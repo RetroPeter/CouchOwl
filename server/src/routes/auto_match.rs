@@ -72,7 +72,7 @@ pub struct Item {
     folder: String,
     library: String,
     has_poster: bool,
-    /// close, no_year, below_min, none; untried: nie automatisch versucht und ohne Angaben;
+    /// close, no_year, below_min, part, none; untried: nie automatisch versucht und ohne Angaben;
     /// bei „Nie abgleichen“ leer
     reason: Option<String>,
     best: Option<Suggestion>,

@@ -21,6 +21,8 @@ const MB_BLUE: &str = "11111111-2222-4333-8444-555555555555";
 const MB_OTHER: &str = "66666666-7777-4888-8999-aaaaaaaaaaaa";
 const MB_ARTIST: &str = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
 type Params = Query<HashMap<String, String>>;
+/// Mit diesem Eintrag in [`Seen`] hat OMDb wieder Kontingent
+const OMDB_OPEN: &str = "omdb-offen";
 
 fn note(seen: &Seen, what: impl Into<String>) {
     seen.lock().unwrap().push(what.into());
@@ -99,25 +101,74 @@ async fn sources(seen: Seen) -> String {
     let app = Router::new()
         .route(
             "/tmdb/search/movie",
-            get(|Query(q): Params, headers: HeaderMap| async move {
-                if !tmdb_key_ok(&q, &headers) {
-                    return (StatusCode::UNAUTHORIZED, Json(json!({"status_code": 7})));
+            get({
+                let seen = seen.clone();
+                move |Query(q): Params, headers: HeaderMap| {
+                    let seen = seen.clone();
+                    async move {
+                        if !tmdb_key_ok(&q, &headers) {
+                            return (StatusCode::UNAUTHORIZED, Json(json!({"status_code": 7})));
+                        }
+                        let year = q.get("year").map_or("", String::as_str);
+                        note(&seen, format!("tmdb-suche {}|{year}", q["query"]));
+                        let query = q["query"].to_lowercase();
+                        // Wie die echte Quelle: mit Jahr nur Filme aus diesem Jahr
+                        let in_year = |y: &str| year.is_empty() || year == y;
+                        let hits = if query.contains("matrix") {
+                            json!([
+                                {"id": 603, "title": "Matrix", "original_title": "The Matrix",
+                                 "release_date": "1999-03-31", "overview": "Ein Hacker …",
+                                 "poster_path": "/matrix.png"},
+                                {"id": 604, "title": "Matrix Reloaded", "release_date": "2003-05-15",
+                                 "poster_path": null}
+                            ])
+                        } else if query == "kevin allein" && in_year("1990") {
+                            json!([{"id": 771, "title": "Kevin – Allein zu Haus",
+                                    "original_title": "Home Alone", "release_date": "1990-11-16",
+                                    "poster_path": null}])
+                        } else if query == "der profi" && in_year("1981") {
+                            json!([{"id": 772, "title": "Der Profi",
+                                    "original_title": "Le Professionnel",
+                                    "release_date": "1981-10-21", "poster_path": null}])
+                        } else {
+                            json!([])
+                        };
+                        (StatusCode::OK, Json(json!({"results": hits})))
+                    }
                 }
-                let hits = if q["query"].to_lowercase().contains("matrix") {
-                    json!([
-                        {"id": 603, "title": "Matrix", "original_title": "The Matrix",
-                         "release_date": "1999-03-31", "overview": "Ein Hacker …",
-                         "poster_path": "/matrix.png"},
-                        {"id": 604, "title": "Matrix Reloaded", "release_date": "2003-05-15",
-                         "poster_path": null}
-                    ])
-                } else {
-                    json!([])
-                };
-                (StatusCode::OK, Json(json!({"results": hits})))
             }),
         )
         .route("/tmdb/movie/603", get(movie))
+        .route(
+            "/tmdb/movie/771",
+            get(|| async {
+                Json(json!({"id": 771, "title": "Kevin – Allein zu Haus",
+                    "original_title": "Home Alone", "overview": "Kevin bleibt allein zurück.",
+                    "release_date": "1990-11-16", "runtime": 103, "vote_average": 7.4,
+                    "vote_count": 11000, "imdb_id": "tt0099785",
+                    "credits": {"cast": [{"name": "Macaulay Culkin", "character": "Kevin"}], "crew": []},
+                    "external_ids": {"imdb_id": "tt0099785"}}))
+            }),
+        )
+        .route(
+            "/tmdb/movie/771/images",
+            get(|| async {
+                Json(json!({"posters": [
+                    {"file_path": "/kevin.png", "iso_639_1": "de", "width": 1000, "height": 1500}
+                ]}))
+            }),
+        )
+        .route(
+            "/tmdb/movie/772",
+            get(|| async {
+                Json(json!({"id": 772, "title": "Der Profi",
+                    "original_title": "Le Professionnel", "overview": "Ein Agent kehrt zurück.",
+                    "release_date": "1981-10-21", "runtime": 108, "vote_average": 7.1,
+                    "vote_count": 400, "imdb_id": "tt0082949",
+                    "credits": {"cast": [{"name": "Jean-Paul Belmondo", "character": "Joss"}], "crew": []},
+                    "external_ids": {"imdb_id": "tt0082949"}}))
+            }),
+        )
         .route(
             "/tmdb/person/6384",
             get({
@@ -282,14 +333,34 @@ async fn sources(seen: Seen) -> String {
         )
         .route(
             "/omdb/",
-            get(|Query(q): Params| async move {
+            get({
+                let seen = seen.clone();
+                move |Query(q): Params| {
+                    let seen = seen.clone();
+                    async move {
                 if q["apikey"] != "omdb-ok" {
                     return (
                         StatusCode::UNAUTHORIZED,
                         Json(json!({"Response": "False", "Error": "Invalid API key!"})),
                     );
                 }
-                let body = if let Some(id) = q.get("i") {
+                let kevin = q.get("i").is_some_and(|id| id == "tt0099785");
+                // So meldet OMDb das verbrauchte Tageskontingent
+                if kevin && !seen.lock().unwrap().iter().any(|s| s == OMDB_OPEN) {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        Json(json!({"Response": "False", "Error": "Request limit reached!"})),
+                    );
+                }
+                let body = if kevin {
+                    json!({"Response": "True", "Title": "Home Alone", "Year": "1990",
+                           "imdbRating": "7.7", "imdbID": "tt0099785",
+                           "Ratings": [
+                               {"Source": "Internet Movie Database", "Value": "7.7/10"},
+                               {"Source": "Rotten Tomatoes", "Value": "66%"},
+                               {"Source": "Metacritic", "Value": "63/100"}
+                           ]})
+                } else if let Some(id) = q.get("i") {
                     if id == "tt0133093" {
                         json!({"Response": "True", "Title": "The Matrix", "Year": "1999",
                                "Runtime": "136 min", "Genre": "Action, Sci-Fi", "Rated": "R",
@@ -312,6 +383,8 @@ async fn sources(seen: Seen) -> String {
                     json!({"Response": "False", "Error": "Movie not found!"})
                 };
                 (StatusCode::OK, Json(body))
+                    }
+                }
             }),
         )
         // MusicBrainz, Cover Art Archive, TheAudioDB und LRCLIB, wie sie dokumentiert sind
@@ -1749,4 +1822,206 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
     assert_eq!(v["titles"], json!([]));
     let (s, _) = call(&ctx, "GET", "/api/v1/search?q=x", None, None).await;
     assert_eq!(s, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn loose_search_name_before_title_and_ratings_round() {
+    let seen = Seen::default();
+    let base = sources(seen.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    let media = dir.path().join("media");
+    let kevin_dir = "Filme/Kevin allein zuhaus (1990)";
+    put(&media, &format!("{kevin_dir}/Kevin.mkv"), VIDEO);
+    put(
+        &media,
+        "Filme/Jean Paul Belmondo - Der Profi (1981)/Der Profi.mkv",
+        VIDEO,
+    );
+    put(
+        &media,
+        "Filme/Hans Wurst - Der Profi (1981)/Der Profi.mkv",
+        VIDEO,
+    );
+    let ctx = ctx_with(dir, &base).await;
+    let admin = admin_token(&ctx).await;
+    library(&ctx, &admin, "Filme", "movies").await;
+    idle(&ctx, &admin, "auto_match").await;
+    let kevin = title_id(&ctx, &admin, "Kevin allein zuhaus").await;
+    // So steht der Titel nach einer alten NFO in der Datenbank: mit dem Jahr dahinter
+    sqlx::query("UPDATE titles SET title = 'Kevin allein zuhaus (1990)' WHERE id = ?")
+        .bind(kevin)
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    keys(
+        &ctx,
+        &admin,
+        json!({"tmdb_key": "tmdb-ok", "omdb_key": "omdb-ok"}),
+    )
+    .await;
+    let searched = |seen: &Seen| -> Vec<String> {
+        let mut list = seen.lock().unwrap();
+        let found = list
+            .iter()
+            .filter_map(|s| s.strip_prefix("tmdb-suche ").map(str::to_owned))
+            .collect();
+        list.retain(|s| !s.starts_with("tmdb-suche "));
+        found
+    };
+
+    // Suche von Hand: Das Jahr geht getrennt mit, weitere Schreibweisen folgen von selbst
+    let uri = format!("/api/v1/titles/{kevin}");
+    let (_, v) = call(&ctx, "GET", &format!("{uri}/match"), Some(&admin), None).await;
+    assert_eq!(v["query"], "Kevin allein zuhaus", "{v}");
+    assert_eq!(v["candidates"][0]["id"], "771", "{v}");
+    assert_eq!(
+        searched(&seen),
+        [
+            "Kevin allein zuhaus|1990",
+            "Kevin allein zuhaus|",
+            "Kevin allein|"
+        ]
+    );
+    // Getippt mit „(Jahr)“: abgetrennt, und es gilt vor dem Jahr, das die App mitschickt.
+    // Eine Zahl ohne Klammern bleibt Titel.
+    let (_, v) = call(
+        &ctx,
+        "GET",
+        &format!("{uri}/match?q=Kevin%20allein%20(1990)&year=1985"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(v["candidates"][0]["id"], "771", "{v}");
+    assert_eq!(searched(&seen), ["Kevin allein|1990"]);
+    let (_, v) = call(
+        &ctx,
+        "GET",
+        &format!("{uri}/match?q=Blade%20Runner%202049&year=2017"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(v["candidates"], json!([]));
+    assert_eq!(
+        searched(&seen),
+        [
+            "Blade Runner 2049|2017",
+            "Blade Runner 2049|",
+            "Blade Runner|"
+        ]
+    );
+
+    // Bildauswahl vor dem Übernehmen: Die Nummer des gewählten Treffers zählt
+    let images = format!("{uri}/images?kind=poster");
+    let (s, v) = call(&ctx, "GET", &images, Some(&admin), None).await;
+    assert_eq!((s, &v["pictures"]), (StatusCode::OK, &json!([])), "{v}");
+    let (_, v) = call(
+        &ctx,
+        "GET",
+        &format!("{images}&tmdb_id=771"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(v["pictures"].as_array().unwrap().len(), 1, "{v}");
+    assert!(
+        v["pictures"][0]["url"]
+            .as_str()
+            .unwrap()
+            .ends_with("/kevin.png")
+    );
+    let (_, v) = call(
+        &ctx,
+        "GET",
+        &format!("{images}&tmdb_id=771%2F..%2F603"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(v["pictures"], json!([]), "keine Nummer: {v}");
+
+    // Automatisch: Kevin über die kürzere Schreibweise, der Profi über den Teil nach dem
+    // Strich. Belmondo spielt mit, Hans Wurst nicht: Der bleibt ein Vorschlag.
+    let done = wait_task(&ctx, &admin, "auto_match").await;
+    assert_eq!(
+        (
+            &done["error"],
+            &done["done"],
+            &done["skipped"],
+            &done["no_ratings"]
+        ),
+        (&Value::Null, &json!(3), &json!(1), &json!(1)),
+        "{done}"
+    );
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(t["plot"], "Kevin bleibt allein zurück.", "{t}");
+    assert_eq!(t["ratings"], json!({"tmdb": 7.4}), "OMDb am Limit: {t}");
+    let profi = title_id(&ctx, &admin, "Jean Paul Belmondo - Der Profi").await;
+    let (_, t) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/titles/{profi}"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(t["plot"], "Ein Agent kehrt zurück.", "{t}");
+    let (_, review) = call(
+        &ctx,
+        "GET",
+        "/api/v1/auto-match/review?tab=unsure",
+        Some(&admin),
+        None,
+    )
+    .await;
+    let review = review["items"].as_array().unwrap();
+    assert_eq!(review.len(), 1, "{review:?}");
+    assert_eq!(
+        (
+            &review[0]["title"],
+            &review[0]["reason"],
+            &review[0]["best"]["id"]
+        ),
+        (
+            &json!("Hans Wurst - Der Profi"),
+            &json!("part"),
+            &json!("772")
+        ),
+        "{review:?}"
+    );
+
+    // Bewertungen: Der Profi geht durch, bei Kevin meldet OMDb das Tageslimit. Die Runde
+    // hält an und bleibt offen.
+    assert_eq!(wait_task(&ctx, &admin, "files").await["error"], Value::Null);
+    let open = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM settings WHERE key = 'ratings_round'")
+            .fetch_one(&ctx.state.db)
+            .await
+            .unwrap()
+    };
+    let paused = wait_task(&ctx, &admin, "ratings").await;
+    assert_eq!(
+        (&paused["error"], &paused["done"], &paused["total"]),
+        (&json!("omdb_limit"), &json!(1), &json!(2)),
+        "{paused}"
+    );
+    assert_eq!(open().await, 1);
+    // Am nächsten Tag geht sie dort weiter und schreibt auch die Metadaten-Datei
+    note(&seen, OMDB_OPEN);
+    let done = wait_task(&ctx, &admin, "ratings").await;
+    assert_eq!(
+        (&done["error"], &done["done"], &done["total"]),
+        (&Value::Null, &json!(2), &json!(2)),
+        "{done}"
+    );
+    assert_eq!(open().await, 0);
+    let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
+    assert_eq!(
+        t["ratings"],
+        json!({"imdb": 7.7, "metacritic": 63.0, "rt": 66.0, "tmdb": 7.4}),
+        "{t}"
+    );
+    let file = std::fs::read_to_string(media.join(kevin_dir).join("couchowl.json")).unwrap();
+    assert!(file.contains("\"imdb\""), "{file}");
 }

@@ -1,5 +1,5 @@
 //! Die eigene Metadaten-Datei neben den Medien: `couchowl.json` im Ordner eines Titels,
-//! bei einem Film ohne eigenen Ordner `<Name>.couchowl.json`. Sie löst die NFO von Jellyfin
+//! bei einem Film ohne eigenen Ordner `<Name>.couchowl.json`. Sie löst die NFO anderer Anbieter
 //! ab und enthält alles, was der Server über den Titel weiß, auch die Sperren.
 
 use crate::error::{ApiError, ApiResult};

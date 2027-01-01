@@ -31,6 +31,9 @@ class _Server {
 
   /// Methode, Pfad und Inhalt jeder ändernden Anfrage
   final sent = <(String, String, Object?)>[];
+
+  /// Pfad und Angaben der Abfragen zum Abgleich und zur Bildauswahl des Films
+  final asked = <(String, Map<String, String>)>[];
   List<Object> resume = [];
   bool favoriteFilm = false;
 
@@ -70,6 +73,9 @@ class _Server {
 
   /// Der Film hat ein Hintergrundbild: Dann sitzt sein Text auf Milchglas
   bool backdrop = false;
+
+  /// Der Treffer beim Abgleich bringt ein Cover mit
+  bool previewPoster = false;
 
   String get url => 'http://127.0.0.1:${_http.port}';
 
@@ -247,6 +253,7 @@ class _Server {
       case ('POST', '/titles/9/images'):
         r.response.statusCode = 204;
       case ('GET', '/titles/7/images'):
+        asked.add((path, r.uri.queryParameters));
         json({
           'pictures': [
             for (final (name, language) in [('a', 'de'), ('b', null)])
@@ -410,6 +417,7 @@ class _Server {
           {'source': 'omdb', 'status': 'invalid_key'},
         ]);
       case ('GET', '/titles/7/match'):
+        asked.add((path, r.uri.queryParameters));
         json({
           'query': 'Rostrot',
           'candidates': [
@@ -435,6 +443,8 @@ class _Server {
         json({
           'source': 'tmdb',
           'id': '603',
+          'tmdb_id': '603',
+          if (previewPoster) 'poster': 'https://img/neu.jpg',
           'title': 'Rostrot – Drei Tage',
           'year': 2022,
           'plot': 'Drei Tage bis zur Grenze.',
@@ -599,6 +609,24 @@ class _Server {
             'done': 0,
             'total': 0,
             'skipped': 0,
+          },
+          {
+            'id': 'auto_match',
+            'running': false,
+            'finished': 5,
+            'done': 40,
+            'total': 40,
+            'skipped': 3,
+            'no_ratings': 12,
+          },
+          {
+            'id': 'ratings',
+            'running': false,
+            'finished': 5,
+            'done': 1000,
+            'total': 3800,
+            'skipped': 0,
+            'error': 'omdb_limit',
           },
         ]);
       case ('POST', '/tasks/files'):
@@ -1187,6 +1215,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  appTest('Abgleich: Jahr geht getrennt mit, Bilder vom gewählten Treffer', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    server.previewPoster = true;
+    await openFilm(tester);
+    await tester.tap(find.byTooltip('Mehr Aktionen'));
+    await settle(tester);
+    await tester.tap(find.text('Online abgleichen').last);
+    await settle(tester);
+    await settle(tester);
+    // Im Suchfeld steht nur der Titel, wie der Server ihn kennt: ohne Jahr dahinter
+    final field = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(field.first).controller!.text, 'Rostrot');
+    expect(server.asked.last.$2, isEmpty);
+    await tester.enterText(field.first, 'Rostrot neu');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settle(tester);
+    await settle(tester);
+    expect(server.asked.last.$1, '/titles/7/match');
+    expect(server.asked.last.$2, {'q': 'Rostrot neu', 'year': '2022'});
+
+    // Die Bildauswahl fragt mit der Nummer des gewählten Treffers, nicht der gespeicherten
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(Dialog),
+            matching: find.text('Bilder auswählen'),
+          )
+          .first,
+    );
+    await settle(tester);
+    await settle(tester);
+    final pictures = [
+      for (final (path, query) in server.asked)
+        if (path == '/titles/7/images') query,
+    ];
+    expect(pictures.first, {'kind': 'poster', 'tmdb_id': '603'});
+    expect(pictures.every((query) => query['tmdb_id'] == '603'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   appTest('Bearbeiten: Geändertes sperrt sich, Schloss lässt sich öffnen', (
     tester,
   ) async {
@@ -1600,6 +1673,21 @@ void main() {
     await settle(tester);
     expect(find.text('Fertig: 2 erledigt'), findsOneWidget);
     expect(find.text('Noch nicht gelaufen'), findsOneWidget);
+    // Der Abgleich nennt, wo OMDb nicht geantwortet hat; am Tageslimit pausiert die Runde
+    expect(
+      find.text(
+        'Fertig: 40 erledigt, 3 übersprungen. Bei 12 Titeln fehlen die '
+        'Bewertungen, OMDb hat nicht geantwortet',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Bewertungen aktualisieren'), findsOneWidget);
+    expect(
+      find.text(
+        'Tageslimit von OMDb erreicht: 1000 von 3800. Weiter in der nächsten Nacht.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Starten').at(1));
     await settle(tester);
     expect(server.sent.last.$2, '/tasks/files');

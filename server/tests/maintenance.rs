@@ -60,7 +60,7 @@ async fn images_beside_the_files_and_cleanup() {
     let root = ctx.dir.path().join("media");
     let film = "Filme/Film (2020)";
     video(&root, &format!("{film}/Film (2020).mkv"));
-    // Bilder von Jellyfin unter deren Namen, dazu Reste
+    // Bilder anderer Anbieter unter deren Namen, dazu Reste
     png(&root, &format!("{film}/folder.jpg"));
     png(&root, &format!("{film}/backdrop.jpg"));
     png(&root, &format!("{film}/banner.jpg"));

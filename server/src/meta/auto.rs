@@ -2,14 +2,17 @@
 //! Suche abgeglichen; sonst bekommt jeder Treffer der Suche Punkte (Titel, Jahr,
 //! Originaltitel, Laufzeit bzw. Staffeln). Übernommen wird nur ein sicherer Treffer, und nur
 //! in leere Felder. Alles andere landet in `auto_review`, dort entscheidet der Verwalter.
+//! Findet die Quelle mit dem Titel nichts, folgen andere Schreibweisen ([`variants`]).
 
 use super::apply::{self, Options};
 use super::{Candidate, Details, Keys, Kind, MetaError, MetaResult};
 use crate::error::{ApiError, ApiResult};
 use crate::now;
 use crate::state::AppState;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 /// Was sich je Bibliothek übernehmen lässt, in der Reihenfolge der Einstellungen
@@ -174,6 +177,101 @@ pub(crate) fn norm(text: &str) -> String {
     words.join(" ")
 }
 
+/// Schneidet Jahreszahlen in Klammern am Ende ab: „Film (2006)“ → „Film“ und 2006. So
+/// stehen sie in alten NFO-Dateien und in getippten Suchtexten. Eine Zahl ohne Klammern
+/// bleibt Titel („Blade Runner 2049“).
+pub(crate) fn split_year(text: &str) -> (String, Option<i64>) {
+    static END: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(.*\S)\s*\((\d{4})\)\s*$").unwrap());
+    let mut rest = text.trim();
+    let mut year = None;
+    while let Some(c) = END.captures(rest) {
+        year = year.or(c[2].parse().ok());
+        rest = c.get(1).map_or("", |m| m.as_str());
+    }
+    (rest.to_owned(), year)
+}
+
+/// „Name - Titel“ → (Name, Titel), getrennt am ersten Strich zwischen Leerzeichen
+pub(crate) fn parts(title: &str) -> Option<(String, String)> {
+    let (at, sep) = [" - ", " – ", " — "]
+        .iter()
+        .filter_map(|sep| title.find(sep).map(|at| (at, *sep)))
+        .min()?;
+    let (name, rest) = (title[..at].trim(), title[at + sep.len()..].trim());
+    (!name.is_empty() && !rest.is_empty()).then(|| (name.to_owned(), rest.to_owned()))
+}
+
+/// Weitere Schreibweisen für die Suche, wenn die Quelle mit dem Titel nichts findet:
+/// Satzzeichen als Leerzeichen, mit `with_parts` die Teile um „ - “ einzeln, dann ohne das
+/// letzte Wort, bis zwei Wörter bleiben. Höchstens sechs, jede kostet eine Anfrage.
+pub(crate) fn variants(title: &str, with_parts: bool) -> Vec<String> {
+    let plain: String = title
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect();
+    let words: Vec<&str> = plain.split_whitespace().collect();
+    let mut list = vec![words.join(" ")];
+    if with_parts && let Some((name, rest)) = parts(title) {
+        list.extend([rest, name]);
+    }
+    list.extend((2..words.len()).rev().map(|n| words[..n].join(" ")));
+    let mut seen = HashSet::from([title.trim().to_lowercase()]);
+    list.retain(|v| !v.is_empty() && seen.insert(v.to_lowercase()));
+    list.truncate(6);
+    list
+}
+
+/// Belegt, dass vor dem Strich nur ein Name steht: Er heißt wie der Sammelordner, in dem
+/// der Titel liegt, oder er ist eine Person des gefundenen Films.
+fn named(name: &str, folder: &str, found: &Details) -> bool {
+    const ENDINGS: [&str; 5] = [" sammlung", " collection", " kollektion", " reihe", " box"];
+    let name = norm(name);
+    let collection = folder.rsplit('/').nth(1).map(norm).map(|parent| {
+        ENDINGS
+            .iter()
+            .find_map(|ending| parent.strip_suffix(ending))
+            .unwrap_or(&parent)
+            .to_owned()
+    });
+    !name.is_empty()
+        && (collection.as_deref() == Some(name.as_str())
+            || found.people.iter().any(|p| norm(&p.name) == name))
+}
+
+/// Tippfehler: ein Zeichen Unterschied ab 5 Zeichen, zwei ab 10. Kürzere Titel und andere
+/// Ziffern („Teil 2“ gegen „Teil 3“) sind ein anderer Film.
+fn near(a: &str, b: &str) -> bool {
+    let digits = |text: &str| -> String { text.chars().filter(char::is_ascii_digit).collect() };
+    if digits(a) != digits(b) {
+        return false;
+    }
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let allowed = match a.len().min(b.len()) {
+        0..=4 => return false,
+        5..=9 => 1,
+        _ => 2,
+    };
+    a.len().abs_diff(b.len()) <= allowed && distance(&a, &b) <= allowed
+}
+
+/// Editierabstand: so viele Zeichen sind einzufügen, zu löschen oder zu ersetzen
+fn distance(a: &[char], b: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let next = (diagonal + usize::from(ca != cb))
+                .min(row[j] + 1)
+                .min(row[j + 1] + 1);
+            diagonal = row[j + 1];
+            row[j + 1] = next;
+        }
+    }
+    row[b.len()]
+}
+
 /// Der Teil vor dem Untertitel: „Akte X – Der Film“ → „Akte X“
 fn main_part(text: &str) -> String {
     let cut = [":", " – ", " — ", " - "]
@@ -184,18 +282,24 @@ fn main_part(text: &str) -> String {
     norm(&text[..cut])
 }
 
-/// 40 gleich, 20 ähnlich (ein Untertitel fehlt oder weicht ab), sonst 0
+/// 40 gleich, auch wenn nur Leerzeichen anders sitzen („zuhaus“ = „zu Haus“). 20 ähnlich:
+/// ein Untertitel fehlt oder weicht ab, oder ein Tippfehler. Sonst 0.
 pub(crate) fn title_points(local: &str, remote: &str) -> i64 {
     let (a, b) = (norm(local), norm(remote));
     if a.is_empty() || b.is_empty() {
         return 0;
     }
-    if a == b {
+    let (tight_a, tight_b) = (a.replace(' ', ""), b.replace(' ', ""));
+    if tight_a == tight_b {
         return 40;
     }
     let prefix = |long: &str, short: &str| long.starts_with(&format!("{short} "));
     let main = main_part(local);
-    if prefix(&a, &b) || prefix(&b, &a) || (!main.is_empty() && main == main_part(remote)) {
+    if prefix(&a, &b)
+        || prefix(&b, &a)
+        || (!main.is_empty() && main == main_part(remote))
+        || near(&tight_a, &tight_b)
+    {
         20
     } else {
         0
@@ -240,6 +344,8 @@ pub enum Unsure {
     BelowMin,
     /// Zwei Treffer dicht beieinander
     Close,
+    /// Nur der Teil nach dem Strich passt, und für den Namen davor fehlt der Beleg
+    Part,
 }
 
 impl Unsure {
@@ -249,6 +355,7 @@ impl Unsure {
             Self::NoYear => "no_year",
             Self::BelowMin => "below_min",
             Self::Close => "close",
+            Self::Part => "part",
         }
     }
 }
@@ -286,16 +393,25 @@ async fn ranked(
     source: &'static str,
     local: &Local,
 ) -> MetaResult<Ranked> {
-    let search = |year: Option<i64>| async move {
-        match source {
-            "tvdb" => super::tvdb::search(state, keys, &local.title, year).await,
-            _ => super::tmdb::search(state, keys, kind, &local.title, year).await,
+    let search = |title: &str, year: Option<i64>| {
+        let title = title.to_owned();
+        async move {
+            match source {
+                "tvdb" => super::tvdb::search(state, keys, &title, year).await,
+                _ => super::tmdb::search(state, keys, kind, &title, year).await,
+            }
         }
     };
-    let mut found = search(local.year).await?;
+    let mut found = search(&local.title, local.year).await?;
     // Mit dem Jahr filtert die Quelle; liegt es um eins daneben, findet sie sonst nichts
     if found.is_empty() && local.year.is_some() {
-        found = search(None).await?;
+        found = search(&local.title, None).await?;
+    }
+    for variant in variants(&local.title, false) {
+        if !found.is_empty() {
+            break;
+        }
+        found = search(&variant, None).await?;
     }
     let mut list: Vec<(Suggestion, Candidate)> = found
         .into_iter()
@@ -320,7 +436,8 @@ async fn ranked(
         if s.score + 10 < top || s.score == 0 {
             continue;
         }
-        if let Ok(d) = super::details(state, keys, kind, source, &c.id).await {
+        // Bewertungen und Logo holt erst der Treffer, der übernommen wird
+        if let Ok(d) = super::plain(state, keys, kind, source, &c.id).await {
             s.runtime_min = d.runtime_min;
             s.seasons = d.seasons;
             s.score = score(local, c, d.runtime_min, d.seasons);
@@ -338,6 +455,7 @@ async fn ranked(
 #[derive(sqlx::FromRow)]
 struct Row {
     id: i64,
+    folder: String,
     library_id: i64,
     kind: String,
     title: String,
@@ -353,7 +471,10 @@ struct Row {
 
 /// Was ein Titel beim Lauf ergab
 enum Outcome {
-    Matched,
+    /// `no_ratings`: OMDb hat die Bewertungen nicht geliefert (etwa Tageslimit)
+    Matched {
+        no_ratings: bool,
+    },
     Review,
     /// Nicht zu fragen (keine Quelle an, keine Nummer und Suche aus)
     Left,
@@ -364,7 +485,7 @@ enum Outcome {
 async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResult<Outcome> {
     let kind = Kind::of(&row.kind);
     let keys = &s.keys(keys);
-    let take = |d: Details| async move {
+    let take = |d: Details, no_ratings: bool| async move {
         let episodes = if kind == Kind::Show {
             let seasons: Vec<i64> =
                 sqlx::query_scalar("SELECT DISTINCT season FROM episodes WHERE title_id = ?")
@@ -380,12 +501,12 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
         };
         apply::apply(state, row.id, &d, &episodes, &s.options())
             .await
-            .map(|()| Outcome::Matched)
+            .map(|()| Outcome::Matched { no_ratings })
             .map_err(|_| MetaError::NotFound)
     };
     let has_id = row.tmdb_id.is_some() || row.imdb_id.is_some() || row.tvdb_id.is_some();
     if s.by_id && has_id {
-        match super::by_ids(
+        match super::by_ids_plain(
             state,
             keys,
             kind,
@@ -395,7 +516,10 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
         )
         .await
         {
-            Ok(d) => return take(d).await,
+            Ok(mut d) => {
+                let no_ratings = super::complete(state, keys, kind, &mut d).await.is_some();
+                return take(d, no_ratings).await;
+            }
             Err(MetaError::NotFound | MetaError::NoKey) => {}
             Err(e) => return Err(e),
         }
@@ -403,10 +527,12 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
     if !s.search {
         return Ok(Outcome::Left);
     }
+    // Gespeicherte Titel tragen oft noch „(Jahr)“ aus einer alten NFO
+    let (title, title_year) = split_year(&row.title);
     let local = Local {
-        title: row.title.clone(),
+        title,
         original_title: row.original_title.clone(),
-        year: row.year,
+        year: row.year.or(title_year),
         runtime_min: row
             .runtime_min
             .or(row.file_minutes.map(|m| m.round() as i64)),
@@ -423,35 +549,56 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
     if sources.is_empty() {
         return Ok(Outcome::Left);
     }
-    let mut unsure: Option<(Unsure, Vec<Suggestion>)> = None;
-    for source in sources {
-        let result = match ranked(state, keys, kind, source, &local).await {
-            Ok(r) => r,
-            Err(MetaError::NotFound) => Ranked {
-                list: Vec::new(),
-                best: None,
-            },
-            Err(e) => return Err(e),
+    // „Name - Titel“: Bringt der ganze Name nichts Sicheres, folgt der Teil nach dem Strich.
+    // Er zählt nur mit Beleg, dass davor bloß ein Name steht ([`named`]).
+    let mut wanted = vec![(local.clone(), None)];
+    if let Some((name, rest)) = parts(&local.title) {
+        let rest = Local {
+            title: rest,
+            ..local
         };
-        let scores: Vec<i64> = result.list.iter().map(|s| s.score).collect();
-        match decide(&scores, local.year, s) {
-            Ok(()) => {
-                let d = match result.best {
-                    Some(d) => d,
-                    None => {
-                        let b = &result.list[0];
-                        super::details(state, keys, kind, source, &b.id).await?
+        wanted.push((rest, Some(name)));
+    }
+    let mut unsure: Option<(Unsure, Vec<Suggestion>)> = None;
+    for (local, name) in &wanted {
+        for &source in &sources {
+            let result = match ranked(state, keys, kind, source, local).await {
+                Ok(r) => r,
+                Err(MetaError::NotFound) => Ranked {
+                    list: Vec::new(),
+                    best: None,
+                },
+                Err(e) => return Err(e),
+            };
+            let scores: Vec<i64> = result.list.iter().map(|s| s.score).collect();
+            let proven = name.as_deref().is_none_or(|name| {
+                let best = result.best.as_ref();
+                best.is_some_and(|found| named(name, &row.folder, found))
+            });
+            let verdict = match decide(&scores, local.year, s) {
+                Ok(()) if !proven => Err(Unsure::Part),
+                other => other,
+            };
+            match verdict {
+                Ok(()) => {
+                    let mut d = match result.best {
+                        Some(d) => d,
+                        None => {
+                            let b = &result.list[0];
+                            super::plain(state, keys, kind, source, &b.id).await?
+                        }
+                    };
+                    let no_ratings = super::complete(state, keys, kind, &mut d).await.is_some();
+                    return take(d, no_ratings).await;
+                }
+                Err(reason) => {
+                    // Für die Prüfliste zählt der bessere Vorschlag
+                    let better = unsure.as_ref().is_none_or(|(_, list)| {
+                        list.first().map_or(0, |b| b.score) < scores.first().copied().unwrap_or(0)
+                    });
+                    if better {
+                        unsure = Some((reason, result.list));
                     }
-                };
-                return take(d).await;
-            }
-            Err(reason) => {
-                // Für die Prüfliste zählt die Quelle mit dem besseren Vorschlag
-                let better = unsure.as_ref().is_none_or(|(_, list)| {
-                    list.first().map_or(0, |b| b.score) < scores.first().copied().unwrap_or(0)
-                });
-                if better {
-                    unsure = Some((reason, result.list));
                 }
             }
         }
@@ -477,8 +624,12 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
 
 /// Gleicht alle Titel ab, die noch nie abgeglichen wurden, nicht ausgenommen sind und
 /// noch nicht in der Prüfliste stehen, in Bibliotheken mit eingeschaltetem Abgleich.
-/// `progress(done, total, skipped)`.
-pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(), &'static str> {
+/// `progress(done, total, skipped, no_ratings)`; das Letzte zählt abgeglichene Titel, denen
+/// OMDb keine Bewertungen geliefert hat.
+pub async fn run(
+    state: &AppState,
+    progress: impl Fn(i64, i64, i64, i64),
+) -> Result<(), &'static str> {
     const DB: &str = "internal";
     let keys = Keys::load(&state.db).await.map_err(|_| DB)?;
     let libraries: Vec<i64> = sqlx::query_scalar("SELECT id FROM libraries WHERE kind != 'music'")
@@ -502,7 +653,8 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
         .join(",");
     // Die Nummern der Bibliotheken stammen aus der Datenbank, nie aus der Anfrage
     let pending = format!(
-        "SELECT t.id, t.library_id, t.kind, t.title, t.original_title, t.year, t.runtime_min,
+        "SELECT t.id, t.folder, t.library_id, t.kind, t.title, t.original_title, t.year,
+                t.runtime_min,
                 t.tmdb_id, t.imdb_id, t.tvdb_id,
                 (SELECT MAX(json_extract(f.probe, '$.duration_s')) / 60.0 FROM files f
                  WHERE f.title_id = t.id) AS file_minutes,
@@ -514,9 +666,9 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
            AND NOT EXISTS (SELECT 1 FROM auto_review r WHERE r.title_id = t.id)
          ORDER BY t.id"
     );
-    let (mut done, mut total, mut skipped) = (0, 0, 0);
+    let (mut done, mut total, mut skipped, mut no_ratings) = (0, 0, 0, 0);
     let mut seen = HashSet::new();
-    progress(0, 0, 0);
+    progress(0, 0, 0, 0);
     // Was ein Einlesen während des Laufs neu bringt, kommt in einer weiteren Runde dran
     loop {
         let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(pending.clone()))
@@ -533,7 +685,7 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
                 continue;
             };
             match one(state, &keys, s, row).await {
-                Ok(Outcome::Matched) => {}
+                Ok(Outcome::Matched { no_ratings: missed }) => no_ratings += i64::from(missed),
                 Ok(Outcome::Review | Outcome::Left) => skipped += 1,
                 Err(
                     e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited),
@@ -543,7 +695,7 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
                 Err(_) => skipped += 1,
             }
             done += 1;
-            progress(done, total, skipped);
+            progress(done, total, skipped, no_ratings);
             tokio::time::sleep(PAUSE).await;
         }
     }
@@ -657,5 +809,108 @@ mod tests {
             }
             .valid()
         );
+    }
+
+    #[test]
+    fn years_in_brackets_leave_the_title() {
+        assert_eq!(
+            split_year("Happy Fish - Hai Alarm und große Fische (2006)"),
+            ("Happy Fish - Hai Alarm und große Fische".into(), Some(2006))
+        );
+        assert_eq!(
+            split_year("Kevin allein zuhaus (1990) (1990) "),
+            ("Kevin allein zuhaus".into(), Some(1990))
+        );
+        // Ohne Klammern gehört die Zahl zum Titel
+        assert_eq!(
+            split_year("Blade Runner 2049"),
+            ("Blade Runner 2049".into(), None)
+        );
+        assert_eq!(split_year("(2006)"), ("(2006)".into(), None));
+        assert_eq!(
+            split_year("2001 - Odyssee im Weltraum (1968)").1,
+            Some(1968)
+        );
+    }
+
+    #[test]
+    fn other_spellings_for_the_search() {
+        assert_eq!(variants("Kevin allein zuhaus", false), ["Kevin allein"]);
+        assert_eq!(
+            variants("Spider-Man: Homecoming", false),
+            ["Spider Man Homecoming", "Spider Man"]
+        );
+        assert_eq!(
+            variants("Jean Paul Belmondo - Der Profi", true),
+            [
+                "Jean Paul Belmondo Der Profi",
+                "Der Profi",
+                "Jean Paul Belmondo",
+                "Jean Paul Belmondo Der",
+                "Jean Paul"
+            ]
+        );
+        assert!(variants("Matrix", true).is_empty());
+        assert!(variants("Eins zwei drei vier fünf sechs sieben acht neun", false).len() <= 6);
+    }
+
+    #[test]
+    fn titles_match_despite_spaces_and_typos() {
+        assert_eq!(
+            title_points("Kevin allein zuhaus", "Kevin – Allein zu Haus"),
+            40
+        );
+        assert_eq!(title_points("Spiderman", "Spider-Man"), 40);
+        // Ein Tippfehler ist ähnlich, ein anderer Teil oder ein kurzer Titel nicht
+        assert_eq!(title_points("Die Kartografn", "Die Kartografin"), 20);
+        assert_eq!(title_points("Rocky 2", "Rocky 3"), 0);
+        assert_eq!(title_points("Saw", "Sag"), 0);
+        assert_eq!(
+            title_points("Kevin allein zuhaus", "Kevin – Allein in New York"),
+            0
+        );
+    }
+
+    #[test]
+    fn a_name_before_the_title_needs_proof() {
+        assert_eq!(
+            parts("Jean Paul Belmondo - Der Profi"),
+            Some(("Jean Paul Belmondo".into(), "Der Profi".into()))
+        );
+        assert_eq!(parts("Spider-Man"), None);
+        let found = Details {
+            people: vec![crate::meta::Person {
+                kind: "actor".into(),
+                name: "Jean-Paul Belmondo".into(),
+                role: None,
+                image: None,
+                episodes: None,
+                tmdb_id: None,
+            }],
+            ..Details::default()
+        };
+        // Die Person spielt mit
+        assert!(named(
+            "Jean Paul Belmondo",
+            "Jean Paul Belmondo - Der Profi (1981)",
+            &found
+        ));
+        // Der Sammelordner heißt so
+        let nobody = Details {
+            people: Vec::new(),
+            ..found.clone()
+        };
+        assert!(named(
+            "Louis de Funes",
+            "Louis de Funes Sammlung/Louis de Funes - Balduin",
+            &nobody
+        ));
+        // Ohne Beleg gehört der Teil vor dem Strich zum Titel
+        assert!(!named("Kevin", "Kevin - Allein zu Haus (1990)", &found));
+        assert!(!named(
+            "Kevin",
+            "Filme/Kevin - Allein zu Haus (1990)",
+            &nobody
+        ));
     }
 }

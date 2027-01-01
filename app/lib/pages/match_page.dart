@@ -119,17 +119,22 @@ class _MatchDialogState extends State<MatchDialog> {
     final title = TitleDetail.fromJson(await _api.get<Json>('/titles/$id'));
     if (!mounted) return;
     _title = title;
-    _query.text = [title.title, ?title.year?.toString()].join(' ');
+    _query.text = title.title;
     await _search(initial: true);
   });
 
   Future<void> _search({bool initial = false}) async {
     final found = await _api.get<Json>(
       '/titles/${widget.titleIds[_index]}/match',
-      // Beim Öffnen sucht der Server mit Titel und Jahr, wie er sie kennt
-      initial ? null : {'q': _query.text.trim()},
+      // Beim Öffnen sucht der Server mit Titel und Jahr, wie er sie kennt. Danach geht das
+      // Jahr getrennt mit; im Suchfeld steht nur der Titel.
+      initial
+          ? null
+          : {'q': _query.text.trim(), 'year': ?_title?.year?.toString()},
     );
     if (!mounted) return;
+    // Der Server schneidet „(Jahr)“ ab; so steht der Titel dann auch im Feld
+    if (initial) _query.text = found['query'] as String? ?? _query.text;
     _candidates = [
       for (final c in found['candidates'] as List)
         MatchCandidate.fromJson(c as Json),
@@ -152,9 +157,18 @@ class _MatchDialogState extends State<MatchDialog> {
   Future<void> _pickImage({required bool backdrop}) async {
     final title = _title;
     if (title == null) return;
-    if (!await openPictures(context, title, backdrop: backdrop) || !mounted) {
-      return;
-    }
+    final preview = _preview;
+    final from = {
+      for (final key in const ['tmdb_id', 'tvdb_id'])
+        if (preview?[key] case final String id) key: id,
+    };
+    final saved = await openPictures(
+      context,
+      title,
+      backdrop: backdrop,
+      from: from,
+    );
+    if (!saved || !mounted) return;
     await _guard(() async {
       final fresh = TitleDetail.fromJson(
         await _api.get<Json>('/titles/${title.id}'),
@@ -452,21 +466,10 @@ class _MatchDialogState extends State<MatchDialog> {
     final hits = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextField(
-          controller: _query,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _guard(_search),
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search, size: 20),
-            hintText: l.matchSearchHint,
-            isDense: true,
-            filled: true,
-            fillColor: skin.text.withValues(alpha: .07),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(22),
-              borderSide: BorderSide.none,
-            ),
-          ),
+        MatchSearchField(
+          _query,
+          onSearch: () => _guard(_search),
+          hint: l.matchSearchHint,
         ),
         const SizedBox(height: 8),
         Text(
@@ -638,57 +641,16 @@ class _MatchDialogState extends State<MatchDialog> {
       ),
     );
 
-    return Dialog(
-      insetPadding: EdgeInsets.all(wide ? 40 : 10),
-      backgroundColor: skin.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      clipBehavior: Clip.antiAlias,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1300, maxHeight: 760),
-        child: Column(
-          children: [
-            header,
-            if (_busy) const LinearProgressIndicator(minHeight: 2),
-            if (_error case final error?)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28),
-                child: Text(
-                  errorText(context, error),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            Expanded(
-              child: wide
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 330,
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(18),
-                            child: hits,
-                          ),
-                        ),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(6, 18, 24, 18),
-                            child: compare,
-                          ),
-                        ),
-                      ],
-                    )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [hits, const SizedBox(height: 18), compare],
-                      ),
-                    ),
-            ),
-            footer,
-          ],
-        ),
-      ),
+    return MatchFrame(
+      wide: wide,
+      busy: _busy,
+      error: _error,
+      maxHeight: 760,
+      hitsWidth: 330,
+      header: header,
+      hits: hits,
+      compare: compare,
+      footer: footer,
     );
   }
 }

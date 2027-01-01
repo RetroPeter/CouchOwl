@@ -1,4 +1,4 @@
-//! Bibliotheken anlegen und einlesen, wie es auf der NAS aussieht: Jellyfin-Ordner mit NFO,
+//! Bibliotheken anlegen und einlesen, wie es auf der NAS aussieht: Ordner anderer Anbieter mit NFO,
 //! Bildern und den Zusatzordnern der Synology.
 
 mod common;
@@ -1671,4 +1671,49 @@ async fn movies_with_several_files_are_listed() {
     let (s, _) = call(&ctx, "DELETE", &uri, Some(&admin), None).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
     assert!(work.await.unwrap_err().is_cancelled());
+}
+
+#[tokio::test]
+async fn nfo_titles_lose_the_year_in_brackets() {
+    let ctx = setup_ctx().await;
+    let admin = admin_token(&ctx).await;
+    let root = ctx.dir.path().join("media");
+    put(&root, "Filme/Happy Fish/Film.mkv", Some("media/sample.mkv"));
+    put(
+        &root,
+        "Filme/Blade Runner 2049/Film.mkv",
+        Some("media/sample.mkv"),
+    );
+    // So schreiben manche Programme den Titel: mit dem Jahr dahinter, ohne eigenes Feld
+    let nfo = |folder: &str, title: &str| {
+        std::fs::write(
+            root.join(folder).join("movie.nfo"),
+            format!("<movie><title>{title}</title></movie>"),
+        )
+        .unwrap();
+    };
+    nfo(
+        "Filme/Happy Fish",
+        "Happy Fish - Hai Alarm und große Fische (2006)",
+    );
+    nfo("Filme/Blade Runner 2049", "Blade Runner 2049");
+    let (s, v) = add(&ctx, &admin, "Filme", "movies", "Filme").await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    scanned(&ctx, &admin, v["id"].as_i64().unwrap()).await;
+    let mut found: Vec<(String, Value)> = titles(&ctx, &admin)
+        .await
+        .iter()
+        .map(|t| (t["title"].as_str().unwrap().to_owned(), t["year"].clone()))
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        found,
+        [
+            ("Blade Runner 2049".to_owned(), Value::Null),
+            (
+                "Happy Fish - Hai Alarm und große Fische".to_owned(),
+                json!(2006)
+            ),
+        ]
+    );
 }

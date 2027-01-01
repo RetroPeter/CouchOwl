@@ -334,3 +334,116 @@ class CompareRow extends StatelessWidget {
     );
   }
 }
+
+/// Suchfeld der Abgleich-Fenster; Enter sucht
+class MatchSearchField extends StatelessWidget {
+  const MatchSearchField(
+    this.controller, {
+    super.key,
+    required this.onSearch,
+    this.hint,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSearch;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    textInputAction: TextInputAction.search,
+    onSubmitted: (_) => onSearch(),
+    decoration: InputDecoration(
+      prefixIcon: const Icon(Icons.search, size: 20),
+      hintText: hint,
+      isDense: true,
+      filled: true,
+      fillColor: context.skin.text.withValues(alpha: .07),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(22),
+        borderSide: BorderSide.none,
+      ),
+    ),
+  );
+}
+
+/// Rahmen der Abgleich-Fenster für Titel und Alben: Kopf, Fortschritt, Fehler, links die
+/// Treffer und rechts der Vergleich (schmal untereinander), unten die Knöpfe.
+class MatchFrame extends StatelessWidget {
+  const MatchFrame({
+    super.key,
+    required this.wide,
+    required this.busy,
+    required this.error,
+    required this.maxHeight,
+    required this.hitsWidth,
+    required this.header,
+    required this.hits,
+    required this.compare,
+    required this.footer,
+  });
+
+  final bool wide;
+  final bool busy;
+  final Object? error;
+  final double maxHeight;
+  final double hitsWidth;
+  final Widget header;
+  final Widget hits;
+  final Widget compare;
+  final Widget footer;
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    insetPadding: EdgeInsets.all(wide ? 40 : 10),
+    backgroundColor: context.skin.panel,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    clipBehavior: Clip.antiAlias,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: 1300, maxHeight: maxHeight),
+      child: Column(
+        children: [
+          header,
+          if (busy) const LinearProgressIndicator(minHeight: 2),
+          if (error case final error?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Text(
+                errorText(context, error),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          Expanded(
+            child: wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: hitsWidth,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(18),
+                          child: hits,
+                        ),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(6, 18, 24, 18),
+                          child: compare,
+                        ),
+                      ),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [hits, const SizedBox(height: 18), compare],
+                    ),
+                  ),
+          ),
+          footer,
+        ],
+      ),
+    ),
+  );
+}

@@ -1,5 +1,5 @@
 //! Einlesen einer Bibliothek: Ordner durchgehen, Titel und Dateien in die Datenbank
-//! übernehmen, Jellyfin-NFO lesen, technische Daten der Dateien holen.
+//! übernehmen, NFO anderer Anbieter lesen, technische Daten der Dateien holen.
 
 use crate::error::{ApiError, ApiResult};
 use crate::scan::{Found, FoundFile, FoundTitle, LibraryKind};
@@ -475,6 +475,12 @@ async fn store_title(
         return Ok((id, Vec::new()));
     }
     if let Some((mtime, mut n)) = changed_nfo(texts, title.nfo.as_ref(), nfo_mtime, nfo_kind) {
+        // Alte NFO-Dateien tragen den Ordnernamen samt „(Jahr)“ als Titel
+        if let Some(title) = n.title.take() {
+            let (clean, year) = crate::meta::auto::split_year(&title);
+            n.title = Some(clean);
+            n.year = n.year.or(year);
+        }
         // Von Hand gesperrte Felder ändert auch eine neue NFO nicht
         let is_locked = |field: &str| locked.iter().any(|l| l == field);
         if is_locked("title") {

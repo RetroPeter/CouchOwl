@@ -1,4 +1,4 @@
-//! Liest die NFO-Dateien, die Jellyfin neben Filme, Serien und Folgen schreibt.
+//! Liest die NFO-Dateien, die andere Anbieter neben Filme, Serien und Folgen schreiben.
 //! Geschrieben wird hier nichts; andere Formate liest der Server nicht.
 
 use std::sync::LazyLock;
@@ -66,13 +66,13 @@ pub fn parse(text: &str, kind: Kind) -> Option<Nfo> {
         plot: text("plot"),
         tagline: text("tagline"),
         age: texts("mpaa").next().and_then(age),
-        // Serien tragen bei Jellyfin oft 0
+        // Serien tragen dort oft 0
         runtime_min: number("runtime").filter(|m| *m > 0),
         rating: texts("rating").next().and_then(|t| t.parse().ok()),
         premiered: text("aired").or_else(|| text("premiered")),
         genres: texts("genre").map(str::to_owned).collect(),
         tmdb_id: text("tmdbid"),
-        // Jellyfin schreibt bei Serien `imdb_id`
+        // Bei Serien steht oft `imdb_id`
         imdb_id: text("imdbid").or_else(|| text("imdb_id")),
         tvdb_id: text("tvdbid"),
         season: number("season").filter(|n| *n >= 0),
@@ -104,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn jellyfin_files() {
+    fn nfo_files() {
         let movie = parse(&sample("movie"), Kind::Movie).unwrap();
         assert_eq!(movie.title.as_deref(), Some("12 Years a Slave"));
         assert_eq!(

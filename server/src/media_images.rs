@@ -1,8 +1,8 @@
 //! Bilder in den Medienordnern speichern (Schalter des Verwalters). Eingeschaltet liegt
 //! das Bild, das die App zeigt, unter einem festen Namen neben den Dateien: `poster`,
 //! `fanart`, `logo`, `seasonNN-poster`, `<Folge>-thumb`, bei Musik `cover` und im
-//! Künstlerordner `folder`, `fanart`, `logo`. Andere Namen für dieselbe Art Bild (etwa von
-//! Jellyfin oder Kodi) werden gelöscht, damit nur die eigenen gelten.
+//! Künstlerordner `folder`, `fanart`, `logo`. Andere Namen für dieselbe Art Bild (von
+//! anderen Anbietern) werden gelöscht, damit nur die eigenen gelten.
 //!
 //! Ein Lauf plant erst alle Schritte ([`Plan`]) und führt sie dann aus; die Vorschau vor
 //! dem Einschalten zählt dieselben Schritte, ohne etwas anzufassen.
@@ -24,15 +24,7 @@ pub async fn enabled(db: &sqlx::SqlitePool) -> bool {
 }
 
 pub async fn set_enabled(db: &sqlx::SqlitePool, on: bool) -> sqlx::Result<()> {
-    sqlx::query(
-        "INSERT INTO settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .bind(SETTING)
-    .bind(if on { "true" } else { "false" })
-    .execute(db)
-    .await
-    .map(|_| ())
+    crate::routes::system::set_setting(db, SETTING, if on { "true" } else { "false" }).await
 }
 
 /// Welches Bild die App für ein Feld zeigt

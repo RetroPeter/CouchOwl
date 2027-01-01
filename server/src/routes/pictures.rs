@@ -37,6 +37,10 @@ impl Slot {
 pub struct SlotQuery {
     kind: Slot,
     season: Option<i64>,
+    /// Nummern des im Abgleich gewählten Treffers. Sie gehen den gespeicherten vor, damit
+    /// die Bilder zum Treffer passen, bevor er übernommen ist.
+    tmdb_id: Option<String>,
+    tvdb_id: Option<String>,
 }
 
 /// Staffeln zählen ab 0 (Specials); mehr als ein paar hundert hat keine Serie
@@ -69,6 +73,13 @@ pub async fn list(
             .await?
             .ok_or(ApiError::not_found("not_found"))?;
     let kind = Kind::of(&kind);
+    // Mit einem Treffer zählen nur seine Nummern: Eine gespeicherte daneben gehörte zu einem
+    // anderen Titel.
+    let chosen = |source: &str, id: Option<String>| id.filter(|id| meta::valid_id(source, id));
+    let (tmdb, tvdb) = match (chosen("tmdb", q.tmdb_id), chosen("tvdb", q.tvdb_id)) {
+        (None, None) => (tmdb, tvdb),
+        given => given,
+    };
     let keys = Keys::load(&state.db).await?;
     let art = match q.kind {
         Slot::Backdrop => Art::Backdrop,

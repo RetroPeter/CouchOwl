@@ -207,18 +207,23 @@ pub async fn match_search(
 ) -> ApiResult<Json<MatchResults>> {
     let (kind, name, known_year) = kind_of(&state, title).await?;
     let keys = Keys::load(&state.db).await?;
-    let (query, year) = match q.q.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
-        Some(query) => (query.to_owned(), q.year),
-        None => (name, known_year),
-    };
-    if query.chars().count() > 200 {
+    let typed = q.q.as_deref().map(str::trim).filter(|q| !q.is_empty());
+    if typed.is_some_and(|q| q.chars().count() > 200) {
         return Err(ApiError::bad_request("invalid_query"));
     }
-    let (mut candidates, errors) = meta::search(&state, &keys, kind, &query, year).await;
-    // Mit Jahr nichts gefunden: Der Ordner trägt oft das falsche
-    if candidates.is_empty() && errors.is_empty() && year.is_some() {
-        candidates = meta::search(&state, &keys, kind, &query, None).await.0;
-    }
+    // „(Jahr)“ am Ende gehört nicht in die Suche, ob gespeichert oder getippt. Ein getipptes
+    // Jahr geht dem mitgeschickten vor; beim gespeicherten Titel gilt das bekannte.
+    let (query, year) = match typed {
+        Some(text) => {
+            let (query, typed_year) = meta::auto::split_year(text);
+            (query, typed_year.or(q.year))
+        }
+        None => {
+            let (query, title_year) = meta::auto::split_year(&name);
+            (query, known_year.or(title_year))
+        }
+    };
+    let (candidates, errors) = meta::search_wide(&state, &keys, kind, &query, year).await;
     Ok(Json(MatchResults {
         query,
         candidates,

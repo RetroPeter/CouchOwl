@@ -17,6 +17,7 @@ Future<bool> openPictures(
   BuildContext context,
   TitleDetail title, {
   bool backdrop = false,
+  Map<String, String> from = const {},
 }) async {
   var saved = false;
   await showDialog<void>(
@@ -32,6 +33,7 @@ Future<bool> openPictures(
         child: PicturesDialog(
           title,
           backdrop: backdrop,
+          from: from,
           onSaved: () => saved = true,
         ),
       ),
@@ -47,6 +49,7 @@ class PicturesDialog extends StatefulWidget {
     this.title, {
     super.key,
     this.backdrop = false,
+    this.from = const {},
     required this.onSaved,
   });
 
@@ -57,6 +60,10 @@ class PicturesDialog extends StatefulWidget {
 
   /// Öffnet gleich beim Hintergrundbild (Klick im Abgleich)
   final bool backdrop;
+
+  /// Nummern des im Abgleich gewählten Treffers (`tmdb_id`, `tvdb_id`). Die Bilder kommen
+  /// dann von ihm, auch wenn er noch nicht übernommen ist.
+  final Map<String, String> from;
 
   @override
   State<PicturesDialog> createState() => _PicturesDialogState();
@@ -112,8 +119,11 @@ class _PicturesDialogState extends State<PicturesDialog> {
     if (kind == 'season') 'season': '${_season!.number}',
   };
 
-  Future<Json> _load(String kind) => _found[_slot(kind).values.join(' ')] ??=
-      _api.get<Json>('/titles/${widget.title.id}/images', _slot(kind));
+  Future<Json> _load(String kind) =>
+      _found[_slot(kind).values.join(' ')] ??= _api.get<Json>(
+        '/titles/${widget.title.id}/images',
+        {..._slot(kind), ...widget.from},
+      );
 
   Future<void> _run(Future<void> Function() work) async {
     setState(() {

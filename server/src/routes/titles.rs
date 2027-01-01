@@ -120,7 +120,7 @@ pub struct TitleDetail {
     trailer: Option<String>,
     /// Felder, die ein Abgleich nicht ändert
     locked: sqlx::types::Json<Vec<String>>,
-    /// Aus einer NFO von Jellyfin gelesen
+    /// Aus der NFO eines anderen Anbieters gelesen
     has_nfo: bool,
     /// Schon einmal mit einer Quelle abgeglichen
     matched: bool,

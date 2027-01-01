@@ -12,6 +12,7 @@ pub mod images;
 pub mod lrclib;
 pub mod musicbrainz;
 pub mod omdb;
+pub mod ratings;
 pub mod tmdb;
 pub mod tvdb;
 
@@ -78,14 +79,7 @@ impl Keys {
 
     pub async fn save(&self, db: &sqlx::SqlitePool) -> ApiResult<()> {
         let value = serde_json::to_string(self).map_err(|_| ApiError::INTERNAL)?;
-        sqlx::query(
-            "INSERT INTO settings (key, value) VALUES (?, ?)
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        )
-        .bind(SETTING)
-        .bind(value)
-        .execute(db)
-        .await?;
+        crate::routes::system::set_setting(db, SETTING, &value).await?;
         Ok(())
     }
 
@@ -382,7 +376,7 @@ pub(crate) fn list(value: &Value, key: &str) -> Vec<Value> {
 
 /// Nummern der Quellen sind Ziffern, bei IMDb mit „tt“ davor. Alles andere käme sonst als
 /// Teil des Pfads bei der Quelle an.
-fn valid_id(source: &str, id: &str) -> bool {
+pub(crate) fn valid_id(source: &str, id: &str) -> bool {
     let digits = match source {
         "omdb" | "imdb" => id.strip_prefix("tt").unwrap_or(""),
         _ => id,
@@ -425,12 +419,14 @@ fn candidate(details: Details) -> Candidate {
 }
 
 /// Sucht bei allen Quellen mit Schlüssel. Fällt eine aus, liefern die anderen trotzdem.
-pub async fn search(
+/// `with_omdb` aus spart deren Tageskontingent bei weiteren Versuchen.
+async fn search(
     state: &AppState,
     keys: &Keys,
     kind: Kind,
     query: &str,
     year: Option<i64>,
+    with_omdb: bool,
 ) -> (Vec<Candidate>, Vec<SourceError>) {
     let mut found = Vec::new();
     let mut errors = Vec::new();
@@ -464,7 +460,13 @@ pub async fn search(
                 Kind::Movie => Err(MetaError::NoKey),
             }
         },
-        omdb::search(state, keys, kind, query, year),
+        async {
+            if with_omdb {
+                omdb::search(state, keys, kind, query, year).await
+            } else {
+                Err(MetaError::NoKey)
+            }
+        },
     );
     take("tmdb", from_tmdb);
     take("tvdb", from_tvdb);
@@ -472,9 +474,34 @@ pub async fn search(
     (found, errors)
 }
 
-/// Holt einen Titel bei seiner Quelle und ergänzt die Bewertungen von OMDb, wenn eine
-/// IMDb-Nummer und ein Schlüssel da sind.
-pub async fn details(
+/// Wie [`search`] mit OMDb. Kommt nichts, folgen weitere Versuche bei TMDB und TheTVDB: ohne
+/// Jahr (der Ordner trägt oft das falsche), dann mit anderen Schreibweisen.
+pub async fn search_wide(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    query: &str,
+    year: Option<i64>,
+) -> (Vec<Candidate>, Vec<SourceError>) {
+    let (mut found, errors) = search(state, keys, kind, query, year, true).await;
+    // Antwortet TMDB oder TheTVDB nicht, helfen weitere Versuche dort nicht. Ein Fehler von
+    // OMDb (etwa das Tageslimit) hält sie nicht auf.
+    if errors.iter().any(|e| e.source != "omdb") || direct(query).is_some() {
+        return (found, errors);
+    }
+    let again = year.map(|_| query.to_owned());
+    for retry in again.into_iter().chain(auto::variants(query, true)) {
+        if !found.is_empty() {
+            break;
+        }
+        found = search(state, keys, kind, &retry, None, false).await.0;
+    }
+    (found, errors)
+}
+
+/// Holt einen Titel bei seiner Quelle, ohne die Bewertungen von OMDb und ohne Logo von
+/// fanart.tv ([`complete`] ergänzt beides).
+pub(crate) async fn plain(
     state: &AppState,
     keys: &Keys,
     kind: Kind,
@@ -484,18 +511,52 @@ pub async fn details(
     if !valid_id(source, id) {
         return Err(MetaError::NotFound);
     }
-    let mut found = match source {
-        "tmdb" => tmdb::details(state, keys, kind, id).await?,
-        "tvdb" => tvdb::details(state, keys, kind, id).await?,
-        "omdb" => return omdb::details(state, keys, id).await,
-        _ => return Err(MetaError::NotFound),
-    };
-    if let Some(imdb) = found.imdb_id.clone()
-        && let Ok(extra) = omdb::details(state, keys, &imdb).await
-    {
-        found.ratings.extend(extra.ratings);
+    match source {
+        "tmdb" => tmdb::details(state, keys, kind, id).await,
+        "tvdb" => tvdb::details(state, keys, kind, id).await,
+        "omdb" => omdb::details(state, keys, id).await,
+        _ => Err(MetaError::NotFound),
     }
-    fill_logo(state, keys, kind, &mut found).await;
+}
+
+/// Ergänzt die Bewertungen von OMDb, wenn eine IMDb-Nummer und ein Schlüssel da sind, und
+/// ein fehlendes Logo. Liefert den Fehler, an dem die Bewertungen gescheitert sind (etwa
+/// das verbrauchte Tageslimit); ohne Schlüssel oder Eintrag dort fehlt nichts.
+pub(crate) async fn complete(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    found: &mut Details,
+) -> Option<MetaError> {
+    // Von OMDb selbst geholt, ist alles schon da
+    if found.source == "omdb" {
+        return None;
+    }
+    let failed = match found.imdb_id.clone() {
+        Some(imdb) => match omdb::details(state, keys, &imdb).await {
+            Ok(extra) => {
+                found.ratings.extend(extra.ratings);
+                None
+            }
+            Err(MetaError::NoKey | MetaError::NotFound) => None,
+            Err(e) => Some(e),
+        },
+        None => None,
+    };
+    fill_logo(state, keys, kind, found).await;
+    failed
+}
+
+/// Holt einen Titel bei seiner Quelle, mit Bewertungen und Logo.
+pub async fn details(
+    state: &AppState,
+    keys: &Keys,
+    kind: Kind,
+    source: &str,
+    id: &str,
+) -> MetaResult<Details> {
+    let mut found = plain(state, keys, kind, source, id).await?;
+    complete(state, keys, kind, &mut found).await;
     Ok(found)
 }
 
@@ -533,7 +594,7 @@ pub async fn episodes(
 }
 
 /// Der Titel mit bekannter Nummer bei der ersten Quelle, die ihn kennt.
-pub async fn by_ids(
+pub(crate) async fn by_ids_plain(
     state: &AppState,
     keys: &Keys,
     kind: Kind,
@@ -545,7 +606,7 @@ pub async fn by_ids(
     let tmdb_id = tmdb_id.filter(|id| valid_id("tmdb", id));
     let imdb_id = imdb_id.filter(|id| valid_id("imdb", id));
     let tvdb_id = tvdb_id.filter(|id| valid_id("tvdb", id));
-    let found = if let (Some(id), Some(_)) = (tmdb_id, keys.tmdb()) {
+    if let (Some(id), Some(_)) = (tmdb_id, keys.tmdb()) {
         tmdb::details(state, keys, kind, id).await
     } else if let (Some(id), Some(_)) = (imdb_id, keys.tmdb()) {
         tmdb::find(state, keys, kind, "imdb_id", id).await
@@ -554,18 +615,10 @@ pub async fn by_ids(
     } else if let (Some(id), Some(_)) = (tvdb_id, keys.tvdb()) {
         tvdb::details(state, keys, kind, id).await
     } else if let (Some(id), Some(_)) = (imdb_id, keys.omdb()) {
-        return omdb::details(state, keys, id).await;
+        omdb::details(state, keys, id).await
     } else {
-        return Err(MetaError::NoKey);
-    };
-    let mut found = found?;
-    if let Some(imdb) = found.imdb_id.clone()
-        && let Ok(extra) = omdb::details(state, keys, &imdb).await
-    {
-        found.ratings.extend(extra.ratings);
+        Err(MetaError::NoKey)
     }
-    fill_logo(state, keys, kind, &mut found).await;
-    Ok(found)
 }
 
 #[cfg(test)]

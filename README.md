@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.2.0). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.2.1). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -38,7 +38,7 @@
   trennt mehrere Filme in einem Ordner. Was er nicht einlesen konnte, steht mit Grund in einer
   Liste (z. B. „Nicht lesbar – Leserechte prüfen“).
 - **Vorhandene Metadaten weiternutzen:** Der Server liest die NFO-Dateien und Bilder, die
-  Jellyfin neben die Dateien gelegt hat (Titel, Beschreibung, Freigabe, Genres, Plakat,
+  andere Programme neben die Dateien gelegt haben (Titel, Beschreibung, Freigabe, Genres, Plakat,
   Hintergrundbild, Folgenbilder).
 - **Metadaten aus dem Netz:** Abgleich mit TMDB, TheTVDB und OMDb, Bilder zusätzlich von
   fanart.tv. Du wählst den Treffer und
@@ -52,6 +52,13 @@
   sicher ist, landet in „Abgleich prüfen“ mit dem besten Vorschlag, ebenso Titel ohne Angaben.
   Dort lässt sich alles Offene der Reihe nach abgleichen; das Fenster zeigt dabei den Ordner
   des Titels, damit falsche Treffer auffallen.
+- **Nachsichtige Suche:** Fehlende Satzzeichen, Leerzeichen an anderer Stelle („zuhaus“ statt
+  „zu Haus“) und ein Tippfehler stören nicht. Findet die Quelle nichts, versucht der Server
+  weitere Schreibweisen. Ein Jahr in Klammern hinter dem Titel geht getrennt mit. Steht ein
+  Name vor dem Titel („Name - Titel“), zählt der Treffer für den Titel allein nur, wenn der
+  Name zum Sammelordner oder zur Besetzung passt; sonst bleibt er ein Vorschlag.
+- **Bewertungen aktualisieren:** Eine Aufgabe holt die Bewertungen für alle Titel mit einer
+  Nummer von TMDB oder IMDb neu. Reicht das Tageskontingent von OMDb nicht, macht sie jede Nacht von selbst weiter.
 - **Bearbeiten und sperren:** Angaben von Hand ändern. Ein gesperrtes Feld ändert kein Abgleich
   mehr. Ein Sortiertitel (auch `<sorttitle>` aus der NFO) bestimmt die Reihenfolge in der
   Bibliothek, etwa „American Pie 1“; ohne ihn gilt der Name.
@@ -91,7 +98,7 @@
   Server nichts.
 - **Bilder wählen:** Cover, Hintergrundbild, Logo und ein Cover je Staffel aus allem, was TMDB,
   TheTVDB und fanart.tv haben, oder eine eigene Datei. Das Logo steht auf der Titelseite statt der
-  Schrift (je Konto abschaltbar); `logo.png` oder `clearlogo.png` im Ordner (wie bei Jellyfin) wird mitgelesen. Die Serienseite zeigt die Staffeln als Reihe mit
+  Schrift (je Konto abschaltbar); `logo.png` oder `clearlogo.png` im Ordner (wie bei anderen Anbietern) wird mitgelesen. Die Serienseite zeigt die Staffeln als Reihe mit
   ihren Covern; der Abgleich holt sie mit, ein Bild im Staffelordner gilt vor dem geholten.
 - **Besetzung:** Ein Klick auf einen Kopf zeigt, in welchen deiner Filme, Serien und Alben er
   noch vorkommt.
@@ -201,7 +208,7 @@ Unter *Einstellungen › Metadaten-Quellen* trägt der Verwalter die Schlüssel 
 
 - **TMDB:** kostenlos unter themoviedb.org › Einstellungen › API.
 - **OMDb:** kostenlos unter omdbapi.com; liefert die Bewertungen von IMDb, Rotten Tomatoes und
-  Metacritic.
+  Metacritic. Der kostenlose Schlüssel reicht für 1.000 Anfragen am Tag.
 - **TheTVDB:** Ein Schlüssel gehört dort zu einem Projekt. Das fertige Image kann einen
   Schlüssel des Projekts mitbringen; ein eigener im Feld hat Vorrang. Verlangt der Schlüssel
   ein Abo, kommt die PIN aus dem eigenen TheTVDB-Konto dazu.
@@ -312,7 +319,7 @@ Tests der App: `cd app && flutter test`.
 server/src/lib.rs          alle Routen der API
 server/src/scan.rs         Ordner lesen: Filme, Serien, Staffeln, Folgen
 server/src/library.rs      Einlesen einer Bibliothek in die Datenbank
-server/src/nfo.rs          NFO-Dateien von Jellyfin lesen
+server/src/nfo.rs          NFO-Dateien anderer Anbieter lesen
 server/src/probe.rs        technische Daten einer Datei über ffprobe
 server/src/color.rs        Farbe eines Titels aus seinem Plakat
 server/src/meta/           TMDB, TheTVDB, OMDb, fanart.tv, MusicBrainz, TheAudioDB, LRCLIB

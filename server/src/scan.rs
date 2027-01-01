@@ -1,4 +1,4 @@
-//! Geht den Ordner einer Bibliothek durch und deutet die Namen so, wie Jellyfin sie erwartet:
+//! Geht den Ordner einer Bibliothek durch und deutet die Namen nach dem verbreiteten Schema:
 //! `Film (2013)/Film (2013).mkv`, `Serie (1993)/Staffel 11/Serie S11E02.mkv`.
 //! Liest nur das Dateisystem; nichts wird geschrieben.
 
@@ -13,7 +13,7 @@ pub(crate) const IMAGE: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 const AUDIO: [&str; 11] = [
     "mp3", "flac", "m4a", "ogg", "opus", "wav", "aac", "wma", "aiff", "ape", "wv",
 ];
-/// Ordner mit Zusatzmaterial, wie Jellyfin und Plex sie kennen
+/// Ordner mit Zusatzmaterial, wie andere Anbieter sie kennen
 const EXTRA_FOLDERS: [&str; 10] = [
     "extras",
     "trailers",
@@ -51,7 +51,7 @@ pub struct FoundTitle {
     pub nfo: Option<String>,
     pub poster: Option<String>,
     pub backdrop: Option<String>,
-    /// Schriftzug mit durchsichtigem Hintergrund (`logo`, `clearlogo` wie bei Jellyfin)
+    /// Schriftzug mit durchsichtigem Hintergrund (`logo`, `clearlogo` wie bei anderen Anbietern)
     pub logo: Option<String>,
     /// Cover je Staffel: im Staffelordner (`folder`, `poster`, `cover`) oder im Ordner der
     /// Serie (`season01-poster`, `season-specials-poster`)
@@ -341,7 +341,7 @@ fn file(root: &Path, path: String) -> Option<FoundFile> {
     })
 }
 
-/// `season01-poster` → 1, `season-specials-poster` → 0 (so legt Jellyfin sie in den Ordner
+/// `season01-poster` → 1, `season-specials-poster` → 0 (so legen andere Anbieter sie in den Ordner
 /// der Serie)
 pub(crate) fn season_of_poster(stem: &str) -> Option<i64> {
     let name = stem.to_ascii_lowercase();

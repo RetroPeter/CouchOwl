@@ -64,7 +64,13 @@ pub fn from_chapters(chapters: &[Chapter], duration: f64) -> (Option<Span>, Opti
 /// als Abschnitte in Werten.
 pub fn longest_match(a: &[u32], b: &[u32]) -> Option<((usize, usize), (usize, usize))> {
     let mut best: Option<((usize, usize), (usize, usize))> = None;
-    let len = |r: &((usize, usize), (usize, usize))| r.0.1 - r.0.0;
+    // Merkt sich die Stelle, wenn sie länger ist als die bisher beste
+    let mut keep = |(s, e): (usize, usize), shift: isize| {
+        if best.is_none_or(|((from, to), _)| e - s > to - from) {
+            let in_b = ((s as isize - shift) as usize, (e as isize - shift) as usize);
+            best = Some(((s, e), in_b));
+        }
+    };
     // `shift`: Wert i in a liegt bei i - shift in b
     for shift in -(b.len() as isize - 1)..a.len() as isize {
         let first = shift.max(0) as usize;
@@ -78,29 +84,18 @@ pub fn longest_match(a: &[u32], b: &[u32]) -> Option<((usize, usize), (usize, us
             if sound && (a[i] ^ b[j]).count_ones() <= MAX_BITS {
                 run = Some(run.map_or((i, i + 1), |(s, _)| (s, i + 1)));
                 gap = 0;
-            } else if let Some((s, e)) = run {
-                gap += 1;
-                if gap > MAX_GAP || i + 1 == last {
-                    let found = (
-                        (s, e),
-                        ((s as isize - shift) as usize, (e as isize - shift) as usize),
-                    );
-                    if best.as_ref().is_none_or(|b| len(&found) > len(b)) {
-                        best = Some(found);
-                    }
-                    run = None;
-                    gap = 0;
-                }
+                continue;
+            }
+            let Some(found) = run else { continue };
+            gap += 1;
+            if gap > MAX_GAP || i + 1 == last {
+                keep(found, shift);
+                run = None;
+                gap = 0;
             }
         }
-        if let Some((s, e)) = run {
-            let found = (
-                (s, e),
-                ((s as isize - shift) as usize, (e as isize - shift) as usize),
-            );
-            if best.as_ref().is_none_or(|b| len(&found) > len(b)) {
-                best = Some(found);
-            }
+        if let Some(found) = run {
+            keep(found, shift);
         }
     }
     best
@@ -357,15 +352,7 @@ pub async fn nightly(state: AppState) {
     loop {
         tokio::time::sleep(Duration::from_secs(10 * 60)).await;
         let hour = schedule(&state).await;
-        // SQLite kennt die Ortszeit über TZ des Containers
-        let now: Option<(i64, String)> = sqlx::query_as(
-            "SELECT CAST(strftime('%H', 'now', 'localtime') AS INTEGER), date('now', 'localtime')",
-        )
-        .fetch_optional(&state.db)
-        .await
-        .ok()
-        .flatten();
-        if let (Some(hour), Some((current, day))) = (hour, now)
+        if let (Some(hour), Some((current, day))) = (hour, local_time(&state.db).await)
             && current == hour
             && day != last_day
         {
@@ -373,6 +360,17 @@ pub async fn nightly(state: AppState) {
             crate::routes::tasks::start(&state, crate::routes::tasks::SEGMENTS);
         }
     }
+}
+
+/// Stunde und Tag in Ortszeit; SQLite kennt sie über TZ des Containers.
+pub(crate) async fn local_time(db: &sqlx::SqlitePool) -> Option<(i64, String)> {
+    sqlx::query_as(
+        "SELECT CAST(strftime('%H', 'now', 'localtime') AS INTEGER), date('now', 'localtime')",
+    )
+    .fetch_optional(db)
+    .await
+    .ok()
+    .flatten()
 }
 
 /// Eingestellte Stunde; nichts gespeichert heißt 3 Uhr, „off“ aus.

@@ -686,18 +686,26 @@ class _TasksPanelState extends State<TasksPanel> {
                     task['skipped'] as int? ?? 0,
                   );
                   final error = task['error'] as String?;
+                  final noRatings = task['no_ratings'] as int? ?? 0;
                   final state = running
                       ? l.taskProgress(done, total)
+                      // Am Tageslimit pausiert die Aufgabe nur; nachts geht es weiter
+                      : error == 'omdb_limit'
+                      ? l.taskRatingsPaused(done, total)
                       : error != null
                       ? errorText(context, ApiException(error))
                       : task['finished'] == null
                       ? l.taskNever
-                      : l.taskDone(done, skipped);
+                      : [
+                          l.taskDone(done, skipped),
+                          if (noRatings > 0) l.taskNoRatings(noRatings),
+                        ].join('. ');
                   final (name, info) = switch (id) {
                     'scan' => (l.taskScan, l.taskScanInfo),
                     'segments' => (l.taskSegments, l.taskSegmentsInfo),
                     'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
                     'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
+                    'ratings' => (l.taskRatings, l.taskRatingsInfo),
                     'media_images' => (
                       l.taskMediaImages,
                       l.taskMediaImagesInfo,

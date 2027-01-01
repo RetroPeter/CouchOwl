@@ -41,6 +41,19 @@ pub async fn info(State(state): State<AppState>) -> ApiResult<Json<SystemInfo>> 
     }))
 }
 
+/// Speichert eine Einstellung; ein vorhandener Wert wird ersetzt.
+pub async fn set_setting(db: &sqlx::SqlitePool, key: &str, value: &str) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO settings (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )
+    .bind(key)
+    .bind(value)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn setting(db: &sqlx::SqlitePool, key: &str) -> ApiResult<Option<String>> {
     Ok(
         sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
