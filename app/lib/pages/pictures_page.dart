@@ -17,6 +17,7 @@ Future<bool> openPictures(
   BuildContext context,
   TitleDetail title, {
   bool backdrop = false,
+  bool logo = false,
   Map<String, String> from = const {},
 }) async {
   var saved = false;
@@ -33,6 +34,7 @@ Future<bool> openPictures(
         child: PicturesDialog(
           title,
           backdrop: backdrop,
+          logo: logo,
           from: from,
           onSaved: () => saved = true,
         ),
@@ -49,6 +51,7 @@ class PicturesDialog extends StatefulWidget {
     this.title, {
     super.key,
     this.backdrop = false,
+    this.logo = false,
     this.from = const {},
     required this.onSaved,
   });
@@ -60,6 +63,9 @@ class PicturesDialog extends StatefulWidget {
 
   /// Öffnet gleich beim Hintergrundbild (Klick im Abgleich)
   final bool backdrop;
+
+  /// Öffnet bei den Logos
+  final bool logo;
 
   /// Nummern des im Abgleich gewählten Treffers (`tmdb_id`, `tvdb_id`). Die Bilder kommen
   /// dann von ihm, auch wenn er noch nicht übernommen ist.
@@ -76,7 +82,11 @@ class _PicturesDialogState extends State<PicturesDialog> {
   final _found = <String, Future<Json>>{};
 
   /// „poster“, „backdrop“, „logo“ oder „season“
-  late String _kind = widget.backdrop ? 'backdrop' : 'poster';
+  late String _kind = widget.logo
+      ? 'logo'
+      : widget.backdrop
+      ? 'backdrop'
+      : 'poster';
 
   /// Für welche Staffel der Reiter „Staffeln“ gerade wählt; zuerst die erste richtige
   late Season? _season =

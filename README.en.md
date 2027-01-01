@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.2.2). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.2.3). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -57,7 +57,11 @@
   otherwise it stays a suggestion.
 - **Rename folders and files:** matched titles can get uniform names:
   `Title (year)/Title (year).mkv` and `Show (2005 - 2019)/Staffel 01/S01E02 - Episode title.mkv`.
-  Subtitles, NFO files, trailers and episode images move along, collection folders stay. A
+  Subtitles, NFO files, trailers and episode images move along. The name holds only the work
+  and what sets the file apart: version (`Title (year) - Extended.mkv`) or part of an episode
+  (`S01E01a`). Versions of one film in separate folders become one title. Collection folders
+  can be dissolved; empty ones are removed afterwards. Titles matched twice and episodes whose
+  name is taken stay as they are and are listed. A
   preview shows every change old → new first; the run starts after two confirmations. The
   log keeps the last ten runs, and each can be undone. Watched state, resume points and
   downloads are kept.
@@ -104,7 +108,9 @@
   you tick, after two confirmations. Both need write access to the media folders.
 - **Music from the internet:** match albums with MusicBrainz and TheAudioDB (cover from the
   Cover Art Archive, year, genre, label, track list), field by field as for films. Picard IDs
-  in the tags apply at once. An artist page shows photo, biography and background
+  in the tags apply at once. Automatic matching works for albums too, with its own settings per
+  music library (sources MusicBrainz, TheAudioDB and fanart.tv, minimum, lead, fields);
+  uncertain albums appear in the same “Review matches” list as films and shows. An artist page shows photo, biography and background
   (TheAudioDB, fanart.tv) and all of the artist's albums. The server writes nothing into the
   music files. MusicBrainz, TheAudioDB (free test key) and LRCLIB need no key and are on by
   default; each can be switched off under Settings › Metadata sources.

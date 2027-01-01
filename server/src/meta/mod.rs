@@ -4,6 +4,7 @@
 //! entscheidet `apply`. Die Musik hat ihre eigene Form in `album`.
 
 pub mod album;
+pub mod album_auto;
 pub mod apply;
 pub mod audiodb;
 pub mod auto;
@@ -15,6 +16,7 @@ pub mod omdb;
 pub mod ratings;
 pub mod tmdb;
 pub mod tvdb;
+pub mod years;
 
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;

@@ -279,10 +279,10 @@ fn parse_name(raw: &str) -> FoundTitle {
 }
 
 /// Staffel und Folge aus dem Dateinamen: `S11E02`, `s01.e05`, `1x02`.
-/// Bei Doppelfolgen (`S01E01E02`) zählt die erste.
+/// Bei Doppelfolgen (`S01E01E02`) zählt die erste. Lange Serien zählen bis `S01E1234`.
 fn parse_episode(file: &str) -> Option<(i64, i64)> {
     static SE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z0-9])s(\d{1,4})[ ._-]*e(\d{1,3})").unwrap());
+        LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z0-9])s(\d{1,4})[ ._-]*e(\d{1,4})").unwrap());
     // „1920x1080“ ist keine Folge: höchstens zwei Ziffern vor dem x, davor keine weitere
     static X: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)(?:^|[^a-z0-9])(\d{1,2})x(\d{2,3})(?:[^0-9]|$)").unwrap()
@@ -306,7 +306,7 @@ pub(crate) fn parse_season(folder: &str) -> Option<i64> {
 /// Folge ohne Staffel im Dateinamen, wenn der Ordner die Staffel nennt: „Folge 3“, „E03“.
 fn parse_bare_episode(file: &str) -> Option<i64> {
     static RE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)(?:^|[^a-z0-9])(?:e|ep|episode|folge)[ ._-]*(\d{1,3})(?:[^0-9]|$)")
+        Regex::new(r"(?i)(?:^|[^a-z0-9])(?:e|ep|episode|folge)[ ._-]*(\d{1,4})(?:[^0-9]|$)")
             .unwrap()
     });
     RE.captures(file)?[1].parse().ok()
@@ -832,6 +832,12 @@ mod tests {
             ("Serie - 1x02 - Titel.mkv", Some((1, 2))),
             ("Serie S01E01E02.mkv", Some((1, 1))),
             ("Serie S00E03 Special.mkv", Some((0, 3))),
+            // Vierstellig: Folge 1000 ist nicht Folge 100
+            (
+                "S01E1000 - Mord bei Mondschein (1) [720p].mp4",
+                Some((1, 1000)),
+            ),
+            ("One Piece S01E1089.mkv", Some((1, 1089))),
             ("Film 1920x1080.mkv", None),
             ("Serie 720x480.mkv", None),
             ("Mass Effect.mkv", None),
@@ -862,5 +868,6 @@ mod tests {
         assert_eq!(parse_bare_episode("Folge 3.mkv"), Some(3));
         assert_eq!(parse_bare_episode("Serie - E07 - Titel.mkv"), Some(7));
         assert_eq!(parse_bare_episode("Titel.mkv"), None);
+        assert_eq!(parse_bare_episode("Folge 1024.mkv"), Some(1024));
     }
 }

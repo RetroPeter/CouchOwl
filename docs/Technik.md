@@ -499,6 +499,71 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   dessen, was iOS der App noch zugesteht (`os_proc_available_memory`, mindestens 64 MB). Die
   Stufe 2048 MB gibt es nicht mehr; wer sie gespeichert hatte, landet bei 256 MB.
 
+## Seit 0.2.3
+
+- **Arbeitsspeicher** (`memory.rs`): Nach jeder Aufgabe, nach jedem Einlesen und nach der
+  Vorschau des Umbenennens ruft der Server `malloc_trim`. glibc behält freien Speicher sonst,
+  wenn er zwischen belegtem liegt, und der Container wirkt im Leerlauf so voll wie mitten in
+  der Aufgabe. Speicher von `ffmpeg` und der Dateicache des Systems gehören nicht dazu.
+- **Folgennummern bis vier Stellen** (`scan.rs`): `S01E1000` ist Folge 1000. Bisher las das
+  Einlesen nur drei Ziffern, und Folgen ab 1000 landeten bei Folge 100 (Detektiv Conan, One
+  Piece). Das nächste Einlesen ordnet die Dateien richtig zu.
+- **Jahr der Quelle** (`meta/apply.rs`, `meta/years.rs`): Der Abgleich übernimmt das Jahr
+  immer, auch beim Ergänzen; nur ein gesperrtes Jahr bleibt. Die Aufgabe „Jahre abgleichen“
+  holt es für früher abgeglichene Titel nach (`year_checked`), startet nach dem Serverstart,
+  solange welche fehlen, und schreibt bei einer Änderung die Metadaten-Datei neu. Von Hand
+  gestartet sieht sie alle Titel neu nach. Titel ohne Abgleich behalten das Jahr aus dem
+  Ordnernamen.
+- **„Abgleich prüfen“** (`routes/auto_match.rs`): Die Liste hinter „Der Reihe nach abgleichen“
+  enthielt alle Titel, weil eine Variable im Code überschrieben wurde. Jetzt nur die offenen.
+- **Automatischer Abgleich für Musik** (`meta/album_auto.rs`, Migration `0024`): gebaut wie der
+  für Filme. Die Einstellungen einer Musik-Bibliothek (`MusicSettings`) stehen ebenfalls in
+  `libraries.auto_match`: an/aus, MusicBrainz-Nummer aus den Tags, Suche, Quellen
+  MusicBrainz, TheAudioDB und fanart.tv, Mindestwert, Vorsprung, Felder (Cover, Jahr, Genre,
+  Label, Künstler-Angaben). Eine unter „Metadaten-Quellen“ ausgeschaltete Quelle bleibt aus.
+  Punkte wie beim Abgleich von Hand (`album::score`); gefüllt werden nur leere Felder.
+  Unsichere Alben kommen nach `album_review`, `albums.auto_never` nimmt eines aus. Die Route
+  `GET /auto-match/review` liefert Titel und Alben zusammen (`kind` = `album`, Feld `id` statt
+  `title_id`) und `open_albums`; dazu `POST /auto-match/review/albums/{id}/accept` und
+  `PUT /music/albums/{id}/auto-never`. `GET /auto-match/defaults?kind=music` gibt die
+  Vorgaben für Musik.
+- **Bilder in den Medienordnern** (`media_images.rs`): Die Vorschau vor dem Einschalten las
+  jeden Staffelordner für jede Folge darin neu, bei 1000 Folgen 1000-mal. Auf der NAS dauerte
+  das länger, als die App wartet; der Schalter ließ sich nicht einschalten. Jetzt liest der
+  Plan jeden Ordner einmal (`Plan::dirs`). Dasselbe gilt für die Aufgabe selbst.
+- **Bibliothek anlegen** (App): Auch bei Musik gibt es den Reiter „Automatischer Abgleich“,
+  mit den Vorgaben für Musik (`GET /auto-match/defaults?kind=music`).
+- **„Metadaten bearbeiten“** (App): Cover, Hintergrundbild, Logo, Besetzung und Bewertungen
+  stehen in einem eigenen Abschnitt mit Vorschau, Herkunft („Datei im Ordner“ oder „aus dem
+  Netz“) und Schloss; „Bilder auswählen“ öffnet die Bildauswahl bei der passenden Art.
+- **Sortierung** (App): Filme und Serien beginnen mit „Titel A–Z“, die Merkliste weiter mit
+  „zuletzt hinzugefügt“.
+- **Umbenennen nach einer Regel** (`rename/`): Ein Ordner steht für ein Werk. Der Dateiname
+  nennt nur, was die Datei unterscheidet; was CouchOwl schon weiß oder nicht braucht, fällt
+  weg; was sich nicht eindeutig benennen lässt, bleibt und steht in der Liste.
+  - `edition.rs`: Fassungen aus einer festen Wortliste (Extended, Director's Cut, Uncut,
+    Kinofassung, Regrade …), gesucht in Datei, Ordner, gespeichertem Titel und im Sammelordner,
+    den der Film verlässt. Was im Titel des Werks steht, zählt nicht („Uncut Gems“). Der
+    gespeicherte Titel verliert für den Ordner „(1999)“ und eine Fassung am Ende. Teile
+    geteilter Folgen (`S01E01a`, „(Teil 2)“, bei mehreren Dateien je Folge auch „(2)“) behalten
+    ihren Buchstaben und den Titel aus dem alten Dateinamen.
+  - `draft.rs`: Planung je Titel. Eine Folge, deren neuer Name belegt wäre, behält ihren alten;
+    der Rest der Serie wird umbenannt (Grund `episode_kept`).
+  - `plan.rs`: Titel mit demselben Ziel. Dasselbe Werk (Nummer bei TMDB, IMDb oder TheTVDB),
+    nur Filme und kein Widerspruch beim Jahr im alten Ordnernamen: Fassungen, die zusammen
+    kommen. Heißen zwei Videos danach gleich oder ist ein Name belegt, ist es derselbe Film
+    doppelt (`duplicate`). Sonst `same_name`.
+  - Sammelordner auflösen (Einstellung `rename_flat`, ohne Eintrag an; `GET/PUT
+    /rename/options`): Filme kommen direkt in die Bibliothek. Der Titel, der als letzter aus
+    einem Ordner geht, entfernt ihn, wenn er leer ist (Schritt `rmdir`, Migration `0023`).
+    Bliebe genau ein loser Film ohne Filmordner daneben zurück, bleibt der Sammelordner: Das
+    Einlesen hielte ihn sonst für den Ordner dieses Films.
+  - Fassungen zusammenlegen (`run.rs`): Die Videos ziehen in den Ordner des bleibenden
+    Titels, ihre Zeilen in `files` gehören ihm, Merkliste und Favoriten gehen mit, der andere
+    Titel wird ausgeblendet (`missing_since`) und in `rename_merges` vermerkt. Zurücknehmen
+    trennt die beiden wieder, solange es den ausgeblendeten Titel noch gibt (das Einlesen
+    löscht ihn nach 7 Tagen). Der Gesehen-Stand hängt an der Datei und bleibt.
+
 ## Einlesen: was der Server schützt
 
 - Ist der Ordner einer Bibliothek leer oder nicht erreichbar (Laufwerk nicht eingehängt), ändert

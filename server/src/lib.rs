@@ -6,6 +6,7 @@ pub mod config;
 pub mod error;
 pub mod library;
 pub mod media_images;
+pub mod memory;
 pub mod meta;
 pub mod music;
 pub mod netguard;
@@ -107,7 +108,15 @@ pub fn app(state: state::AppState) -> Router {
             "/auto-match/review/{title}/accept",
             post(routes::auto_match::accept),
         )
+        .route(
+            "/auto-match/review/albums/{id}/accept",
+            post(routes::auto_match::accept_album),
+        )
         .route("/titles/{id}/auto-never", put(routes::auto_match::never))
+        .route(
+            "/music/albums/{id}/auto-never",
+            put(routes::auto_match::never_album),
+        )
         .route("/titles", get(titles::list))
         .route(
             "/titles/{id}",
@@ -148,6 +157,10 @@ pub fn app(state: state::AppState) -> Router {
         )
         .route("/rename", get(routes::rename::overview))
         .route("/rename/scan", post(routes::rename::scan))
+        .route(
+            "/rename/options",
+            get(routes::rename::options).put(routes::rename::set_options),
+        )
         .route("/rename/titles/{id}", get(routes::rename::title))
         .route("/rename/run", post(routes::rename::start))
         .route("/rename/runs", get(routes::rename::runs))

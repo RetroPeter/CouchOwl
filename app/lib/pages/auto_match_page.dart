@@ -91,13 +91,11 @@ class _LibraryEditPageState extends State<LibraryEditPage> {
                             library.name,
                             control: const SizedBox.shrink(),
                           ),
-                          SettingLine(
-                            l.libraryKind,
-                            library.kind == 'shows'
-                                ? l.kindShows
-                                : l.kindMovies,
-                            control: const SizedBox.shrink(),
-                          ),
+                          SettingLine(l.libraryKind, switch (library.kind) {
+                            'shows' => l.kindShows,
+                            'music' => l.kindMusic,
+                            _ => l.kindMovies,
+                          }, control: const SizedBox.shrink()),
                           SettingLine(
                             l.libraryFolder,
                             library.path,
@@ -178,7 +176,8 @@ class LibraryTabs extends StatelessWidget {
   }
 }
 
-/// Felder, die sich übernehmen lassen, in der Reihenfolge der Einstellungen
+/// Felder, die sich bei Filmen und Serien übernehmen lassen, in der Reihenfolge der
+/// Einstellungen
 const _fields = [
   'plot',
   'cast',
@@ -197,20 +196,27 @@ const _fields = [
   'title',
 ];
 
+/// Dasselbe für Alben
+const _musicFields = ['cover', 'year', 'genre', 'label', 'artist_info'];
+
 /// Einstellungen des automatischen Abgleichs einer Bibliothek. Jede Änderung speichert
 /// sofort.
 class AutoMatchSettings extends StatefulWidget {
-  const AutoMatchSettings(Library this.library, {super.key}) : onDraft = null;
+  const AutoMatchSettings(Library this.library, {super.key})
+    : onDraft = null,
+      music = false;
 
-  /// Für eine Bibliothek, die es noch nicht gibt: beginnt mit den Vorgaben des Servers,
-  /// speichert nichts und meldet jeden Stand an [onDraft].
+  /// Für eine Bibliothek, die es noch nicht gibt: beginnt mit den Vorgaben des Servers
+  /// (bei [music] denen für Musik), speichert nichts und meldet jeden Stand an [onDraft].
   const AutoMatchSettings.draft({
     super.key,
     required ValueChanged<Json> this.onDraft,
+    this.music = false,
   }) : library = null;
 
   final Library? library;
   final ValueChanged<Json>? onDraft;
+  final bool music;
 
   @override
   State<AutoMatchSettings> createState() => _AutoMatchSettingsState();
@@ -220,6 +226,9 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
   Json? _s;
   String? _error;
   bool _info = true;
+
+  /// Musik-Bibliotheken haben eigene Quellen, Felder und Punkte
+  bool get _music => widget.music || widget.library?.kind == 'music';
 
   String? get _path => switch (widget.library) {
     final library? => '/libraries/${library.id}/auto-match',
@@ -236,6 +245,7 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
     try {
       final s = await context.app.session.api.get<Json>(
         _path ?? '/auto-match/defaults',
+        {if (_path == null && _music) 'kind': 'music'},
       );
       if (!mounted) return;
       setState(() => _s = s);
@@ -281,6 +291,10 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
       'backdrop' => l.fieldBackdrop,
       'logo' => l.fieldLogo,
       'trailer' => l.trailer,
+      'year' => l.albumFieldYear,
+      'genre' => l.albumFieldGenre,
+      'label' => l.albumFieldLabel,
+      'artist_info' => l.autoFieldArtistInfo,
       'seasons' => l.autoFieldSeasons,
       'episode_names' => l.autoFieldEpisodeNames,
       'episode_plots' => l.autoFieldEpisodePlots,
@@ -315,6 +329,14 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
     final min = (s['min_score'] as num).toInt();
     final lead = (s['lead'] as num).toInt();
     final fields = (s['fields'] as List).cast<String>().toSet();
+    final music = _music;
+    final all = music ? _musicFields : _fields;
+    String? fieldHint(String field) => switch (field) {
+      'title' => l.autoTitleHint,
+      'more' => l.autoMoreHint,
+      'artist_info' => l.autoFieldArtistInfoHint,
+      _ => null,
+    };
     Widget slider(String key, int value, int max, String label) => SizedBox(
       width: 300,
       child: Row(
@@ -350,19 +372,47 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
         SettingCard(
           title: l.autoSectionAuto,
           children: [
-            toggle('enabled', l.autoEnabled, l.autoEnabledHint),
-            toggle('by_id', l.autoById, l.autoByIdHint),
-            toggle('search', l.autoSearch, l.autoSearchHint, last: true),
+            toggle(
+              'enabled',
+              l.autoEnabled,
+              music ? l.autoEnabledHintMusic : l.autoEnabledHint,
+            ),
+            toggle(
+              'by_id',
+              music ? l.autoByIdMusic : l.autoById,
+              l.autoByIdHint,
+            ),
+            toggle(
+              'search',
+              music ? l.autoSearchMusic : l.autoSearch,
+              music ? l.autoSearchHintMusic : l.autoSearchHint,
+              last: true,
+            ),
           ],
         ),
         const SizedBox(height: 16),
         SettingCard(
           title: l.autoSectionSources,
-          children: [
-            toggle('tmdb', '1 · TMDB', l.autoTmdbHint),
-            toggle('tvdb', '2 · TVDB', l.autoTvdbHint),
-            toggle('omdb', '3 · OMDb', l.autoOmdbHint, last: true),
-          ],
+          children: music
+              ? [
+                  toggle(
+                    'musicbrainz',
+                    '1 · MusicBrainz',
+                    l.autoMusicbrainzHint,
+                  ),
+                  toggle('audiodb', '2 · TheAudioDB', l.autoAudiodbHint),
+                  toggle(
+                    'fanart',
+                    '3 · fanart.tv',
+                    l.autoFanartHint,
+                    last: true,
+                  ),
+                ]
+              : [
+                  toggle('tmdb', '1 · TMDB', l.autoTmdbHint),
+                  toggle('tvdb', '2 · TVDB', l.autoTvdbHint),
+                  toggle('omdb', '3 · OMDb', l.autoOmdbHint, last: true),
+                ],
         ),
         const SizedBox(height: 16),
         SettingCard(
@@ -382,7 +432,11 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
           ],
         ),
         const SizedBox(height: 16),
-        _InfoBox(open: _info, onToggle: () => setState(() => _info = !_info)),
+        _InfoBox(
+          open: _info,
+          music: music,
+          onToggle: () => setState(() => _info = !_info),
+        ),
         const SizedBox(height: 16),
         SettingCard(
           title: l.autoSectionFields,
@@ -393,7 +447,7 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
                 spacing: 20,
                 runSpacing: 4,
                 children: [
-                  for (final field in _fields)
+                  for (final field in all)
                     SizedBox(
                       width: 260,
                       child: CheckboxListTile(
@@ -402,13 +456,12 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
                         controlAffinity: ListTileControlAffinity.leading,
                         value: fields.contains(field),
                         title: Text(_fieldName(field)),
-                        subtitle: field == 'title'
-                            ? Text(l.autoTitleHint)
-                            : field == 'more'
-                            ? Text(l.autoMoreHint)
-                            : null,
+                        subtitle: switch (fieldHint(field)) {
+                          final hint? => Text(hint),
+                          null => null,
+                        },
                         onChanged: (v) => _set('fields', [
-                          for (final f in _fields)
+                          for (final f in all)
                             if (f == field ? v == true : fields.contains(f)) f,
                         ]),
                       ),
@@ -424,7 +477,7 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
                 ),
               ),
               child: Text(
-                l.autoProtection,
+                music ? l.autoProtectionMusic : l.autoProtection,
                 style: TextStyle(fontSize: 12, height: 1.5, color: skin.muted),
               ),
             ),
@@ -435,26 +488,44 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
   }
 }
 
-/// „So wird ‚passt zu‘ gezählt“: Punktetabelle und Beispiel, aufklappbar.
+/// „So wird ‚passt zu‘ gezählt“: Punktetabelle und Beispiel, aufklappbar. Bei Musik die
+/// Punkte für Alben, ohne Beispiel.
 class _InfoBox extends StatelessWidget {
-  const _InfoBox({required this.open, required this.onToggle});
+  const _InfoBox({
+    required this.open,
+    required this.music,
+    required this.onToggle,
+  });
 
   final bool open;
+  final bool music;
   final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l;
     final skin = context.skin;
-    final points = [
-      (l.autoPointTitle, '40'),
-      (l.autoPointSimilar, '20'),
-      (l.autoPointYear, '25'),
-      (l.autoPointYearNear, '10'),
-      (l.autoPointOriginal, '15'),
-      (l.autoPointLength, '10'),
-      (l.autoPointId, l.autoPointIdValue),
-    ];
+    final points = music
+        ? [
+            (l.autoPointAlbum, '40'),
+            (l.autoPointAlbumSimilar, '20'),
+            (l.autoPointArtist, '30'),
+            (l.autoPointArtistStart, '15'),
+            (l.autoPointYear, '15'),
+            (l.autoPointYearNear, '5'),
+            (l.autoPointTracks, '15'),
+            (l.autoPointTracksNear, '5'),
+            (l.autoPointMbid, l.autoPointIdValue),
+          ]
+        : [
+            (l.autoPointTitle, '40'),
+            (l.autoPointSimilar, '20'),
+            (l.autoPointYear, '25'),
+            (l.autoPointYearNear, '10'),
+            (l.autoPointOriginal, '15'),
+            (l.autoPointLength, '10'),
+            (l.autoPointId, l.autoPointIdValue),
+          ];
     final table = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -539,7 +610,9 @@ class _InfoBox extends StatelessWidget {
           if (open) ...[
             const SizedBox(height: 12),
             LayoutBuilder(
-              builder: (context, box) => box.maxWidth < 640
+              builder: (context, box) => music
+                  ? table
+                  : box.maxWidth < 640
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [table, const SizedBox(height: 16), example],

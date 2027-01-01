@@ -1,6 +1,6 @@
 [package]
 name = "couchowl"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 license = "AGPL-3.0-only"
 authors = ["Peter Schäfer (RetroPeter) <info@retropeter.de>"]
@@ -28,6 +28,10 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "query"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Nur für `malloc_trim` (memory.rs); das gibt es in der C-Bibliothek des Images
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+libc = "0.2"
 
 [dev-dependencies]
 http-body-util = "0.1"

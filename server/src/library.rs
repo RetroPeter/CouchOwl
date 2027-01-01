@@ -164,6 +164,8 @@ pub async fn run(state: &AppState, library: i64) -> ScanReport {
     if let Err(e) = save_report(&state.db, library, &report).await {
         tracing::error!("Bericht des Einlesens nicht gespeichert: {e:?}");
     }
+    // Das Einlesen hält kurz die Angaben aller Titel im Speicher; danach wieder frei
+    crate::memory::trim();
     report
 }
 

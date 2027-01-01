@@ -19,11 +19,14 @@ fn exists(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
 }
 
-/// Führt einen Schritt aus. Überschrieben wird nie: Ein belegtes Ziel ist ein Fehler.
+/// Führt einen Schritt aus. Überschrieben wird nie: Ein belegtes Ziel ist ein Fehler. Ein
+/// Ordner wird nur entfernt, wenn er leer ist.
 fn perform(root: &Path, step: &Step) -> std::io::Result<()> {
     let to = root.join(&step.new);
-    if step.kind == StepKind::Mkdir {
-        return std::fs::create_dir(to);
+    match step.kind {
+        StepKind::Mkdir => return std::fs::create_dir(to),
+        StepKind::Rmdir => return std::fs::remove_dir(root.join(&step.old)),
+        StepKind::Dir | StepKind::File => {}
     }
     let from = root.join(&step.old);
     if !exists(&from) {
@@ -44,10 +47,20 @@ fn perform(root: &Path, step: &Step) -> std::io::Result<()> {
     std::fs::rename(from, to)
 }
 
-/// Nimmt einen ausgeführten Schritt zurück; ein angelegter Ordner geht nur leer wieder weg
+/// Nimmt einen ausgeführten Schritt zurück; ein angelegter Ordner geht nur leer wieder weg,
+/// ein entfernter entsteht wieder
 fn revert(root: &Path, step: &Step) -> std::io::Result<()> {
-    if step.kind == StepKind::Mkdir {
-        return std::fs::remove_dir(root.join(&step.new));
+    match step.kind {
+        StepKind::Mkdir => return std::fs::remove_dir(root.join(&step.new)),
+        StepKind::Rmdir => {
+            let dir = root.join(&step.old);
+            return if dir.is_dir() {
+                Ok(())
+            } else {
+                std::fs::create_dir(dir)
+            };
+        }
+        StepKind::Dir | StepKind::File => {}
     }
     perform(
         root,
@@ -229,9 +242,74 @@ pub async fn recover(state: &AppState) -> sqlx::Result<()> {
     Ok(())
 }
 
+/// Macht aus einer Fassung und dem Titel, zu dem sie kam, einen: Ihre Dateien gehören jetzt
+/// ihm, Merkliste und Favoriten gehen mit, sie selbst ist ausgeblendet (verschwunden). Der
+/// Gesehen-Stand hängt an der Datei und bleibt. Zurücknehmen macht sie wieder zu zweien.
+async fn merge(tx: &mut SqliteConnection, run: i64, title: i64, into: i64) -> sqlx::Result<()> {
+    sqlx::query("UPDATE files SET title_id = ? WHERE title_id = ?")
+        .bind(into)
+        .bind(title)
+        .execute(&mut *tx)
+        .await?;
+    for copy in [
+        "INSERT OR IGNORE INTO watchlist (user_id, title_id, added_at)
+         SELECT user_id, ?, added_at FROM watchlist WHERE title_id = ?",
+        "INSERT OR IGNORE INTO favorites (user_id, title_id, added_at)
+         SELECT user_id, ?, added_at FROM favorites WHERE title_id = ?",
+    ] {
+        sqlx::query(copy)
+            .bind(into)
+            .bind(title)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("UPDATE titles SET missing_since = ? WHERE id = ?")
+        .bind(now())
+        .bind(title)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO rename_merges (run_id, title_id, into_id) VALUES (?, ?, ?)")
+        .bind(run)
+        .bind(title)
+        .bind(into)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
+}
+
+/// Entfernt Ordner, die nach dem Titel leer sind. Was nicht geht (es liegt doch noch etwas
+/// darin), bleibt ohne Fehler stehen.
+async fn tidy(state: &AppState, run: i64, item: &Item, root: &Path) -> sqlx::Result<()> {
+    for dir in &item.tidy {
+        let id = sqlx::query(
+            "INSERT INTO rename_steps (run_id, library_id, title_id, kind, old, new)
+             VALUES (?, ?, ?, 'rmdir', ?, '')",
+        )
+        .bind(run)
+        .bind(item.library_id)
+        .bind(item.title_id)
+        .bind(dir)
+        .execute(&state.db)
+        .await?
+        .last_insert_rowid();
+        let path = root.join(dir);
+        let gone = tokio::task::spawn_blocking(move || std::fs::remove_dir(path).is_ok())
+            .await
+            .unwrap_or(false);
+        let confirm = if gone {
+            "UPDATE rename_steps SET done = 1 WHERE id = ?"
+        } else {
+            "DELETE FROM rename_steps WHERE id = ?"
+        };
+        sqlx::query(confirm).bind(id).execute(&state.db).await?;
+    }
+    Ok(())
+}
+
 /// Benennt einen Titel um: `false`, wenn es nicht ging (dann ist alles wie vorher).
 async fn rename_one(state: &AppState, run: i64, item: &Item) -> sqlx::Result<bool> {
-    if playing(state).await?.contains(&item.title_id) {
+    let busy = playing(state).await?;
+    if busy.contains(&item.title_id) || item.into.is_some_and(|into| busy.contains(&into)) {
         return Ok(false);
     }
     let Some(root) = library::resolve(&state.cfg.media_dir, &item.library) else {
@@ -239,10 +317,15 @@ async fn rename_one(state: &AppState, run: i64, item: &Item) -> sqlx::Result<boo
     };
     // Erst eintragen, dann die Platte ändern: So lässt sich ein Absturz mittendrin aufräumen
     let mut tx = state.db.begin().await?;
+    // Eine Fassung behält ihren Eintrag in `titles.folder`; der Ordner gehört dem anderen Titel
     let folder = Step {
         kind: StepKind::Dir,
         old: item.folder.clone(),
-        new: item.new_folder.clone(),
+        new: if item.into.is_some() {
+            item.folder.clone()
+        } else {
+            item.new_folder.clone()
+        },
     };
     for (kind, step) in item
         .steps
@@ -265,7 +348,8 @@ async fn rename_one(state: &AppState, run: i64, item: &Item) -> sqlx::Result<boo
     }
     tx.commit().await?;
     let steps = item.steps.clone();
-    let ok = tokio::task::spawn_blocking(move || perform_all(&root, &steps, true))
+    let on = root.clone();
+    let ok = tokio::task::spawn_blocking(move || perform_all(&on, &steps, true))
         .await
         .unwrap_or(false);
     if !ok {
@@ -277,16 +361,20 @@ async fn rename_one(state: &AppState, run: i64, item: &Item) -> sqlx::Result<boo
         return Ok(false);
     }
     let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
-    remap(&mut tx, item.title_id, &item.new_folder, &|path| {
+    remap(&mut tx, item.title_id, &folder.new, &|path| {
         moved(path, &item.steps)
     })
     .await?;
+    if let Some(into) = item.into {
+        merge(&mut tx, run, item.title_id, into).await?;
+    }
     sqlx::query("UPDATE rename_steps SET done = 1 WHERE run_id = ? AND title_id = ?")
         .bind(run)
         .bind(item.title_id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    tidy(state, run, item, &root).await?;
     Ok(true)
 }
 
@@ -297,10 +385,13 @@ async fn run(
     user: &str,
     tick: Tick<'_>,
 ) -> sqlx::Result<()> {
+    // Ohne den Titel, zu dem eine Fassung kommt, bleibt auch die Fassung
     let items: Vec<&Item> = plan
         .items
         .iter()
-        .filter(|item| !except.contains(&item.title_id))
+        .filter(|item| {
+            !except.contains(&item.title_id) && item.into.is_none_or(|into| !except.contains(&into))
+        })
         .collect();
     let run =
         sqlx::query("INSERT INTO rename_runs (started_at, user_name, skipped) VALUES (?, ?, ?)")
@@ -355,6 +446,36 @@ async fn run(
     Ok(())
 }
 
+/// Trennt eine Fassung wieder von dem Titel, zu dem sie kam: Ihre Dateien (dort, wo der Lauf
+/// sie hinlegte) gehören wieder ihr, und sie ist wieder da. Merkliste und Favoriten, die mit
+/// zum anderen Titel gingen, bleiben dort auch.
+async fn split(
+    tx: &mut SqliteConnection,
+    run: i64,
+    title: i64,
+    into: i64,
+    steps: &[Step],
+) -> sqlx::Result<()> {
+    for step in steps.iter().filter(|s| s.kind == StepKind::File) {
+        sqlx::query("UPDATE files SET title_id = ? WHERE title_id = ? AND path = ?")
+            .bind(title)
+            .bind(into)
+            .bind(&step.new)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("UPDATE titles SET missing_since = NULL WHERE id = ?")
+        .bind(title)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM rename_merges WHERE run_id = ? AND title_id = ?")
+        .bind(run)
+        .bind(title)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
+}
+
 /// Nimmt einen Lauf zurück, Titel für Titel in umgekehrter Reihenfolge. Was sich seitdem
 /// geändert hat (verschoben, gelöscht, alter Name wieder belegt), bleibt und wird gemeldet.
 async fn undo(state: &AppState, run: i64, tick: Tick<'_>) -> sqlx::Result<()> {
@@ -403,7 +524,25 @@ async fn undo(state: &AppState, run: i64, tick: Tick<'_>) -> sqlx::Result<()> {
         let root = rows
             .first()
             .and_then(|row| library::resolve(&state.cfg.media_dir, &row.library));
-        let (Some(root), Some(folder), false) = (root, folder, busy.contains(&title)) else {
+        // Eine Fassung lässt sich nur trennen, solange es ihren Titel noch gibt
+        let into: Option<i64> = sqlx::query_scalar(
+            "SELECT into_id FROM rename_merges WHERE run_id = ? AND title_id = ?",
+        )
+        .bind(run)
+        .bind(title)
+        .fetch_optional(&state.db)
+        .await?;
+        let exists = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM titles WHERE id = ?")
+            .bind(title)
+            .fetch_one(&state.db)
+            .await?
+            > 0;
+        let (Some(root), Some(folder), false, true) = (
+            root,
+            folder,
+            busy.contains(&title),
+            into.is_none() || exists,
+        ) else {
             report.skipped.push(label);
             continue;
         };
@@ -417,12 +556,10 @@ async fn undo(state: &AppState, run: i64, tick: Tick<'_>) -> sqlx::Result<()> {
         }
         let back = reversed(&steps);
         let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
-        if sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM titles WHERE id = ?")
-            .bind(title)
-            .fetch_one(&mut *tx)
-            .await?
-            > 0
-        {
+        if let Some(into) = into {
+            split(&mut tx, run, title, into, &steps).await?;
+        }
+        if exists {
             remap(&mut tx, title, &folder.old, &|path| moved(path, &back)).await?;
         }
         sqlx::query("DELETE FROM rename_steps WHERE run_id = ? AND title_id = ?")

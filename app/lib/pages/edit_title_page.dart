@@ -6,21 +6,28 @@ import '../core/models.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
+import 'edit_title_parts.dart';
 
-/// Öffnet „Metadaten bearbeiten“. `true`: Es wurde gespeichert.
-Future<bool> openEditTitle(BuildContext context, TitleDetail title) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => EditTitleDialog(title),
-    ) ??
-    false;
+/// Öffnet „Metadaten bearbeiten“. `true`: Es wurde gespeichert, auch nur in der
+/// Bildauswahl, gleich wie der Dialog danach geschlossen wird.
+Future<bool> openEditTitle(BuildContext context, TitleDetail title) async {
+  var pictures = false;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (_) => EditTitleDialog(title, onPictures: () => pictures = true),
+  );
+  return (saved ?? false) || pictures;
+}
 
 /// Angaben eines Titels von Hand ändern. Jedes Feld hat ein Schloss: Ist es zu, ändert
 /// ein Abgleich das Feld nicht mehr. Was hier geändert wird, schließt sein Schloss selbst.
 class EditTitleDialog extends StatefulWidget {
-  const EditTitleDialog(this.title, {super.key});
+  const EditTitleDialog(this.title, {super.key, this.onPictures});
 
   final TitleDetail title;
+
+  /// In der Bildauswahl wurde gespeichert
+  final VoidCallback? onPictures;
 
   @override
   State<EditTitleDialog> createState() => _EditTitleDialogState();
@@ -55,6 +62,22 @@ class _EditTitleDialogState extends State<EditTitleDialog> {
   void initState() {
     super.initState();
     _initial = {for (final e in _fields.entries) e.key: e.value.text};
+  }
+
+  /// Was der Abschnitt „Aus dem Abgleich“ zeigt; nach der Bildauswahl neu geladen
+  late TitleDetail _shown = _t;
+
+  Future<void> _pictures(bool saved) async {
+    if (!saved) return;
+    widget.onPictures?.call();
+    try {
+      final fresh = await context.app.session.api
+          .get<Json>('/titles/${_t.id}')
+          .then(TitleDetail.fromJson);
+      if (mounted) setState(() => _shown = fresh);
+    } on Object {
+      // Ohne Antwort bleibt die alte Vorschau; gespeichert ist die Auswahl trotzdem
+    }
   }
 
   late int? _age = _t.age;
@@ -216,21 +239,7 @@ class _EditTitleDialogState extends State<EditTitleDialog> {
               _field('tmdb_id', 'TMDB'),
               _field('imdb_id', 'IMDb'),
               _field('tvdb_id', 'TheTVDB'),
-              // Felder ohne Eingabe: nur das Schloss
-              for (final (field, label) in [
-                ('cover', l.fieldCover),
-                ('backdrop', l.fieldBackdrop),
-                ('logo', l.fieldLogo),
-                ('cast', l.tabCast),
-                ('ratings', l.fieldRatings),
-                if (_t.isShow) ('episodes', l.fieldEpisodes),
-              ])
-                Row(
-                  children: [
-                    Expanded(child: Text(label)),
-                    _lock(field),
-                  ],
-                ),
+              EditFromMatch(_shown, lock: _lock, onPictures: _pictures),
               if (_error case final error?)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),

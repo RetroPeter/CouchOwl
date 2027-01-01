@@ -21,6 +21,7 @@ import 'play_actions.dart';
 import 'player_page.dart';
 import 'show_sections.dart';
 import 'download_parts.dart';
+import 'rating_text.dart';
 import 'title_parts.dart';
 import 'title_phone.dart';
 import 'title_tabs.dart';
@@ -552,33 +553,18 @@ class TitleRatings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String number(double v, {bool whole = false}) => whole
-        ? v.round().toString()
-        : v.toStringAsFixed(1).replaceAll('.', ',');
-    // In der Reihenfolge des Entwurfs; unbekannte Quellen am Ende
-    const order = ['tmdb', 'imdb', 'rt', 'metacritic', 'tvdb'];
-    int rank(String source) =>
-        order.contains(source) ? order.indexOf(source) : order.length;
-    final ratings = Map.fromEntries(
-      title.ratings.entries.toList()
-        ..sort((a, b) => rank(a.key).compareTo(rank(b.key))),
-    );
+    final ratings = sortedRatings(title.ratings);
     return Wrap(
       spacing: 20,
       runSpacing: 6,
       children: [
         if (ratings.isEmpty)
           Rating(
-            title.rating == null ? null : number(title.rating!),
+            title.rating == null ? null : ratingNumber(title.rating!),
             context.l.ratingFromNfo,
           ),
         for (final e in ratings.entries)
-          Rating(
-            e.key == 'rt'
-                ? '${number(e.value, whole: true)} %'
-                : number(e.value, whole: e.key == 'metacritic'),
-            sourceName(e.key),
-          ),
+          Rating(ratingText(e.key, e.value), sourceName(e.key)),
       ],
     );
   }

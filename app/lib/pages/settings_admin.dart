@@ -709,6 +709,7 @@ class _TasksPanelState extends State<TasksPanel> {
                     'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
                     'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
                     'ratings' => (l.taskRatings, l.taskRatingsInfo),
+                    'years' => (l.taskYears, l.taskYearsInfo),
                     'rename' => (l.taskRename, l.taskRenameInfo),
                     'media_images' => (
                       l.taskMediaImages,

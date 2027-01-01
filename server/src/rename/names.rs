@@ -23,7 +23,8 @@ pub(super) const FIXED_IMAGES: [&str; 8] = [
 pub(super) const MAX_NAME: usize = 180;
 
 /// Für Windows und Netzlaufwerke: „:“ wird „ - “, verbotene Zeichen fallen weg, ebenso
-/// Punkte und Leerzeichen am Ende.
+/// Punkte und Leerzeichen am Ende. Punkte am Anfang („… denn zum Küssen“) fallen auch weg:
+/// Solche Namen übergeht das Einlesen.
 pub fn clean(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for c in name.chars() {
@@ -35,7 +36,10 @@ pub fn clean(name: &str) -> String {
         }
     }
     let joined = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    joined.trim_end_matches(['.', ' ']).to_owned()
+    joined
+        .trim_start_matches(['.', '…', ' '])
+        .trim_end_matches(['.', ' '])
+        .to_owned()
 }
 
 /// Kürzt `text` auf höchstens `max` Bytes, ohne ein Zeichen zu teilen
@@ -80,9 +84,9 @@ pub(super) fn season_dir(season: i64) -> String {
 /// Nur lückenlos aufsteigende Nummern zählen; alles andere ist Zufall im Namen.
 pub(super) fn more_episodes(file: &str, episode: i64) -> Vec<i64> {
     static MULTI: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"(?i)(?:^|[^a-z0-9])s\d{1,4}[ ._-]*e\d{1,3}((?:[ ._-]*e\d{1,3})+)").unwrap()
+        Regex::new(r"(?i)(?:^|[^a-z0-9])s\d{1,4}[ ._-]*e\d{1,4}((?:[ ._-]*e\d{1,4})+)").unwrap()
     });
-    static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)e(\d{1,3})").unwrap());
+    static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)e(\d{1,4})").unwrap());
     let Some(found) = MULTI.captures(file) else {
         return Vec::new();
     };
@@ -97,9 +101,19 @@ pub(super) fn more_episodes(file: &str, episode: i64) -> Vec<i64> {
     if rising { numbers } else { Vec::new() }
 }
 
-/// „S01E02 - Folgentitel“; ohne Titel nur „S01E02“
-pub(super) fn episode_stem(season: i64, episode: i64, more: &[i64], name: Option<&str>) -> String {
+/// „S01E02 - Folgentitel“; ohne Titel nur „S01E02“; ein Teil einer geteilten Folge
+/// „S01E02a - Titel des Teils“
+pub(super) fn episode_stem(
+    season: i64,
+    episode: i64,
+    part: Option<char>,
+    more: &[i64],
+    name: Option<&str>,
+) -> String {
     let mut stem = format!("S{season:02}E{episode:02}");
+    if let Some(part) = part {
+        stem.push(part);
+    }
     for e in more {
         stem.push_str(&format!("E{e:02}"));
     }
@@ -201,6 +215,15 @@ mod tests {
         assert_eq!(clean("Ende gut...  "), "Ende gut");
         assert_eq!(clean("Face/Off"), "FaceOff");
         assert_eq!(
+            clean("... denn zum Küssen sind sie da"),
+            "denn zum Küssen sind sie da"
+        );
+        assert_eq!(
+            clean("…und sowas muß um 8 ins Bett"),
+            "und sowas muß um 8 ins Bett"
+        );
+        assert_eq!(clean("Halleluja… Amigo"), "Halleluja… Amigo");
+        assert_eq!(
             clean("(T)Raumschiff Surprise – Periode 1"),
             "(T)Raumschiff Surprise – Periode 1"
         );
@@ -230,13 +253,24 @@ mod tests {
     #[test]
     fn episodes_are_named_by_number_and_title() {
         assert_eq!(
-            episode_stem(1, 2, &[], Some("Der Umzug")),
+            episode_stem(1, 2, None, &[], Some("Der Umzug")),
             "S01E02 - Der Umzug"
         );
-        assert_eq!(episode_stem(1, 2, &[], None), "S01E02");
-        assert_eq!(episode_stem(1, 2, &[], Some(" ? ")), "S01E02");
-        assert_eq!(episode_stem(12, 103, &[], Some("A: B")), "S12E103 - A - B");
-        assert_eq!(episode_stem(1, 1, &[2], Some("Pilot")), "S01E01E02 - Pilot");
+        assert_eq!(episode_stem(1, 2, None, &[], None), "S01E02");
+        assert_eq!(episode_stem(1, 2, None, &[], Some(" ? ")), "S01E02");
+        assert_eq!(
+            episode_stem(12, 103, None, &[], Some("A: B")),
+            "S12E103 - A - B"
+        );
+        assert_eq!(
+            episode_stem(1, 1, None, &[2], Some("Pilot")),
+            "S01E01E02 - Pilot"
+        );
+        assert_eq!(
+            episode_stem(1, 1, Some('b'), &[], Some("Regenbogen und der Puck")),
+            "S01E01b - Regenbogen und der Puck"
+        );
+        assert_eq!(episode_stem(1, 1000, None, &[], None), "S01E1000");
         assert_eq!(more_episodes("Serie.S01E01E02.mkv", 1), [2]);
         assert_eq!(more_episodes("Serie S01E01-E02-E03.mkv", 1), [2, 3]);
         // Keine Folge: Zahlen, die nicht anschließen

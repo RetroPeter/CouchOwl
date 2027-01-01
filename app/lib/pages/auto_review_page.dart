@@ -8,13 +8,14 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
 import '../widgets/setting_parts.dart';
+import 'album_match.dart';
 import 'match_page.dart';
 
 /// Reiter der Liste: unsicher, kein Treffer, vom automatischen Abgleich ausgenommen
 enum _Tab { unsure, none, never }
 
-/// „Abgleich prüfen“: Was der automatische Abgleich nicht sicher zuordnen konnte. Ein
-/// Bereich der Einstellungen; nichts davon wurde verändert.
+/// „Abgleich prüfen“: Was der automatische Abgleich nicht sicher zuordnen konnte, Titel
+/// und Alben in einer Liste. Ein Bereich der Einstellungen; nichts davon wurde verändert.
 class AutoReviewPanel extends StatefulWidget {
   const AutoReviewPanel({super.key});
 
@@ -29,8 +30,8 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
   Json? _data;
   String? _error;
 
-  /// Titel, an denen gerade gearbeitet wird
-  final _busy = <int>{};
+  /// Einträge, an denen gerade gearbeitet wird ([_key])
+  final _busy = <String>{};
 
   @override
   void initState() {
@@ -46,10 +47,7 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
       );
       if (!mounted) return;
       setState(
-        () => _libraries = [
-          for (final l in list)
-            if ((l as Json)['kind'] != 'music') Library.fromJson(l),
-        ],
+        () => _libraries = [for (final l in list) Library.fromJson(l as Json)],
       );
     } on Object {
       // Ohne Liste bleibt die Auswahl „Alle Bibliotheken“
@@ -73,33 +71,57 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
     }
   }
 
-  Future<void> _work(int title, Future<void> Function() action) async {
-    setState(() => _busy.add(title));
+  Future<void> _work(Json item, Future<void> Function() action) async {
+    final key = _key(item);
+    setState(() => _busy.add(key));
     try {
       await action();
     } on Object catch (e) {
       if (mounted) setState(() => _error = errorText(context, e));
     }
     if (!mounted) return;
-    setState(() => _busy.remove(title));
+    setState(() => _busy.remove(key));
     await _load();
   }
 
-  void _accept(int title) => _work(
-    title,
-    () =>
-        context.app.session.api.post<void>('/auto-match/review/$title/accept'),
+  void _accept(Json item) => _work(
+    item,
+    () => context.app.session.api.post<void>(
+      _album(item)
+          ? '/auto-match/review/albums/${item['id']}/accept'
+          : '/auto-match/review/${item['id']}/accept',
+    ),
   );
 
-  void _never(int title, bool never) => _work(
-    title,
-    () => context.app.session.api.put<void>('/titles/$title/auto-never', {
-      'never': never,
-    }),
+  void _never(Json item, bool never) => _work(
+    item,
+    () => context.app.session.api.put<void>(
+      _album(item)
+          ? '/music/albums/${item['id']}/auto-never'
+          : '/titles/${item['id']}/auto-never',
+      {'never': never},
+    ),
   );
 
-  void _choose(int title) =>
-      _work(title, () async => await openMatch(context, [title]));
+  void _choose(Json item) => _work(
+    item,
+    () async => _album(item)
+        ? await openAlbumMatch(context, item['id'] as int)
+        : await openMatch(context, [item['id'] as int]),
+  );
+
+  /// Erst die Titel, dann die Alben; wer den Titel-Abgleich vorher schließt, hört auf
+  Future<void> _oneByOne(List<int> titles, List<int> albums) async {
+    var go = true;
+    if (titles.isNotEmpty) {
+      go = false;
+      await openMatch(context, titles, onEnd: () => go = true);
+    }
+    if (go && albums.isNotEmpty && mounted) {
+      await openAlbumMatches(context, albums);
+    }
+    if (mounted) await _load();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -187,21 +209,22 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
             ),
             const SizedBox(height: 26),
             // AP-1: alles Offene der Reihe nach, wie früher „Abgleich starten“
-            if (((data?['open'] as List?) ?? const []).cast<int>()
-                case final open when open.isNotEmpty)
+            if ((
+                  ((data?['open'] as List?) ?? const []).cast<int>(),
+                  ((data?['open_albums'] as List?) ?? const []).cast<int>(),
+                )
+                case (final open, final openAlbums)
+                when open.isNotEmpty || openAlbums.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: SettingCard(
                   children: [
                     SettingLine(
-                      l.reviewOpenTitles(open.length),
+                      l.reviewOpenTitles(open.length + openAlbums.length),
                       l.matchOpenHint,
                       last: true,
                       control: FilledButton(
-                        onPressed: () async {
-                          await openMatch(context, open);
-                          if (mounted) await _load();
-                        },
+                        onPressed: () => _oneByOne(open, openAlbums),
                         child: Text(l.reviewOneByOne),
                       ),
                     ),
@@ -255,7 +278,7 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
                   child: _Card(
                     item,
                     tab: _tab,
-                    busy: _busy.contains(item['title_id']),
+                    busy: _busy.contains(_key(item)),
                     onAccept: _accept,
                     onChoose: _choose,
                     onNever: _never,
@@ -269,7 +292,7 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
                       item,
                       tab: _tab,
                       last: i == items.length - 1,
-                      busy: _busy.contains(item['title_id']),
+                      busy: _busy.contains(_key(item)),
                       onAccept: _accept,
                       onChoose: _choose,
                       onNever: _never,
@@ -288,8 +311,15 @@ class _AutoReviewPanelState extends State<AutoReviewPanel> {
   }
 }
 
-/// Pfad eines Bilds: das eigene Plakat oder das der Quelle über den Server
-String _ownPoster(Json item) => '/titles/${item['title_id']}/poster';
+bool _album(Json item) => item['kind'] == 'album';
+
+/// Titel und Alben haben eigene Nummern
+String _key(Json item) => '${item['kind']}:${item['id']}';
+
+/// Pfad eines Bilds: das eigene Plakat bzw. Cover oder das der Quelle über den Server
+String _ownPoster(Json item) => _album(item)
+    ? '/music/albums/${item['id']}/cover'
+    : '/titles/${item['id']}/poster';
 String? _remote(Json? s) => switch (s?['image']) {
   final String url => '/meta/image?url=${Uri.encodeQueryComponent(url)}',
   _ => null,
@@ -302,22 +332,30 @@ String _reason(BuildContext context, Json item) {
     'no_year' => l.reviewReasonNoYear,
     'below_min' => l.reviewReasonBelowMin,
     'part' => l.reviewReasonPart,
+    'none' when _album(item) => l.reviewReasonNoneAlbum,
     'none' => l.reviewReasonNone,
     'untried' => l.reviewReasonUntried,
     _ => '',
   };
 }
 
-/// Jahr und Laufzeit bzw. Staffeln eines Vorschlags
+/// Künstler, Jahr und Laufzeit, Staffeln bzw. Stücke eines Vorschlags
 String _info(BuildContext context, Json s) => [
+  ?(s['artist'] as String?),
   ?(s['year'] as int?)?.toString(),
+  if (s['tracks'] case final int n) context.l.musicTrackCount(n),
   if (s['seasons'] case final int n) context.l.reviewSeasons(n),
   if (s['runtime_min'] case final int m) runtimeText(context, m),
 ].join(' · ');
 
-/// Zeigt ein Plakat kurz groß über der Liste. Ein Tipp irgendwo schließt es wieder, im
-/// Browser auch Esc.
-void showPosterLarge(BuildContext context, String path, String label) {
+/// Zeigt ein Plakat (bei [square] ein Cover) kurz groß über der Liste. Ein Tipp irgendwo
+/// schließt es wieder, im Browser auch Esc.
+void showPosterLarge(
+  BuildContext context,
+  String path,
+  String label, {
+  bool square = false,
+}) {
   final size = MediaQuery.sizeOf(context);
   final width = (size.width * .6).clamp(200.0, 340.0);
   showGeneralDialog<void>(
@@ -336,7 +374,7 @@ void showPosterLarge(BuildContext context, String path, String label) {
               borderRadius: BorderRadius.circular(18),
               child: SizedBox(
                 width: width,
-                height: width * 1.5,
+                height: square ? width : width * 1.5,
                 child: ApiImage(path),
               ),
             ),
@@ -358,13 +396,19 @@ void showPosterLarge(BuildContext context, String path, String label) {
   );
 }
 
-/// Antippbares Plakat
+/// Antippbares Plakat; Alben haben ein quadratisches Cover
 class _Cover extends StatelessWidget {
-  const _Cover(this.path, this.label, {required this.width});
+  const _Cover(
+    this.path,
+    this.label, {
+    required this.width,
+    this.square = false,
+  });
 
   final String? path;
   final String label;
   final double width;
+  final bool square;
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +418,7 @@ class _Cover extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
       child: SizedBox(
         width: width,
-        height: width * 1.5,
+        height: square ? width : width * 1.5,
         child: path == null
             ? ColoredBox(color: skin.text.withValues(alpha: .08))
             : ApiImage(path),
@@ -385,7 +429,7 @@ class _Cover extends StatelessWidget {
       button: true,
       label: label,
       child: GestureDetector(
-        onTap: () => showPosterLarge(context, path, label),
+        onTap: () => showPosterLarge(context, path, label, square: square),
         child: MouseRegion(cursor: SystemMouseCursors.zoomIn, child: box),
       ),
     );
@@ -427,8 +471,50 @@ class _Bar extends StatelessWidget {
   }
 }
 
-typedef _OnTitle = void Function(int title);
-typedef _OnNever = void Function(int title, bool never);
+typedef _OnTitle = void Function(Json item);
+typedef _OnNever = void Function(Json item, bool never);
+
+/// FILM, SERIE oder ALBUM über dem Namen
+class _Kind extends StatelessWidget {
+  const _Kind(this.kind);
+
+  final String? kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l;
+    final skin = context.skin;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: skin.text.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        switch (kind) {
+          'album' => l.reviewKindAlbum,
+          'show' => l.reviewKindShow,
+          _ => l.reviewKindMovie,
+        },
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .8,
+          color: skin.body,
+        ),
+      ),
+    );
+  }
+}
+
+/// Zweite Zeile unter dem Namen: Bibliothek und Ordner, bei Alben Künstler und Stücke
+String _where(BuildContext context, Json item) => _album(item)
+    ? [
+        ?(item['artist'] as String?),
+        if (item['tracks'] case final int n) context.l.musicTrackCount(n),
+        ?(item['library'] as String?),
+      ].join(' · ')
+    : '${item['library']}/${item['folder']}';
 
 /// Knöpfe je Eintrag, abhängig vom Reiter
 List<Widget> _buttons(
@@ -442,12 +528,11 @@ List<Widget> _buttons(
   bool compact = false,
 }) {
   final l = context.l;
-  final id = item['title_id'] as int;
   final hasBest = item['best'] != null;
   if (tab == _Tab.never) {
     return [
       OutlinedButton(
-        onPressed: busy ? null : () => onNever(id, false),
+        onPressed: busy ? null : () => onNever(item, false),
         child: Text(l.reviewAllowAgain),
       ),
     ];
@@ -455,23 +540,23 @@ List<Widget> _buttons(
   return [
     if (hasBest)
       FilledButton.icon(
-        onPressed: busy ? null : () => onAccept(id),
+        onPressed: busy ? null : () => onAccept(item),
         icon: const Icon(Icons.check, size: 18),
         label: Text(l.reviewAccept),
       ),
     if (hasBest)
       OutlinedButton(
-        onPressed: busy ? null : () => onChoose(id),
+        onPressed: busy ? null : () => onChoose(item),
         child: Text(compact ? l.reviewOtherShort : l.reviewOther),
       )
     else
       FilledButton(
-        onPressed: busy ? null : () => onChoose(id),
+        onPressed: busy ? null : () => onChoose(item),
         child: Text(l.reviewSearch),
       ),
     if (!compact)
       OutlinedButton(
-        onPressed: busy ? null : () => onNever(id, true),
+        onPressed: busy ? null : () => onNever(item, true),
         child: Text(l.reviewNeverMatch),
       ),
   ];
@@ -519,6 +604,7 @@ class _Row extends StatelessWidget {
             (item['has_poster'] as bool? ?? false) ? _ownPoster(item) : null,
             name,
             width: 56,
+            square: _album(item),
           ),
           const SizedBox(width: 18),
           SizedBox(
@@ -526,6 +612,8 @@ class _Row extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _Kind(item['kind'] as String?),
+                const SizedBox(height: 6),
                 Text(
                   name,
                   style: const TextStyle(
@@ -535,7 +623,7 @@ class _Row extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${item['library']}/${item['folder']}',
+                  _where(context, item),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12, color: skin.muted),
@@ -568,7 +656,12 @@ class _Row extends StatelessWidget {
                   )
                 : Row(
                     children: [
-                      _Cover(_remote(best), best['title'] as String, width: 44),
+                      _Cover(
+                        _remote(best),
+                        best['title'] as String,
+                        width: 44,
+                        square: _album(item),
+                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -648,7 +741,6 @@ class _Card extends StatelessWidget {
     final best = item['best'] as Json?;
     final name = item['title'] as String;
     final reason = _reason(context, item);
-    final id = item['title_id'] as int;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -667,12 +759,15 @@ class _Card extends StatelessWidget {
                     : null,
                 name,
                 width: 44,
+                square: _album(item),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _Kind(item['kind'] as String?),
+                    const SizedBox(height: 4),
                     Text(
                       name,
                       style: const TextStyle(
@@ -680,6 +775,11 @@ class _Card extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (_album(item))
+                      Text(
+                        _where(context, item),
+                        style: TextStyle(fontSize: 12, color: skin.muted),
+                      ),
                     if (reason.isNotEmpty)
                       Text(
                         reason,
@@ -704,7 +804,12 @@ class _Card extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  _Cover(_remote(best), best['title'] as String, width: 34),
+                  _Cover(
+                    _remote(best),
+                    best['title'] as String,
+                    width: 34,
+                    square: _album(item),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -755,7 +860,7 @@ class _Card extends StatelessWidget {
                   icon: const Icon(Icons.more_horiz),
                   itemBuilder: (_) => [
                     PopupMenuItem(
-                      onTap: busy ? null : () => onNever(id, true),
+                      onTap: busy ? null : () => onNever(item, true),
                       child: Text(l.reviewNeverMatch),
                     ),
                   ],

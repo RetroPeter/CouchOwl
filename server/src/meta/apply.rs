@@ -254,7 +254,7 @@ pub async fn apply(
                 age = ?, runtime_min = ?, premiered = ?, genres = ?, studios = ?, trailer = ?,
                 ratings = ?, rating = COALESCE(?, rating), poster_dl = ?, textless_dl = ?,
                 backdrop_dl = ?, logo_dl = ?, tmdb_id = COALESCE(?, tmdb_id), imdb_id = COALESCE(?, imdb_id),
-                tvdb_id = COALESCE(?, tvdb_id), matched_at = ?
+                tvdb_id = COALESCE(?, tvdb_id), matched_at = ?, year_checked = ?
          WHERE id = ?",
     )
     .bind(title)
@@ -263,7 +263,12 @@ pub async fn apply(
         cur.original_title.clone(),
         &d.original_title,
     ))
-    .bind(pick_number("year", cur.year, d.year))
+    // Das Jahr der Quelle gilt immer: Das aus dem Ordnernamen stimmt oft nicht. Nur ein
+    // gesperrtes Jahr bleibt.
+    .bind(match d.year {
+        Some(year) if !cur.locked.iter().any(|l| l == "year") => Some(year),
+        _ => cur.year,
+    })
     .bind(pick("plot", cur.plot.clone(), &d.plot))
     .bind(pick("tagline", cur.tagline.clone(), &d.tagline))
     .bind(pick_number("age", cur.age, d.age))
@@ -281,6 +286,7 @@ pub async fn apply(
     .bind(&d.tmdb_id)
     .bind(&d.imdb_id)
     .bind(&d.tvdb_id)
+    .bind(now())
     .bind(now())
     .bind(title_id)
     .execute(&mut *tx)

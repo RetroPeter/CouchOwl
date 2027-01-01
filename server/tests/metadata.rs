@@ -1584,6 +1584,57 @@ async fn shows_episodes_nfo_cleanup_search_and_music() {
         "{album}"
     );
     assert_eq!(album["tracks_list"][0]["title"], "Spiegelsee");
+    // Ohne Treffer: das lose Album steht als Album in „Abgleich prüfen“
+    let (_, v) = call(
+        &ctx,
+        "GET",
+        "/api/v1/auto-match/review?tab=none",
+        Some(&admin),
+        None,
+    )
+    .await;
+    let albums_open: Vec<&Value> = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["kind"] == "album")
+        .collect();
+    assert_eq!(albums_open.len(), 1, "{v}");
+    assert_eq!(albums_open[0]["reason"], "none");
+    // „Passt“ übernimmt den Vorschlag mit den Einstellungen der Bibliothek, nur leere Felder
+    let blue_id = blue["id"].as_i64().unwrap();
+    sqlx::query("UPDATE albums SET matched_at = NULL, label = NULL WHERE id = ?")
+        .bind(blue_id)
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    let best = json!({"source": "musicbrainz", "id": MB_BLUE, "title": "Blaue Stunde",
+        "artist": "Vektor 84", "year": 2024, "tracks": 1, "image": null, "score": 90});
+    sqlx::query(
+        "INSERT INTO album_review (album_id, reason, best, created_at) VALUES (?, 'close', ?, 0)",
+    )
+    .bind(blue_id)
+    .bind(best.to_string())
+    .execute(&ctx.state.db)
+    .await
+    .unwrap();
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        &format!("/api/v1/auto-match/review/albums/{blue_id}/accept"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let (_, album) = call(&ctx, "GET", &album_uri, Some(&admin), None).await;
+    assert_eq!(album["label"], "Nachtlabel");
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM album_review WHERE album_id = ?")
+        .bind(blue_id)
+        .fetch_one(&ctx.state.db)
+        .await
+        .unwrap();
+    assert_eq!(left, 0, "abgeglichen: raus aus der Prüfliste");
     // Die Künstlerseite mit Biografie von TheAudioDB
     let (s, artist) = call(
         &ctx,
@@ -2068,4 +2119,56 @@ async fn loose_search_name_before_title_and_ratings_round() {
     );
     let file = std::fs::read_to_string(media.join(kevin_dir).join("couchowl.json")).unwrap();
     assert!(file.contains("\"imdb\""), "{file}");
+}
+
+#[tokio::test]
+async fn years_come_from_the_source_unless_locked() {
+    let seen = Seen::default();
+    let base = sources(seen.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    let media = dir.path().join("media");
+    // Das Jahr im Ordnernamen stimmt nicht
+    put(&media, "Filme/Kevin allein zuhaus (1988)/Kevin.mkv", VIDEO);
+    put(&media, "Filme/Der Profi (1985)/Der Profi.mkv", VIDEO);
+    let ctx = ctx_with(dir, &base).await;
+    let admin = admin_token(&ctx).await;
+    library(&ctx, &admin, "Filme", "movies").await;
+    idle(&ctx, &admin, "auto_match").await;
+    keys(&ctx, &admin, json!({"tmdb_key": "tmdb-ok"})).await;
+    let kevin = title_id(&ctx, &admin, "Kevin allein zuhaus").await;
+    let profi = title_id(&ctx, &admin, "Der Profi").await;
+    // So stehen früher abgeglichene Titel da: Nummer ja, Jahr aus dem Ordner, nie nachgesehen.
+    // Beim Profi hat der Verwalter das Jahr gesperrt.
+    sqlx::query(
+        "UPDATE titles SET matched_at = 1, year_checked = NULL,
+            tmdb_id = CASE id WHEN ? THEN '771' ELSE '772' END,
+            locked = CASE id WHEN ? THEN '[\"year\"]' ELSE '[]' END",
+    )
+    .bind(kevin)
+    .bind(profi)
+    .execute(&ctx.state.db)
+    .await
+    .unwrap();
+    assert!(couchowl::meta::years::pending(&ctx.state.db).await.unwrap());
+    let task = wait_task(&ctx, &admin, "years").await;
+    assert_eq!(
+        (&task["error"], &task["done"], &task["total"]),
+        (&Value::Null, &json!(2), &json!(2)),
+        "{task}"
+    );
+    let years: Vec<(i64, Option<i64>, bool)> =
+        sqlx::query_as("SELECT id, year, year_checked IS NOT NULL FROM titles ORDER BY id")
+            .fetch_all(&ctx.state.db)
+            .await
+            .unwrap();
+    let year_of = |id| {
+        years
+            .iter()
+            .find(|y| y.0 == id)
+            .map(|y| (y.1, y.2))
+            .unwrap()
+    };
+    assert_eq!(year_of(kevin), (Some(1990), true));
+    assert_eq!(year_of(profi), (Some(1985), true));
+    assert!(!couchowl::meta::years::pending(&ctx.state.db).await.unwrap());
 }

@@ -251,13 +251,11 @@ class _LibraryLine extends StatelessWidget {
               ],
             ),
           ),
-          // Musik hat keinen Abgleich mit dem Netz
-          if (library.kind != 'music')
-            IconButton(
-              tooltip: l.libraryEdit,
-              onPressed: () => openLibraryEdit(context, library),
-              icon: const Icon(Icons.tune, size: 20),
-            ),
+          IconButton(
+            tooltip: l.libraryEdit,
+            onPressed: () => openLibraryEdit(context, library),
+            icon: const Icon(Icons.tune, size: 20),
+          ),
           IconButton(
             tooltip: l.libraryScan,
             onPressed: scan.running ? null : onScan,

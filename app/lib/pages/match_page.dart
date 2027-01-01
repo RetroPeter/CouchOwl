@@ -46,20 +46,26 @@ String ratingsLine(Map<String, double> ratings) => [
 ].join(' · ');
 
 /// Öffnet den Abgleich für die Titel der Reihe nach. `true`: Es wurde etwas übernommen.
-Future<bool> openMatch(BuildContext context, List<int> titleIds) async =>
+/// `onEnd`: Die Reihe ist durch, nicht vorher geschlossen.
+Future<bool> openMatch(
+  BuildContext context,
+  List<int> titleIds, {
+  VoidCallback? onEnd,
+}) async =>
     await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => MatchDialog(titleIds),
+      builder: (_) => MatchDialog(titleIds, onEnd: onEnd),
     ) ??
     false;
 
 /// „Online abgleichen“ nach dem Entwurf: links die Treffer, rechts der Vergleich Feld für
 /// Feld. Übernommen wird nur, was angehakt ist; gesperrte Felder bleiben.
 class MatchDialog extends StatefulWidget {
-  const MatchDialog(this.titleIds, {super.key});
+  const MatchDialog(this.titleIds, {super.key, this.onEnd});
 
   final List<int> titleIds;
+  final VoidCallback? onEnd;
 
   @override
   State<MatchDialog> createState() => _MatchDialogState();
@@ -360,6 +366,7 @@ class _MatchDialogState extends State<MatchDialog> {
 
   Future<void> _advance() async {
     if (_index + 1 >= widget.titleIds.length) {
+      widget.onEnd?.call();
       Navigator.of(context).pop(_changed);
       return;
     }

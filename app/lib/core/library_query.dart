@@ -6,12 +6,14 @@ enum LibrarySort { added, title, year }
 
 /// Filter und Sortierung einer Bibliotheksansicht. Die Ansicht hört auf Änderungen.
 class LibraryQuery extends ChangeNotifier {
+  LibraryQuery({LibrarySort sort = LibrarySort.added}) : _sort = sort;
+
   bool _only4k = false;
   bool _noMetadata = false;
   bool _unseen = false;
   String? _genre;
   int? _decade;
-  LibrarySort _sort = LibrarySort.added;
+  LibrarySort _sort;
 
   bool get only4k => _only4k;
   bool get noMetadata => _noMetadata;

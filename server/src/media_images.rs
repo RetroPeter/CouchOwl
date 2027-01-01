@@ -12,6 +12,7 @@ use crate::scan::{IMAGE, extension_in, stem};
 use crate::state::AppState;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const SETTING: &str = "media_images";
 
@@ -72,6 +73,9 @@ pub struct Plan {
     updates: Vec<Update>,
     /// Ziele, die schon eine Datei haben (werden überschrieben)
     overwrites: usize,
+    /// Schon gelesene Ordner. Ohne diese Ablage las die Vorschau einen Staffelordner für
+    /// jede Folge darin neu, bei 1000 Folgen 1000-mal, und kam auf der NAS nicht mehr an.
+    dirs: HashMap<PathBuf, Arc<Vec<String>>>,
 }
 
 /// Was die Vorschau vor dem Einschalten zeigt
@@ -147,8 +151,17 @@ struct Field<'a> {
 }
 
 impl Plan {
+    /// Bilddateien eines Ordners, je Ordner einmal von der Platte gelesen. Der Plan
+    /// entsteht, bevor ein Schritt ausgeführt wird; die Ablage bleibt also gültig.
+    fn images_in(&mut self, dir: &Path) -> Arc<Vec<String>> {
+        self.dirs
+            .entry(dir.to_path_buf())
+            .or_insert_with(|| Arc::new(images_in(dir)))
+            .clone()
+    }
+
     fn field(&mut self, state: &AppState, f: &Field, shown: Shown) -> Option<Option<String>> {
-        let present = images_in(&f.root.join(f.dir));
+        let present = self.images_in(&f.root.join(f.dir));
         let matches = |name: &str| {
             let s = stem(name);
             s.eq_ignore_ascii_case(f.ours) || f.others.iter().any(|o| s.eq_ignore_ascii_case(o))
@@ -378,7 +391,7 @@ async fn plan_title(state: &AppState, plan: &mut Plan, t: TitleRow) -> sqlx::Res
     .bind(t.id)
     .fetch_all(&state.db)
     .await?;
-    let present = images_in(&root.join(&t.folder));
+    let present = plan.images_in(&root.join(&t.folder));
     for (season, local, stored, picked) in seasons {
         let ours = season_name(season);
         // Andere Schreibweisen derselben Staffel im Ordner der Serie („season1-poster“)
@@ -413,9 +426,9 @@ async fn plan_title(state: &AppState, plan: &mut Plan, t: TitleRow) -> sqlx::Res
             .filter(|d| *d != t.folder)
             .collect();
         for dir in season_dirs {
-            for name in images_in(&root.join(dir)) {
-                let s = stem(&name);
-                let path = root.join(join(dir, &name));
+            for name in plan.images_in(&root.join(dir)).iter() {
+                let s = stem(name);
+                let path = root.join(join(dir, name));
                 if ["folder", "poster", "cover"]
                     .iter()
                     .any(|o| s.eq_ignore_ascii_case(o))

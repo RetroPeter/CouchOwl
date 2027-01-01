@@ -23,13 +23,17 @@ pub const AUTO: &str = "auto_match";
 pub const MEDIA_IMAGES: &str = "media_images";
 /// Bewertungen aller Titel neu holen (`meta::ratings`); läuft nachts weiter, bis alle durch sind
 pub const RATINGS: &str = "ratings";
+/// Jahre aller abgeglichenen Titel bei der Quelle nachsehen (`meta::years`); startet nach dem
+/// Serverstart, solange welche fehlen
+pub const YEARS: &str = "years";
 /// Ordner und Dateien umbenennen oder einen Lauf zurücknehmen (`rename`); startet nur über
 /// die eigene Seite, nach Vorschau und Bestätigung
 pub const RENAME: &str = "rename";
-const ALL: [&str; 8] = [
+const ALL: [&str; 9] = [
     SCAN,
     AUTO,
     RATINGS,
+    YEARS,
     FILES,
     SEGMENTS,
     THUMBS,
@@ -97,6 +101,13 @@ pub async fn run(
         sqlx::query("UPDATE albums SET auto_tried = NULL")
             .execute(&state.db)
             .await?;
+        sqlx::query("DELETE FROM album_review")
+            .execute(&state.db)
+            .await?;
+    }
+    // Von Hand gestartet, sieht die Aufgabe alle Jahre neu nach
+    if id == YEARS && !running(&state, YEARS) {
+        crate::meta::years::reset(&state.db).await?;
     }
     if start(&state, id) {
         Ok(StatusCode::ACCEPTED)
@@ -149,7 +160,7 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                     .ok()
                     .and_then(|t| t.get(AUTO).map(|s| (s.done, s.total, s.skipped)))
                     .unwrap_or_default();
-                let albums = crate::meta::album::run(&state, |done, total, skipped| {
+                let albums = crate::meta::album_auto::run(&state, |done, total, skipped| {
                     update(&state, AUTO, |s| {
                         s.done = before.0 + done;
                         s.total = before.1 + total;
@@ -175,6 +186,16 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                     update(&state, RATINGS, |s| {
                         s.done = done;
                         s.total = total;
+                    })
+                })
+                .await
+            }
+            YEARS => {
+                crate::meta::years::run(&state, |done, total, skipped| {
+                    update(&state, YEARS, |s| {
+                        s.done = done;
+                        s.total = total;
+                        s.skipped = skipped;
                     })
                 })
                 .await
@@ -208,6 +229,8 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
             _ => write_files(&state).await,
         }
         .err();
+        // Was die Aufgabe belegt hatte, geht ans System zurück
+        crate::memory::trim();
         update(&state, id, |s| {
             s.running = false;
             s.finished = Some(now());

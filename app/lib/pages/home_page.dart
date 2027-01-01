@@ -68,10 +68,10 @@ class _HomePageState extends State<HomePage> {
   /// Die Titel der Bibliothek, sobald sie geladen sind: für die Suche
   List<TitleSummary> _known = const [];
 
-  /// Filter und Sortierung, je Reiter eigene
+  /// Filter und Sortierung, je Reiter eigene; Filme und Serien beginnen mit A–Z
   final _queries = {
-    1: LibraryQuery(),
-    2: LibraryQuery(),
+    1: LibraryQuery(sort: LibrarySort.title),
+    2: LibraryQuery(sort: LibrarySort.title),
     _watchlist: LibraryQuery(),
   };
   final _scroll = ScrollController();

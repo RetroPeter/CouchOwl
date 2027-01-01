@@ -96,9 +96,9 @@ class _LibraryCreateState extends State<_LibraryCreate> {
         'name': _name.text.trim().isEmpty ? _folder : _name.text.trim(),
         'kind': _kind,
         'path': _folder,
-        // Musik hat weder Titelseite noch Abgleich mit dem Netz
+        // Musik hat keine Titelseite
         if (!_music) 'show_poster': _poster,
-        if (!_music && _autoMatch != null) 'auto_match': _autoMatch,
+        'auto_match': ?_autoMatch,
       });
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -144,8 +144,10 @@ class _LibraryCreateState extends State<_LibraryCreate> {
             ],
             selected: {_kind},
             onSelectionChanged: (v) => setState(() {
+              final wasMusic = _music;
               _kind = v.first;
-              if (_music) _auto = false;
+              // Musik hat eigene Einstellungen; die Vorgaben kommen neu vom Server
+              if (wasMusic != _music) _autoMatch = null;
             }),
           ),
           const SizedBox(height: 16),
@@ -182,12 +184,15 @@ class _LibraryCreateState extends State<_LibraryCreate> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Visibility(visible: !_auto, maintainState: true, child: general),
-        if (!_music)
-          Visibility(
-            visible: _auto,
-            maintainState: true,
-            child: AutoMatchSettings.draft(onDraft: (s) => _autoMatch = s),
+        Visibility(
+          visible: _auto,
+          maintainState: true,
+          child: AutoMatchSettings.draft(
+            key: ValueKey(_music),
+            music: _music,
+            onDraft: (s) => _autoMatch = s,
           ),
+        ),
       ],
     );
     final button = FilledButton(
@@ -230,11 +235,10 @@ class _LibraryCreateState extends State<_LibraryCreate> {
                       style: TextStyle(fontSize: 14, color: skin.muted),
                     ),
                     const SizedBox(height: 16),
-                    if (!_music)
-                      LibraryTabs(
-                        auto: _auto,
-                        onAuto: (auto) => setState(() => _auto = auto),
-                      ),
+                    LibraryTabs(
+                      auto: _auto,
+                      onAuto: (auto) => setState(() => _auto = auto),
+                    ),
                   ],
                 ),
               ),

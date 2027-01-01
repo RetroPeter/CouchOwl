@@ -68,6 +68,20 @@ class _Server {
   };
   Set<String> locked = {'title'};
 
+  /// Zusätzlich eine Musik-Bibliothek in der Liste
+  bool music = false;
+  Map<String, Object?> musicMatch = {
+    'enabled': true,
+    'by_id': true,
+    'search': true,
+    'musicbrainz': true,
+    'audiodb': true,
+    'fanart': true,
+    'min_score': 80,
+    'lead': 15,
+    'fields': ['cover', 'year', 'genre', 'label', 'artist_info'],
+  };
+
   /// Wie oft die Serie geladen wurde
   int showLoads = 0;
 
@@ -80,6 +94,9 @@ class _Server {
   /// Umbenennen: Der Lauf ist gestartet bzw. wieder zurückgenommen
   bool renamed = false;
   bool renameUndone = false;
+
+  /// Umbenennen: Sammelordner auflösen
+  bool renameFlat = true;
 
   String get url => 'http://127.0.0.1:${_http.port}';
 
@@ -143,6 +160,16 @@ class _Server {
             'multi_file': 1,
             'scan': {'running': false, 'finished': 1, 'unrecognized': 2},
           },
+          if (music)
+            {
+              'id': 2,
+              'name': 'Musik',
+              'kind': 'music',
+              'path': 'Musik',
+              'titles': 0,
+              'multi_file': 0,
+              'scan': {'running': false, 'finished': 1, 'unrecognized': 0},
+            },
         ]);
       case ('GET', '/libraries/1/multi-file'):
         json([
@@ -651,9 +678,24 @@ class _Server {
               ? null
               : {
                   'id': 'plan-1',
-                  'titles': 3,
-                  'files': 53,
+                  'titles': 4,
+                  'files': 55,
                   'unmatched': 231,
+                  'flat': renameFlat,
+                  'collections': [
+                    {
+                      'path': 'Filme/Der Herr der Ringe Sammlung',
+                      'titles': 2,
+                      'left': <String>[],
+                      'left_count': 0,
+                    },
+                    {
+                      'path': 'Filme/Sammlung Lose',
+                      'titles': 0,
+                      'left': ['Anderer Film.mkv'],
+                      'left_count': 1,
+                    },
+                  ],
                   'items': [
                     {
                       'id': 41,
@@ -688,6 +730,20 @@ class _Server {
                         'new': 'Staffel 01/S01E02 - Der Umzug.mkv',
                       },
                     },
+                    {
+                      'id': 44,
+                      'kind': 'movie',
+                      'library': 'Filme',
+                      'parent': 'Der Herr der Ringe Sammlung',
+                      'old': 'Der Herr der Ringe (1) - Die Gefährten (2001)',
+                      'new': 'Der Herr der Ringe - Die Gefährten (2001)',
+                      'files': 2,
+                      'sample': null,
+                      'merged': ['Die Gefährten (Regrade)'],
+                      'into': null,
+                      'leaves': true,
+                      'loose': false,
+                    },
                   ],
                   'skipped': [
                     {
@@ -699,6 +755,20 @@ class _Server {
                       'reason': 'playing',
                       'title': 'Baby Driver',
                       'path': 'Filme/Baby Driver (2017)',
+                    },
+                    {
+                      'id': 51,
+                      'reason': 'duplicate',
+                      'title': 'Rio Bravo',
+                      'path': 'Filme/Rio Bravo (1959)',
+                      'other': 'Filme/Western Sammlung/Rio Bravo',
+                    },
+                    {
+                      'id': 52,
+                      'reason': 'episode_kept',
+                      'title': 'Arielle',
+                      'path':
+                          'Serien/Arielle (1992)/Staffel 1/S01E01 [480p].mkv',
                     },
                   ],
                 },
@@ -712,6 +782,11 @@ class _Server {
         });
       case ('POST', '/rename/scan'):
         r.response.statusCode = 202;
+      case ('GET', '/rename/options'):
+        json({'flat': renameFlat});
+      case ('PUT', '/rename/options'):
+        renameFlat = false;
+        json({'flat': false});
       case ('GET', '/rename/titles/41'):
         json({
           'rows': [
@@ -795,8 +870,14 @@ class _Server {
       case ('GET' || 'PUT', '/libraries/1/auto-match'):
         autoMatch = {...autoMatch, ...?(data as Map?)?.cast<String, Object?>()};
         json(autoMatch);
+      case ('GET' || 'PUT', '/libraries/2/auto-match'):
+        musicMatch = {
+          ...musicMatch,
+          ...?(data as Map?)?.cast<String, Object?>(),
+        };
+        json(musicMatch);
       case ('GET', '/auto-match/defaults'):
-        json(autoMatch);
+        json(r.uri.queryParameters['kind'] == 'music' ? musicMatch : autoMatch);
       case ('GET', '/libraries/folders'):
         json({
           'folders': ['Filme', 'Serien'],
@@ -805,11 +886,43 @@ class _Server {
         json({}, 201);
       case ('GET', '/auto-match/review'):
         json({
-          'counts': {'unsure': 1, 'none': 0, 'never': 0},
+          'counts': {'unsure': 2, 'none': 0, 'never': 0},
           'open': [7],
+          'open_albums': [1],
           'items': [
             {
-              'title_id': 7,
+              'id': 1,
+              'kind': 'album',
+              'title': 'Blaue Stunde',
+              'year': 2024,
+              'artist': 'Vektor 84',
+              'tracks': 11,
+              'library': 'Musik',
+              'has_poster': false,
+              'reason': 'close',
+              'best': {
+                'source': 'musicbrainz',
+                'id': 'mb1',
+                'title': 'Blaue Stunde',
+                'artist': 'Vektor 84',
+                'year': 2024,
+                'tracks': 11,
+                'image': null,
+                'score': 88,
+              },
+              'second': {
+                'source': 'musicbrainz',
+                'id': 'mb2',
+                'title': 'Blaue Stunde Live',
+                'artist': 'Vektor 84',
+                'year': 2019,
+                'tracks': 12,
+                'image': null,
+                'score': 70,
+              },
+            },
+            {
+              'id': 7,
               'kind': 'movie',
               'title': 'Rostrot',
               'year': 2022,
@@ -832,6 +945,10 @@ class _Server {
           ],
         });
       case ('POST', '/auto-match/review/7/accept'):
+        r.response.statusCode = 204;
+      case ('POST', '/auto-match/review/albums/1/accept'):
+        r.response.statusCode = 204;
+      case ('PUT', '/music/albums/1/auto-never'):
         r.response.statusCode = 204;
       case ('GET', '/music/mixes'):
         json([
@@ -1420,7 +1537,46 @@ void main() {
     await settle(tester);
     expect(find.text('Titel (Jahr)/Titel (Jahr).mkv'), findsOneWidget);
     expect(
-      find.textContaining('3 Titel zu ändern · 53 Dateien', findRichText: true),
+      find.textContaining(
+        '4 Titel zu ändern · 55 Dateien · 1 Sammelordner wird leer',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Titel (Jahr)/Titel (Jahr) - Extended.mkv'),
+      findsOneWidget,
+    );
+    expect(find.text('Sammelordner auflösen'), findsOneWidget);
+    // Fassungen werden einer; der Film verlässt seinen Sammelordner
+    expect(
+      find.text(
+        'bisher: Der Herr der Ringe (1) - Die Gefährten (2001) · aus 2 Titeln '
+        'wird einer mit 2 Fassungen · verlässt „Der Herr der Ringe Sammlung“',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('SAMMELORDNER (2)'), findsOneWidget);
+    expect(
+      find.text('Filme/Der Herr der Ringe Sammlung: danach leer'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Filme/Sammlung Lose: bleibt, weil „Anderer Film.mkv“',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '„Filme/Rio Bravo (1959)“ und „Filme/Western Sammlung/Rio Bravo“ sind '
+        'beide auf „Rio Bravo“ abgeglichen',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Selbst suchen'), findsOneWidget);
+    expect(
+      find.textContaining('Arielle: S01E01 [480p].mkv behält seinen Namen'),
       findsOneWidget,
     );
     // Sammelordner bleibt; bei der Serie zeigt ein Beispiel, was sich im Ordner ändert
@@ -1443,7 +1599,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Serie · 48 Dateien'), findsOneWidget);
-    expect(find.text('ÜBERSPRUNGEN (2)'), findsOneWidget);
+    expect(find.text('ÜBERSPRUNGEN (4)'), findsOneWidget);
     expect(
       find.text(
         'Alien 1 (1979): Filme/Alien (1979) gibt es schon, oder zwei Titel '
@@ -1453,7 +1609,7 @@ void main() {
     );
     expect(find.text('Baby Driver wird abgespielt'), findsOneWidget);
     expect(find.text('231 Titel, siehe '), findsOneWidget);
-    expect(find.text('3 von 3 angehakt'), findsOneWidget);
+    expect(find.text('4 von 4 angehakt'), findsOneWidget);
 
     // Aufklappen lädt die Zeilen des Titels
     await tester.tap(find.text('Aufklappen').first);
@@ -1474,19 +1630,36 @@ void main() {
       find.bySemanticsLabel('Der Profi (1981) umbenennen').first,
     );
     await settle(tester);
-    expect(find.text('2 von 3 angehakt'), findsOneWidget);
+    expect(find.text('3 von 4 angehakt'), findsOneWidget);
 
     // Zweite Bestätigung nennt Zahlen, Übersprungenes und den Hinweis auf andere Programme
     await tester.ensureVisible(find.text('Umbenennen …'));
     await tester.tap(find.text('Umbenennen …'));
     await settle(tester);
     expect(find.text('SCHRITT 2 VON 2'), findsOneWidget);
-    expect(find.text('2 Titel wirklich umbenennen?'), findsOneWidget);
+    expect(find.text('3 Titel wirklich umbenennen?'), findsOneWidget);
     expect(
-      find.text('• 52 Dateien und 2 Ordner in „Filme“, „Serien“'),
+      find.text('• 54 Dateien und 3 Ordner in „Filme“, „Serien“'),
       findsOneWidget,
     );
-    expect(find.text('• 3 Titel werden übersprungen'), findsOneWidget);
+    expect(
+      find.text(
+        '• 1 Sammelordner wird aufgelöst, 1 davon danach gelöscht, weil leer',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '• 1 Film mit mehreren Fassungen wird zusammengelegt (aus 2 Titeln '
+        'werden 1)',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('• 5 Titel werden übersprungen'), findsOneWidget);
+    expect(
+      find.textContaining('Beim Zurücknehmen entstehen gelöschte leere Ordner'),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('Andere Programme, die auf dieselben Ordner zeigen'),
       findsOneWidget,
@@ -1496,7 +1669,7 @@ void main() {
     expect(server.sent.where((s) => s.$2 == '/rename/run'), isEmpty);
     await tester.tap(find.text('Umbenennen …'));
     await settle(tester);
-    await tester.tap(find.text('2 Titel umbenennen'));
+    await tester.tap(find.text('3 Titel umbenennen'));
     await settle(tester);
     await settle(tester);
     expect(server.body('POST', '/rename/run'), {
@@ -1539,6 +1712,18 @@ void main() {
       find.text('Nach einem Lauf braucht es eine neue Vorschau.'),
       findsOneWidget,
     );
+
+    // Der Schalter speichert die Einstellung und sucht neu
+    await tester.tap(find.byType(Switch));
+    await settle(tester);
+    await settle(tester);
+    expect(server.body('PUT', '/rename/options'), {'flat': false});
+    final sent = server.sent.map((s) => s.$2).toList();
+    expect(
+      sent.lastIndexOf('/rename/scan'),
+      greaterThan(sent.lastIndexOf('/rename/options')),
+    );
+    expect(find.textContaining('Aus: Sammelordner bleiben'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -2219,6 +2404,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  appTest('Bibliothek anlegen: Musik mit eigenem automatischem Abgleich', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Bibliotheken').last);
+    await settle(tester);
+    await tester.tap(find.text('Bibliothek anlegen'));
+    await settle(tester);
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(tester);
+    await tester.tap(find.text('Serien').last);
+    await settle(tester);
+    await tester.tap(find.text('Musik').last);
+    await settle(tester);
+    await tester.tap(find.text('Automatischer Abgleich').last);
+    await settle(tester);
+    expect(find.text('1 · MusicBrainz'), findsOneWidget);
+    expect(find.text('1 · TMDB'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('3 · fanart.tv').last);
+    await settle(tester);
+    await tester.tap(find.text('Anlegen und einlesen'));
+    await settle(tester);
+    final sent = server.body('POST', '/libraries') as Map;
+    expect(sent['kind'], 'music');
+    expect(sent.containsKey('show_poster'), false);
+    final auto = sent['auto_match'] as Map;
+    expect((auto['musicbrainz'], auto['fanart']), (true, false));
+    expect(auto.containsKey('tmdb'), false);
+    expect(tester.takeException(), isNull);
+  });
+
   appTest('Kontomenü: klappt unter dem Profilbild auf, Esc schließt', (
     tester,
   ) async {
@@ -2232,7 +2450,8 @@ void main() {
       greaterThan(avatar.bottom),
     );
     expect(find.text('Verwalter'), findsOneWidget);
-    expect(find.text('1'), findsOneWidget);
+    // Offen in „Abgleich prüfen“: ein Film und ein Album
+    expect(find.text('2'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
     expect(find.text('Verwalter'), findsNothing);
@@ -2269,6 +2488,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  appTest('Automatischer Abgleich: eigene Einstellungen für Musik', (
+    tester,
+  ) async {
+    await open(tester, const Size(1440, 900));
+    server.music = true;
+    await tester.tap(find.byTooltip('Konto und Einstellungen'));
+    await settle(tester);
+    await tester.tap(find.text('Bibliotheken').last);
+    await settle(tester);
+    await tester.tap(find.byTooltip('Bearbeiten').last);
+    await settle(tester);
+    expect(find.text('Bibliothek bearbeiten · Musik'), findsOneWidget);
+    expect(find.text('1 · MusicBrainz'), findsOneWidget);
+    expect(find.text('2 · TheAudioDB'), findsOneWidget);
+    expect(find.text('3 · fanart.tv'), findsOneWidget);
+    expect(find.text('MusicBrainz-Nummer aus den Tags gleich'), findsOneWidget);
+    expect(find.text('Handlung'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('2 · TheAudioDB').last);
+    await settle(tester);
+    expect(
+      (server.body('PUT', '/libraries/2/auto-match') as Map)['audiodb'],
+      false,
+    );
+    await tester.ensureVisible(find.text('Label'));
+    await tester.tap(find.text('Label'));
+    await settle(tester);
+    expect((server.body('PUT', '/libraries/2/auto-match') as Map)['fields'], [
+      'cover',
+      'year',
+      'genre',
+      'artist_info',
+    ]);
+    await tester.ensureVisible(find.text('Allgemein'));
+    await tester.tap(find.text('Allgemein'));
+    await settle(tester);
+    expect(find.text('Musik'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [
     const Size(1440, 900),
     const Size(1024, 1366),
@@ -2285,7 +2543,7 @@ void main() {
         await tester.ensureVisible(find.text('Abgleich prüfen').last);
         await tester.tap(find.text('Abgleich prüfen').last);
         await settle(tester);
-        expect(find.text('Zwei Treffer dicht beieinander'), findsOneWidget);
+        expect(find.text('Zwei Treffer dicht beieinander'), findsNWidgets(2));
         expect(find.text('72 %'), findsOneWidget);
         // Das eigene Plakat kurz groß; ein Tipp irgendwo schließt es
         await tester.tap(find.bySemanticsLabel('Rostrot').first);
@@ -2293,8 +2551,14 @@ void main() {
         expect(find.byType(ModalBarrier), findsWidgets);
         await tester.tapAt(const Offset(20, 20));
         await settle(tester);
-        expect(find.text('Zwei Treffer dicht beieinander'), findsOneWidget);
-        await tester.tap(find.text('Passt'));
+        expect(find.text('Zwei Treffer dicht beieinander'), findsNWidgets(2));
+        // Titel und Alben in einer Liste, mit Schild und Künstler
+        expect(find.text('FILM'), findsOneWidget);
+        expect(find.text('ALBUM'), findsOneWidget);
+        expect(find.text('88 %'), findsOneWidget);
+        expect(find.textContaining('Vektor 84 · 11 Stücke'), findsWidgets);
+        await tester.ensureVisible(find.text('Passt').last);
+        await tester.tap(find.text('Passt').last);
         await settle(tester);
         expect(
           server.sent.any(
@@ -2302,8 +2566,17 @@ void main() {
           ),
           true,
         );
+        await tester.ensureVisible(find.text('Passt').first);
+        await tester.tap(find.text('Passt').first);
+        await settle(tester);
+        expect(
+          server.sent.any(
+            (s) => s == ('POST', '/auto-match/review/albums/1/accept', null),
+          ),
+          true,
+        );
         // Alles Offene der Reihe nach im Abgleich-Fenster
-        expect(find.text('1 Titel offen'), findsOneWidget);
+        expect(find.text('2 offen'), findsOneWidget);
         await tester.tap(find.text('Der Reihe nach abgleichen'));
         await settle(tester);
         await settle(tester);

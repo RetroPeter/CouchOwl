@@ -8,7 +8,6 @@ use crate::state::AppState;
 use crate::{auth::random_token, now};
 use serde::Serialize;
 use std::collections::HashSet;
-use std::time::Duration;
 
 /// Was sich bei einem Album übernehmen lässt
 pub const FIELDS: [&str; 8] = [
@@ -21,14 +20,6 @@ pub const FIELDS: [&str; 8] = [
     "tracks",
     "artist_info",
 ];
-/// Der automatische Abgleich füllt nur, was fehlt; Name, Künstler und Stücke stehen in
-/// den Dateien und bleiben
-const AUTO_FIELDS: [&str; 5] = ["cover", "year", "genre", "label", "artist_info"];
-/// So sicher muss ein Treffer beim automatischen Abgleich sein
-const AUTO_MIN: i64 = 80;
-const AUTO_LEAD: i64 = 15;
-/// Pause zwischen zwei Alben, zusätzlich zur Sekunde von MusicBrainz
-const PAUSE: Duration = Duration::from_millis(200);
 
 /// Ein Treffer der Suche, mit Punkten
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -327,6 +318,12 @@ pub async fn apply(
         crate::media_images::sync(state, crate::media_images::Only::Artist(&name)).await;
     }
     crate::media_images::sync(state, crate::media_images::Only::Album(album)).await;
+    // Abgeglichen: aus der Prüfliste
+    sqlx::query("DELETE FROM album_review WHERE album_id = ?")
+        .bind(album)
+        .execute(&state.db)
+        .await
+        .map_err(db)?;
     Ok(())
 }
 
@@ -457,108 +454,6 @@ pub async fn artist_info(
 fn same(a: &str, b: &str) -> bool {
     let (a, b) = (super::auto::norm(a), super::auto::norm(b));
     !a.is_empty() && a == b
-}
-
-/// Der sichere Treffer: eine Nummer von Picard, sonst die Suche mit Punkten.
-async fn one(state: &AppState, keys: &Keys, local: &Local) -> MetaResult<bool> {
-    let fields: HashSet<&str> = AUTO_FIELDS.into_iter().collect();
-    if let Some(mbid) = &local.mbid {
-        match musicbrainz::details(state, keys, mbid).await {
-            Ok(d) => {
-                return apply(state, keys, local, &d, &fields, true)
-                    .await
-                    .map(|()| true);
-            }
-            Err(MetaError::NotFound) => {}
-            Err(e) => return Err(e),
-        }
-    }
-    let artist = Some(local.artist.as_str()).filter(|a| *a != "?");
-    let mut hits = match musicbrainz::search(state, keys, &local.name, artist).await {
-        Ok(h) => h,
-        Err(MetaError::NotFound) => Vec::new(),
-        Err(e) => return Err(e),
-    };
-    for hit in &mut hits {
-        hit.score = score(local, hit);
-    }
-    hits.sort_by_key(|h| -h.score);
-    let scores: Vec<i64> = hits.iter().map(|h| h.score).collect();
-    let sure = scores.first().is_some_and(|best| {
-        *best >= AUTO_MIN
-            && scores
-                .get(1)
-                .is_none_or(|second| best - second >= AUTO_LEAD)
-    });
-    if !sure {
-        return Ok(false);
-    }
-    let d = musicbrainz::details(state, keys, &hits[0].id).await?;
-    apply(state, keys, local, &d, &fields, true)
-        .await
-        .map(|()| true)
-}
-
-/// Gleicht die Alben ab, die noch nie abgeglichen und nicht schon erfolglos versucht
-/// wurden, in Musik-Bibliotheken mit eingeschaltetem Abgleich. Unsichere bleiben für den
-/// Abgleich von Hand. `progress(done, total, skipped)`.
-pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(), &'static str> {
-    const DB: &str = "internal";
-    let keys = Keys::load(&state.db).await.map_err(|_| DB)?;
-    if !keys.musicbrainz() {
-        return Ok(());
-    }
-    let libraries: Vec<i64> = sqlx::query_scalar("SELECT id FROM libraries WHERE kind = 'music'")
-        .fetch_all(&state.db)
-        .await
-        .map_err(|_| DB)?;
-    let mut enabled = Vec::new();
-    for id in libraries {
-        if super::auto::Settings::load(&state.db, id)
-            .await
-            .map_err(|_| DB)?
-            .enabled
-        {
-            enabled.push(id.to_string());
-        }
-    }
-    if enabled.is_empty() {
-        return Ok(());
-    }
-    // Die Nummern der Bibliotheken stammen aus der Datenbank, nie aus der Anfrage
-    let pending: Vec<Local> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{LOCAL} WHERE a.library_id IN ({}) AND a.matched_at IS NULL AND a.auto_tried IS NULL
-         ORDER BY a.mbid IS NULL, a.id",
-        enabled.join(",")
-    )))
-    .fetch_all(&state.db)
-    .await
-    .map_err(|_| DB)?;
-    let total = pending.len() as i64;
-    let (mut done, mut skipped) = (0, 0);
-    progress(0, total, 0);
-    for local in &pending {
-        match one(state, &keys, local).await {
-            Ok(true) => {}
-            Ok(false) | Err(MetaError::NotFound) => {
-                skipped += 1;
-                sqlx::query("UPDATE albums SET auto_tried = ? WHERE id = ?")
-                    .bind(now())
-                    .bind(local.id)
-                    .execute(&state.db)
-                    .await
-                    .map_err(|_| DB)?;
-            }
-            Err(e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited)) => {
-                return Err(e.code());
-            }
-            Err(_) => skipped += 1,
-        }
-        done += 1;
-        progress(done, total, skipped);
-        tokio::time::sleep(PAUSE).await;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

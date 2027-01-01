@@ -1050,7 +1050,7 @@ class LDe extends L {
 
   @override
   String get reviewIntro =>
-      'Alle Titel, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und Titel ohne Angaben. Nichts davon wurde verändert.';
+      'Alle Titel und Alben, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und ohne Angaben. Nichts davon wurde verändert.';
 
   @override
   String get reviewUnsure => 'Unsicher';
@@ -1069,7 +1069,7 @@ class LDe extends L {
 
   @override
   String get reviewFoot =>
-      '„Anderen wählen“ öffnet die Trefferliste des Abgleichs. „Nie abgleichen“ sperrt den Titel für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Plakat (eigenes oder Vorschlag) zeigt es kurz groß.';
+      '„Anderen wählen“ öffnet die Trefferliste des Abgleichs, bei Alben die Albumsuche. „Nie abgleichen“ sperrt den Titel oder das Album für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Bild (eigenes oder Vorschlag) zeigt es kurz groß.';
 
   @override
   String get reviewReasonClose => 'Zwei Treffer dicht beieinander';
@@ -1418,17 +1418,83 @@ class LDe extends L {
 
   @override
   String reviewOpenTitles(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Titel offen',
-      one: '1 Titel offen',
-    );
-    return '$_temp0';
+    return '$count offen';
   }
 
   @override
   String get reviewOneByOne => 'Der Reihe nach abgleichen';
+
+  @override
+  String get reviewReasonNoneAlbum =>
+      'Kein Treffer bei MusicBrainz und TheAudioDB';
+
+  @override
+  String get reviewKindMovie => 'FILM';
+
+  @override
+  String get reviewKindShow => 'SERIE';
+
+  @override
+  String get reviewKindAlbum => 'ALBUM';
+
+  @override
+  String get kindMusic => 'Musik';
+
+  @override
+  String get autoEnabledHintMusic =>
+      'Nur neue Alben und Alben, die noch nie abgeglichen wurden';
+
+  @override
+  String get autoByIdMusic => 'Alben mit MusicBrainz-Nummer aus den Tags';
+
+  @override
+  String get autoSearchMusic => 'Alben ohne Nummer suchen';
+
+  @override
+  String get autoSearchHintMusic =>
+      'Über Album, Künstler, Jahr und Zahl der Stücke, mit Punkten';
+
+  @override
+  String get autoMusicbrainzHint => 'Alben: zuerst gefragt';
+
+  @override
+  String get autoAudiodbHint =>
+      'Alben, wenn MusicBrainz nichts Sicheres findet; Texte und Fotos der Künstler';
+
+  @override
+  String get autoFanartHint => 'Hintergründe und Logos der Künstler';
+
+  @override
+  String get autoFieldArtistInfo => 'Künstler-Angaben';
+
+  @override
+  String get autoFieldArtistInfoHint => 'Foto, Text, Hintergrund, Logo';
+
+  @override
+  String get autoProtectionMusic =>
+      'Es werden nur leere Felder gefüllt. Albumname, Künstler und Namen der Stücke übernimmt nur der Abgleich von Hand. Von Hand geänderte Angaben fasst der Abgleich nie an. Ein Album, das schon abgeglichen ist, wird nicht erneut abgeglichen.';
+
+  @override
+  String get autoPointAlbum =>
+      'Album gleich (ohne Groß/Klein, Satzzeichen, „Der/Die/The“)';
+
+  @override
+  String get autoPointAlbumSimilar => 'Album ähnlich (z. B. Zusatz fehlt)';
+
+  @override
+  String get autoPointArtist => 'Künstler gleich';
+
+  @override
+  String get autoPointArtistStart => 'Künstler: Anfang gleich';
+
+  @override
+  String get autoPointTracks => 'Zahl der Stücke gleich';
+
+  @override
+  String get autoPointTracksNear => 'Zahl der Stücke bis 2 daneben';
+
+  @override
+  String get autoPointMbid => 'MusicBrainz-Nummer aus den Tags gleich';
 
   @override
   String get scanWaiting =>
@@ -2454,6 +2520,38 @@ class LDe extends L {
       'Ein geschlossenes Schloss schützt das Feld: Ein Abgleich ändert es dann nicht mehr. Was du hier änderst, schließt sein Schloss von selbst.';
 
   @override
+  String get editFromMatch => 'AUS DEM ABGLEICH · NUR SPERREN';
+
+  @override
+  String get editFromMatchHint =>
+      'Diese Angaben kommen von der Quelle. Hier siehst du, was gerade da ist; ein geschlossenes Schloss verhindert, dass ein neuer Abgleich sie ersetzt.';
+
+  @override
+  String editImageFile(String name) {
+    return 'Datei im Ordner: $name';
+  }
+
+  @override
+  String get editImageNet => 'aus dem Netz';
+
+  @override
+  String get editNoImage => 'noch keins';
+
+  @override
+  String get editNothing => 'keine';
+
+  @override
+  String editPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Personen',
+      one: '1 Person',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get editCommaHint => 'Mehrere mit Komma trennen';
 
   @override
@@ -2824,6 +2922,13 @@ class LDe extends L {
   }
 
   @override
+  String get taskYears => 'Jahre abgleichen';
+
+  @override
+  String get taskYearsInfo =>
+      'Holt für alle abgeglichenen Titel das Jahr bei der Quelle. Das Jahr aus dem Ordnernamen stimmt oft nicht; der Abgleich übernimmt es seitdem immer. Läuft nach dem Update einmal von selbst; von Hand gestartet sieht sie alle Titel neu nach. Ein gesperrtes Jahr bleibt.';
+
+  @override
   String taskNoRatings(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3106,7 +3211,7 @@ class LDe extends L {
 
   @override
   String get renameIntro =>
-      'Nur abgeglichene Titel. Sammelordner bleiben stehen, nur die Ordner der Titel darin werden umbenannt. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.';
+      'Nur abgeglichene Titel. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.';
 
   @override
   String get renamePatternMovies => 'Titel (Jahr)/Titel (Jahr).mkv';
@@ -3117,7 +3222,135 @@ class LDe extends L {
 
   @override
   String get renameRules =>
-      'Mit um: alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer). Feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Folge ohne Titel: S01E02.mkv. Filme ohne eigenen Ordner bekommen einen, Folgen ohne Staffelordner ziehen in ihren.';
+      'Im Namen steht nur das Werk und was die Datei von anderen unterscheidet: Fassung (Extended, Director\'s Cut …), Teil einer Folge (a, b), CD oder Disc. Weg fallen Auflösung wie [480p], Nummern wie „(1)“, doppelte Folgennummern und Punkte am Anfang. Mit um ziehen alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer); feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Was sich nicht eindeutig benennen lässt, bleibt und steht in der Liste.';
+
+  @override
+  String get renamePatternVersions =>
+      'Titel (Jahr)/Titel (Jahr) - Extended.mkv';
+
+  @override
+  String get renamePatternParts => 'Staffel 01/S01E01a - Titel des Teils.mkv';
+
+  @override
+  String get renameFlat => 'Sammelordner auflösen';
+
+  @override
+  String get renameFlatOn =>
+      'Filme aus Ordnern wie „Der Herr der Ringe Sammlung“ kommen direkt in die Bibliothek. Ein Sammelordner wird nur gelöscht, wenn danach nichts mehr darin liegt.';
+
+  @override
+  String get renameFlatOff =>
+      'Aus: Sammelordner bleiben, nur die Titel darin werden umbenannt. Lose Filme in einem Sammelordner bekommen darin einen eigenen Ordner.';
+
+  @override
+  String renameCollectionsCount(int count) {
+    return '$count Sammelordner';
+  }
+
+  @override
+  String renameEmptied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sammelordner werden leer',
+      one: '1 Sammelordner wird leer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get renameFilterCollections => 'Sammelordner';
+
+  @override
+  String renameMerged(int count) {
+    return 'aus $count Titeln wird einer mit $count Fassungen';
+  }
+
+  @override
+  String renameLeaves(String parent) {
+    return 'verlässt „$parent“';
+  }
+
+  @override
+  String get renameLoose => 'bekommt einen eigenen Ordner';
+
+  @override
+  String renameInto(String folder) {
+    return 'kommt als Fassung zu „$folder“';
+  }
+
+  @override
+  String renameCollectionsTitle(int count) {
+    return 'SAMMELORDNER ($count)';
+  }
+
+  @override
+  String get renameCollectionGone => 'Wird gelöscht';
+
+  @override
+  String renameCollectionGoneText(String path) {
+    return '$path: danach leer';
+  }
+
+  @override
+  String get renameCollectionKept => 'Bleibt';
+
+  @override
+  String renameCollectionLeft(String path, String names) {
+    return '$path: darin bleibt $names';
+  }
+
+  @override
+  String renameAndMore(int count) {
+    return 'und $count weitere';
+  }
+
+  @override
+  String renameCollectionHeld(String path, String name) {
+    return '$path: bleibt, weil „$name“ sonst allein darin läge. Das Einlesen hielte den Ordner dann für den Ordner dieses Films.';
+  }
+
+  @override
+  String get renameReasonDuplicate => 'Doppelt abgeglichen';
+
+  @override
+  String renameDuplicate(String title, String path, String other) {
+    return '„$path“ und „$other“ sind beide auf „$title“ abgeglichen';
+  }
+
+  @override
+  String get renameReasonEpisodeKept => 'Folge bleibt';
+
+  @override
+  String renameEpisodeKept(String title, String file) {
+    return '$title: $file behält seinen Namen, der neue wäre schon belegt. Der Rest der Serie wird umbenannt.';
+  }
+
+  @override
+  String renameConfirmCollections(int count, int gone) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Sammelordner werden aufgelöst',
+      one: '1 Sammelordner wird aufgelöst',
+    );
+    return '$_temp0, $gone davon danach gelöscht, weil leer';
+  }
+
+  @override
+  String renameConfirmMerged(int works, int titles) {
+    String _temp0 = intl.Intl.pluralLogic(
+      works,
+      locale: localeName,
+      other: '$works Filme mit mehreren Fassungen werden',
+      one: '1 Film mit mehreren Fassungen wird',
+    );
+    return '$_temp0 zusammengelegt (aus $titles Titeln werden $works)';
+  }
+
+  @override
+  String get renameConfirmFolders =>
+      'Beim Zurücknehmen entstehen gelöschte leere Ordner wieder, und zusammengelegte Fassungen werden wieder eigene Titel.';
 
   @override
   String renameSummary(int titles, int files) {

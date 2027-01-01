@@ -1,7 +1,7 @@
 //! Was die App vom Umbenennen sieht: Vorschau, Zeilen eines Titels und das Protokoll.
 
 use super::names::{base, join, parent};
-use super::{Item, Plan, RUNS_KEPT, Skip, StepKind, StepRow, moved, reversed};
+use super::{Collection, Item, Plan, RUNS_KEPT, Skip, StepKind, StepRow, moved, reversed};
 use crate::state::AppState;
 use serde::Serialize;
 
@@ -26,6 +26,14 @@ pub struct ItemView {
     files: i64,
     /// Ein Beispiel für das, was sich im Ordner ändert
     sample: Option<Row>,
+    /// Alte Ordner anderer Titel, die als Fassungen hierher kommen (die Titel werden einer)
+    merged: Vec<String>,
+    /// Fassung eines Titels, der selbst schon richtig heißt: dessen Ordner
+    into: Option<String>,
+    /// Der Titel verlässt seinen Sammelordner
+    leaves: bool,
+    /// Film ohne eigenen Ordner: Er bekommt einen
+    loose: bool,
 }
 
 #[derive(Serialize)]
@@ -36,6 +44,8 @@ pub struct PlanView {
     unmatched: i64,
     items: Vec<ItemView>,
     skipped: Vec<Skip>,
+    flat: bool,
+    collections: Vec<Collection>,
 }
 
 /// Pfad eines Schritts, wie er vor dem ersten und nach dem letzten Schritt des Titels heißt
@@ -55,7 +65,27 @@ fn row_of(item: &Item, at: usize) -> Row {
     }
 }
 
+fn file_rows(item: &Item) -> impl Iterator<Item = Row> + '_ {
+    item.steps
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| step.kind == StepKind::File)
+        .map(|(at, _)| row_of(item, at))
+}
+
 impl Plan {
+    /// Fassungen, die zu einem Titel der Vorschau kommen
+    fn versions_of(&self, title: i64) -> impl Iterator<Item = &Item> {
+        self.items.iter().filter(move |i| i.into == Some(title))
+    }
+
+    /// Kommt die Fassung zu einem Titel, der selbst in der Vorschau steht, zeigt die Vorschau
+    /// sie bei ihm
+    fn folded(&self, item: &Item) -> bool {
+        item.into
+            .is_some_and(|into| self.items.iter().any(|i| i.title_id == into))
+    }
+
     pub fn view(&self) -> PlanView {
         PlanView {
             id: self.id.clone(),
@@ -65,42 +95,60 @@ impl Plan {
             items: self
                 .items
                 .iter()
-                .map(|item| ItemView {
-                    id: item.title_id,
-                    kind: item.kind.clone(),
-                    library: item.library.clone(),
-                    parent: parent(&item.folder).to_owned(),
-                    old: base(&item.folder).to_owned(),
-                    new: base(&item.new_folder).to_owned(),
-                    files: item.files(),
-                    sample: item
-                        .steps
-                        .iter()
-                        .position(|s| s.kind == StepKind::File)
-                        .map(|at| row_of(item, at)),
+                .filter(|item| !self.folded(item))
+                .map(|item| {
+                    let versions: Vec<&Item> = self.versions_of(item.title_id).collect();
+                    ItemView {
+                        id: item.title_id,
+                        kind: item.kind.clone(),
+                        library: item.library.clone(),
+                        parent: parent(&item.folder).to_owned(),
+                        old: base(&item.folder).to_owned(),
+                        new: base(&item.new_folder).to_owned(),
+                        files: item.files() + versions.iter().map(|v| v.files()).sum::<i64>(),
+                        sample: item
+                            .steps
+                            .iter()
+                            .position(|s| s.kind == StepKind::File)
+                            .map(|at| row_of(item, at)),
+                        merged: versions
+                            .iter()
+                            .map(|v| base(&v.folder).to_owned())
+                            .collect(),
+                        into: item.into.map(|_| item.new_folder.clone()),
+                        leaves: !parent(&item.folder).is_empty()
+                            && parent(&item.folder) != parent(&item.new_folder),
+                        loose: item
+                            .steps
+                            .first()
+                            .is_some_and(|s| s.kind == StepKind::Mkdir && s.new == item.new_folder),
+                    }
                 })
                 .collect(),
             skipped: self.skipped.clone(),
+            flat: self.flat,
+            collections: self.collections.clone(),
         }
     }
 
-    /// Alle Zeilen eines Titels: zuerst der Ordner, dann jede Datei, alt → neu
+    /// Alle Zeilen eines Titels: zuerst der Ordner, dann jede Datei, alt → neu; dazu die
+    /// Dateien der Fassungen, die zu ihm kommen, mit ihrem alten Ordner davor
     pub fn rows(&self, title: i64) -> Option<(Vec<Row>, Vec<String>)> {
         let item = self.items.iter().find(|item| item.title_id == title)?;
         let mut rows = Vec::new();
-        if item.folder != item.new_folder {
+        if item.folder != item.new_folder && item.into.is_none() {
             rows.push(Row {
                 old: join(&item.library, &item.folder),
                 new: join(&item.library, &item.new_folder),
             });
         }
-        rows.extend(
-            item.steps
-                .iter()
-                .enumerate()
-                .filter(|(_, step)| step.kind == StepKind::File)
-                .map(|(at, _)| row_of(item, at)),
-        );
+        rows.extend(file_rows(item));
+        for version in self.versions_of(title) {
+            rows.extend(file_rows(version).map(|row| Row {
+                old: join(base(&version.folder), &row.old),
+                new: row.new,
+            }));
+        }
         Some((rows, item.stay.clone()))
     }
 }
@@ -184,6 +232,8 @@ pub async fn log(state: &AppState, run: i64) -> sqlx::Result<Option<String>> {
     for row in rows {
         let line = if row.kind == "mkdir" {
             format!("+ {}", join(&row.library, &row.new))
+        } else if row.kind == "rmdir" {
+            format!("- {}", join(&row.library, &row.old))
         } else {
             format!(
                 "{} → {}",

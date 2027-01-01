@@ -2,6 +2,7 @@
 //! Verwalter. Ausgeführt wird als Aufgabe `rename` (`tasks.rs`), damit der Lauf unter
 //! „Laufende Aufgaben“ steht.
 
+use super::system;
 use super::tasks::{self, RENAME};
 use crate::auth::Admin;
 use crate::error::{ApiError, ApiResult};
@@ -28,6 +29,41 @@ pub async fn overview(State(state): State<AppState>, _: Admin) -> ApiResult<Json
         plan: shared.plan.as_ref().map(|plan| plan.view()),
         report: shared.report.clone(),
     }))
+}
+
+/// Einstellungen des Umbenennens
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Options {
+    /// Sammelordner auflösen: Filme kommen direkt in die Bibliothek
+    flat: bool,
+}
+
+pub async fn options(State(state): State<AppState>, _: Admin) -> ApiResult<Json<Options>> {
+    let flat = system::setting(&state.db, rename::FLAT_KEY).await?;
+    Ok(Json(Options {
+        flat: flat.is_none_or(|v| v != "0"),
+    }))
+}
+
+/// Speichert die Einstellungen. Die Vorschau galt für die alten und ist danach weg.
+pub async fn set_options(
+    State(state): State<AppState>,
+    _: Admin,
+    Json(new): Json<Options>,
+) -> ApiResult<Json<Options>> {
+    {
+        let shared = state.rename.lock().map_err(|_| ApiError::INTERNAL)?;
+        if shared.scan.running || tasks::running(&state, RENAME) {
+            return Err(busy());
+        }
+    }
+    let value = if new.flat { "1" } else { "0" };
+    system::set_setting(&state.db, rename::FLAT_KEY, value).await?;
+    if let Ok(mut shared) = state.rename.lock() {
+        shared.plan = None;
+    }
+    Ok(Json(new))
 }
 
 fn busy() -> ApiError {
@@ -59,6 +95,7 @@ pub async fn scan(State(state): State<AppState>, _: Admin) -> ApiResult<StatusCo
             }
         })
         .await;
+        crate::memory::trim();
         if let Ok(mut shared) = state.rename.lock() {
             shared.scan.running = false;
             match found {

@@ -1043,7 +1043,7 @@ class LEn extends L {
 
   @override
   String get reviewIntro =>
-      'All titles not yet matched with confidence – from automatic matching and titles without any details. None of them were changed.';
+      'All titles and albums not yet matched with confidence – from automatic matching and without any details. None of them were changed.';
 
   @override
   String get reviewUnsure => 'Uncertain';
@@ -1062,7 +1062,7 @@ class LEn extends L {
 
   @override
   String get reviewFoot =>
-      '“Choose another” opens the match list. “Never match” excludes the title from automatic matching; matching by hand still works. Tap a poster (your own or the suggestion) to see it large.';
+      '“Choose another” opens the match list, for albums the album search. “Never match” excludes the title or album from automatic matching; matching by hand still works. Tap a picture (your own or the suggestion) to see it large.';
 
   @override
   String get reviewReasonClose => 'Two matches close together';
@@ -1409,17 +1409,83 @@ class LEn extends L {
 
   @override
   String reviewOpenTitles(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count open titles',
-      one: '1 open title',
-    );
-    return '$_temp0';
+    return '$count open';
   }
 
   @override
   String get reviewOneByOne => 'Match one by one';
+
+  @override
+  String get reviewReasonNoneAlbum => 'No match at MusicBrainz and TheAudioDB';
+
+  @override
+  String get reviewKindMovie => 'MOVIE';
+
+  @override
+  String get reviewKindShow => 'SHOW';
+
+  @override
+  String get reviewKindAlbum => 'ALBUM';
+
+  @override
+  String get kindMusic => 'Music';
+
+  @override
+  String get autoEnabledHintMusic =>
+      'Only new albums and albums that were never matched';
+
+  @override
+  String get autoByIdMusic => 'Albums with a MusicBrainz ID in their tags';
+
+  @override
+  String get autoSearchMusic => 'Search albums without an ID';
+
+  @override
+  String get autoSearchHintMusic =>
+      'By album, artist, year and number of tracks, with points';
+
+  @override
+  String get autoMusicbrainzHint => 'Albums: asked first';
+
+  @override
+  String get autoAudiodbHint =>
+      'Albums when MusicBrainz finds nothing certain; artist texts and photos';
+
+  @override
+  String get autoFanartHint => 'Artist backgrounds and logos';
+
+  @override
+  String get autoFieldArtistInfo => 'Artist details';
+
+  @override
+  String get autoFieldArtistInfoHint => 'Photo, text, background, logo';
+
+  @override
+  String get autoProtectionMusic =>
+      'Only empty fields are filled. Album name, artist and track names are only taken over when matching by hand. Details changed by hand are never touched. An album that is already matched is not matched again.';
+
+  @override
+  String get autoPointAlbum =>
+      'Album equal (ignoring case, punctuation, “The”)';
+
+  @override
+  String get autoPointAlbumSimilar =>
+      'Album similar (e.g. an addition is missing)';
+
+  @override
+  String get autoPointArtist => 'Artist equal';
+
+  @override
+  String get autoPointArtistStart => 'Artist: same beginning';
+
+  @override
+  String get autoPointTracks => 'Same number of tracks';
+
+  @override
+  String get autoPointTracksNear => 'Number of tracks off by up to 2';
+
+  @override
+  String get autoPointMbid => 'Same MusicBrainz ID as in the tags';
 
   @override
   String get scanWaiting =>
@@ -2442,6 +2508,38 @@ class LEn extends L {
       'A closed lock protects the field: matching will no longer change it. Whatever you change here locks itself.';
 
   @override
+  String get editFromMatch => 'FROM MATCHING · LOCK ONLY';
+
+  @override
+  String get editFromMatchHint =>
+      'These come from the source. Here you see what is there now; a closed lock stops a new match from replacing them.';
+
+  @override
+  String editImageFile(String name) {
+    return 'File in the folder: $name';
+  }
+
+  @override
+  String get editImageNet => 'from the web';
+
+  @override
+  String get editNoImage => 'none yet';
+
+  @override
+  String get editNothing => 'none';
+
+  @override
+  String editPeople(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '1 person',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get editCommaHint => 'Separate several with commas';
 
   @override
@@ -2810,6 +2908,13 @@ class LEn extends L {
   }
 
   @override
+  String get taskYears => 'Match years';
+
+  @override
+  String get taskYearsInfo =>
+      'Fetches the year from the source for every matched title. The year in a folder name is often wrong; matching now always takes the source\'s year. Runs once by itself after the update; started by hand it checks every title again. A locked year stays.';
+
+  @override
   String taskNoRatings(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3091,7 +3196,7 @@ class LEn extends L {
 
   @override
   String get renameIntro =>
-      'Matched titles only. Collection folders stay; only the title folders inside them are renamed. Watched state, resume points and downloads are kept.';
+      'Matched titles only. Watched state, resume points and downloads are kept.';
 
   @override
   String get renamePatternMovies => 'Title (year)/Title (year).mkv';
@@ -3102,7 +3207,141 @@ class LEn extends L {
 
   @override
   String get renameRules =>
-      'Renamed along: every file CouchOwl uses (video, subtitles, NFO, trailer). Fixed names such as poster.jpg and couchowl.json stay. \"?\" is dropped, \":\" becomes \" - \", also dropped: < > \" / \\ | * and trailing dots. A show still running: (2005 - ). An episode without a title: S01E02.mkv. Films without a folder of their own get one; episodes without a season folder move into theirs.';
+      'The name holds only the work and what sets the file apart from others: version (Extended, Director\'s Cut …), part of an episode (a, b), CD or disc. Dropped: resolution such as [480p], numbers such as \"(1)\", doubled episode numbers and leading dots. Every file CouchOwl uses moves along (video, subtitles, NFO, trailer); fixed names such as poster.jpg and couchowl.json stay. \"?\" is dropped, \":\" becomes \" - \", also dropped: < > \" / \\ | * and trailing dots. A show still running: (2005 - ). Whatever cannot be named clearly stays and is listed.';
+
+  @override
+  String get renamePatternVersions =>
+      'Title (Year)/Title (Year) - Extended.mkv';
+
+  @override
+  String get renamePatternParts => 'Staffel 01/S01E01a - Part title.mkv';
+
+  @override
+  String get renameFlat => 'Dissolve collection folders';
+
+  @override
+  String get renameFlatOn =>
+      'Films from folders such as \"The Lord of the Rings Collection\" move straight into the library. A collection folder is only deleted when nothing is left in it.';
+
+  @override
+  String get renameFlatOff =>
+      'Off: collection folders stay; only the titles inside them are renamed. Loose films in a collection folder get a folder of their own inside it.';
+
+  @override
+  String renameCollectionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count collection folders',
+      one: '1 collection folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String renameEmptied(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count collection folders become empty',
+      one: '1 collection folder becomes empty',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get renameFilterCollections => 'Collection folders';
+
+  @override
+  String renameMerged(int count) {
+    return '$count titles become one with $count versions';
+  }
+
+  @override
+  String renameLeaves(String parent) {
+    return 'leaves \"$parent\"';
+  }
+
+  @override
+  String get renameLoose => 'gets a folder of its own';
+
+  @override
+  String renameInto(String folder) {
+    return 'joins \"$folder\" as a version';
+  }
+
+  @override
+  String renameCollectionsTitle(int count) {
+    return 'COLLECTION FOLDERS ($count)';
+  }
+
+  @override
+  String get renameCollectionGone => 'Deleted';
+
+  @override
+  String renameCollectionGoneText(String path) {
+    return '$path: empty afterwards';
+  }
+
+  @override
+  String get renameCollectionKept => 'Stays';
+
+  @override
+  String renameCollectionLeft(String path, String names) {
+    return '$path: still holds $names';
+  }
+
+  @override
+  String renameAndMore(int count) {
+    return 'and $count more';
+  }
+
+  @override
+  String renameCollectionHeld(String path, String name) {
+    return '$path: stays, because \"$name\" would otherwise be left alone in it. The scan would then take the folder for that film\'s own folder.';
+  }
+
+  @override
+  String get renameReasonDuplicate => 'Matched twice';
+
+  @override
+  String renameDuplicate(String title, String path, String other) {
+    return '\"$path\" and \"$other\" are both matched to \"$title\"';
+  }
+
+  @override
+  String get renameReasonEpisodeKept => 'Episode stays';
+
+  @override
+  String renameEpisodeKept(String title, String file) {
+    return '$title: $file keeps its name; the new one is taken. The rest of the show is renamed.';
+  }
+
+  @override
+  String renameConfirmCollections(int count, int gone) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count collection folders are dissolved',
+      one: '1 collection folder is dissolved',
+    );
+    return '$_temp0, $gone of them deleted afterwards because they are empty';
+  }
+
+  @override
+  String renameConfirmMerged(int works, int titles) {
+    String _temp0 = intl.Intl.pluralLogic(
+      works,
+      locale: localeName,
+      other: '$works films with several versions are',
+      one: '1 film with several versions is',
+    );
+    return '$_temp0 merged ($titles titles become $works)';
+  }
+
+  @override
+  String get renameConfirmFolders =>
+      'Undoing recreates deleted empty folders, and merged versions become titles of their own again.';
 
   @override
   String renameSummary(int titles, int files) {

@@ -48,6 +48,13 @@ async fn main() {
     tokio::spawn(couchowl::routes::backups::daily(state.clone()));
     tokio::spawn(couchowl::segments::nightly(state.clone()));
     tokio::spawn(couchowl::meta::ratings::nightly(state.clone()));
+    // Jahre, die noch nicht bei der Quelle nachgesehen wurden (nach dem Update auf 0.2.3)
+    if couchowl::meta::years::pending(&state.db)
+        .await
+        .unwrap_or(false)
+    {
+        couchowl::routes::tasks::start(&state, couchowl::routes::tasks::YEARS);
+    }
     let bind = state.cfg.bind.clone();
     let listener = match tokio::net::TcpListener::bind(&bind).await {
         Ok(l) => l,

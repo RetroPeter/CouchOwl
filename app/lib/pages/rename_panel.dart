@@ -11,10 +11,10 @@ import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/setting_parts.dart';
-import 'settings_page.dart';
+import 'rename_parts.dart';
 import 'settings_panels.dart' show say;
 
-enum _Filter { changes, movies, shows, skipped }
+enum _Filter { changes, movies, shows, collections, skipped }
 
 /// „Ordner und Dateien umbenennen“: Vorschau alt → neu, zweite Bestätigung, Protokoll der
 /// letzten Läufe mit „Zurücknehmen“. Der Lauf selbst ist eine Aufgabe des Servers.
@@ -44,6 +44,9 @@ class _RenamePanelState extends State<RenamePanel> {
   final _rows = <int, Json>{};
   final _openRuns = <int>{};
 
+  /// Sammelordner auflösen; `null`, bis der Server geantwortet hat
+  bool? _flat;
+
   bool get _scanning => (_data?['scan'] as Json?)?['running'] == true;
   bool get _running => _task['running'] == true;
 
@@ -69,12 +72,17 @@ class _RenamePanelState extends State<RenamePanel> {
       final runs = _log
           ? (await _api.get<List<dynamic>>('/rename/runs')).cast<Json>()
           : _runs;
+      final flat =
+          _flat ??
+          (await _api.get<Json>('/rename/options'))['flat'] as bool? ??
+          true;
       if (!mounted) return;
       final plan = data['plan'] as Json?;
       setState(() {
         _error = null;
         _data = data;
         _runs = runs;
+        _flat = flat;
         _task = tasks.firstWhere(
           (t) => t['id'] == 'rename',
           orElse: () => const {},
@@ -107,6 +115,14 @@ class _RenamePanelState extends State<RenamePanel> {
 
   Future<void> _scan() => _send(() => _api.post<void>('/rename/scan'));
 
+  /// Schalter „Sammelordner auflösen“: speichert und sucht neu, denn die Vorschau galt für
+  /// die alte Einstellung
+  Future<void> _setFlat(bool flat) async {
+    setState(() => _flat = flat);
+    await _send(() => _api.put<void>('/rename/options', {'flat': flat}));
+    await _scan();
+  }
+
   Future<void> _toggle(int id) async {
     setState(() => _open.remove(id) ? null : _open.add(id));
     if (!_open.contains(id) || _rows.containsKey(id)) return;
@@ -136,6 +152,17 @@ class _RenamePanelState extends State<RenamePanel> {
       for (final item in picked) '„${item['library']}“',
     }.join(', ');
     final files = picked.fold(0, (n, item) => n + (item['files'] as int));
+    final collections = [
+      for (final c in (plan['collections'] as List?) ?? []) c as Json,
+    ].where((c) => (c['titles'] as int) > 0).toList();
+    final gone = collections.where((c) => (c['left'] as List).isEmpty).length;
+    final merged = picked.where(
+      (i) => (i['merged'] as List? ?? const []).isNotEmpty,
+    );
+    final mergedTitles = merged.fold(
+      0,
+      (n, i) => n + 1 + (i['merged'] as List? ?? const []).length,
+    );
     final go = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -163,15 +190,20 @@ class _RenamePanelState extends State<RenamePanel> {
             children: [
               for (final line in [
                 l.renameConfirmCounts(files, picked.length, libraries),
+                if (collections.isNotEmpty)
+                  l.renameConfirmCollections(collections.length, gone),
+                if (merged.isNotEmpty)
+                  l.renameConfirmMerged(merged.length, mergedTitles),
                 if (skipped > 0) l.renameConfirmSkipped(skipped),
                 l.renameConfirmLog,
+                if (gone > 0 || merged.isNotEmpty) l.renameConfirmFolders,
               ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text('• $line', style: TextStyle(color: skin.body)),
                 ),
               const SizedBox(height: 8),
-              _Note(l.renameConfirmOthers, warn: true),
+              RenameNote(l.renameConfirmOthers, warn: true),
             ],
           ),
         ),
@@ -279,10 +311,11 @@ class _RenamePanelState extends State<RenamePanel> {
       children: [
         PanelTitle(l.renameTitle, l.renameIntro),
         if (!phone) ...[_patterns(), const SizedBox(height: 20)],
+        if (phone) ...[_flatSwitch(), const SizedBox(height: 14)],
         if (_running)
           _runningCard()
         else if (_scanning)
-          _Progress(
+          RenameProgress(
             (scan['total'] as int) > 0
                 ? l.renameSearchingState(
                     scan['done'] as int,
@@ -320,20 +353,16 @@ class _RenamePanelState extends State<RenamePanel> {
   Widget _patterns() {
     final l = context.l;
     final skin = context.skin;
-    Widget pattern(String title, String text) => Expanded(
+    TextStyle code(Color color) =>
+        TextStyle(fontSize: 14, fontFamily: 'monospace', color: color);
+    Widget pattern(String title, String text, String more) => Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Caption(title),
+          RenameCaption(title),
           const SizedBox(height: 6),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 14,
-              fontFamily: 'monospace',
-              color: skin.body,
-            ),
-          ),
+          Text(text, style: code(skin.body)),
+          Text(more, style: code(skin.muted)),
         ],
       ),
     );
@@ -343,11 +372,21 @@ class _RenamePanelState extends State<RenamePanel> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            pattern(l.renameFilterMovies.toUpperCase(), l.renamePatternMovies),
+            pattern(
+              l.renameFilterMovies.toUpperCase(),
+              l.renamePatternMovies,
+              l.renamePatternVersions,
+            ),
             const SizedBox(width: 28),
-            pattern(l.renameFilterShows.toUpperCase(), l.renamePatternShows),
+            pattern(
+              l.renameFilterShows.toUpperCase(),
+              l.renamePatternShows,
+              l.renamePatternParts,
+            ),
           ],
         ),
+        const SizedBox(height: 14),
+        _flatSwitch(),
         const SizedBox(height: 14),
         Text(
           l.renameRules,
@@ -358,17 +397,67 @@ class _RenamePanelState extends State<RenamePanel> {
     );
   }
 
+  /// „Sammelordner auflösen“ mit Erklärung je nach Stellung
+  Widget _flatSwitch() {
+    final l = context.l;
+    final skin = context.skin;
+    final flat = _flat ?? true;
+    final busy = _scanning || _running || _flat == null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: skin.text.withValues(alpha: .05),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Switch(value: flat, onChanged: busy ? null : _setFlat),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.renameFlat,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  flat ? l.renameFlatOn : l.renameFlatOff,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: skin.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _planView(Json plan, bool phone, Widget logButton) {
     final l = context.l;
     final skin = context.skin;
     final items = _items;
     final skipped = [for (final s in plan['skipped'] as List) s as Json];
+    final collections = [
+      for (final c in (plan['collections'] as List?) ?? []) c as Json,
+    ];
+    final emptied = collections
+        .where((c) => (c['titles'] as int) > 0 && (c['left'] as List).isEmpty)
+        .length;
     final unmatched = plan['unmatched'] as int;
     final visible = switch (_filter) {
       _Filter.changes => items,
       _Filter.movies => items.where((i) => i['kind'] == 'movie').toList(),
       _Filter.shows => items.where((i) => i['kind'] == 'show').toList(),
-      _Filter.skipped => const <Json>[],
+      _Filter.collections || _Filter.skipped => const <Json>[],
     };
     final checked = items.where((i) => !_unchecked.contains(i['id'])).length;
     return [
@@ -379,6 +468,7 @@ class _RenamePanelState extends State<RenamePanel> {
               text: l.renameSummary(items.length, plan['files'] as int),
               style: TextStyle(fontWeight: FontWeight.w700, color: skin.text),
             ),
+            if (emptied > 0) TextSpan(text: ' · ${l.renameEmptied(emptied)}'),
             if (skipped.isNotEmpty)
               TextSpan(
                 text: ' · ${l.renameSkippedCount(skipped.length)}',
@@ -398,6 +488,8 @@ class _RenamePanelState extends State<RenamePanel> {
             (_Filter.changes, l.renameFilterChanges),
             (_Filter.movies, l.renameFilterMovies),
             (_Filter.shows, l.renameFilterShows),
+            if (collections.isNotEmpty)
+              (_Filter.collections, l.renameFilterCollections),
             (_Filter.skipped, l.renameFilterSkipped),
           ])
             ChoiceChip(
@@ -413,7 +505,7 @@ class _RenamePanelState extends State<RenamePanel> {
         ],
       ),
       const SizedBox(height: 16),
-      if (_filter != _Filter.skipped) ...[
+      if (_filter != _Filter.skipped && _filter != _Filter.collections) ...[
         if (items.isEmpty)
           Text(l.renameNothing, style: TextStyle(color: skin.muted))
         else if (visible.isNotEmpty)
@@ -434,9 +526,14 @@ class _RenamePanelState extends State<RenamePanel> {
           ),
         const SizedBox(height: 16),
       ],
+      if ((_filter == _Filter.changes || _filter == _Filter.collections) &&
+          collections.isNotEmpty) ...[
+        RenameCollections(collections),
+        const SizedBox(height: 16),
+      ],
       if (_filter == _Filter.changes || _filter == _Filter.skipped)
         if (skipped.isNotEmpty || unmatched > 0) ...[
-          _skippedCard(skipped, unmatched),
+          RenameSkipped(skipped, unmatched, shown: _page),
           const SizedBox(height: 16),
         ],
       if (items.isNotEmpty)
@@ -470,11 +567,19 @@ class _RenamePanelState extends State<RenamePanel> {
     final show = item['kind'] == 'show';
     final sample = item['sample'] as Json?;
     final open = _open.contains(id);
+    final merged = (item['merged'] as List? ?? const []).cast<String>();
+    final leaves = item['leaves'] == true;
+    final into = item['into'] as String?;
     final tag = show ? l.renameTagShow(files) : l.renameTagMovie(files);
+    // Im Sammelordner bleibt, wer ihn nicht verlässt: Dann steht er im Pfad davor
+    final stays = parent.isNotEmpty && !leaves;
     final hints = [
       if (old != name) l.renameFormerly(old),
-      if (parent.isNotEmpty)
-        phone ? l.renameIn(parent) : l.renameCollectionStays,
+      if (merged.isNotEmpty) l.renameMerged(merged.length + 1),
+      if (into != null) l.renameInto(into),
+      if (leaves) l.renameLeaves(parent),
+      if (item['loose'] == true) l.renameLoose,
+      if (stays) phone ? l.renameIn(parent) : l.renameCollectionStays,
       // Bei Serien und bei gleichem Ordnernamen zeigt ein Beispiel, was sich ändert
       if (sample != null && (show || old == name))
         '${sample['old']} → ${sample['new']}',
@@ -503,11 +608,10 @@ class _RenamePanelState extends State<RenamePanel> {
                     Text.rich(
                       TextSpan(
                         children: [
-                          if (parent.isNotEmpty && !phone)
-                            TextSpan(text: '$parent/'),
+                          if (stays && !phone) TextSpan(text: '$parent/'),
                           TextSpan(
                             text: name,
-                            style: parent.isNotEmpty && !phone
+                            style: stays && !phone
                                 ? TextStyle(color: skin.accent)
                                 : null,
                           ),
@@ -529,7 +633,7 @@ class _RenamePanelState extends State<RenamePanel> {
                   ],
                 ),
               ),
-              if (!phone) ...[const SizedBox(width: 12), _Tag(tag)],
+              if (!phone) ...[const SizedBox(width: 12), RenameTag(tag)],
               const SizedBox(width: 8),
               if (phone)
                 IconButton(
@@ -567,7 +671,7 @@ class _RenamePanelState extends State<RenamePanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final row in (detail['rows'] as List).cast<Json>())
-            _RenameRow(row['old'] as String, row['new'] as String, phone),
+            RenameRow(row['old'] as String, row['new'] as String, phone),
           if (stay.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -581,74 +685,6 @@ class _RenamePanelState extends State<RenamePanel> {
     );
   }
 
-  Widget _skippedCard(List<Json> skipped, int unmatched) {
-    final l = context.l;
-    final skin = context.skin;
-    (String, String) text(Json s) {
-      final title = s['title'] as String;
-      final path = s['path'] as String;
-      return switch (s['reason']) {
-        'same_name' => (l.renameReasonSameName, l.renameSameName(title, path)),
-        'playing' => (l.renameReasonPlaying, l.renamePlaying(title)),
-        'no_year' => (l.renameReasonNoYear, l.renameNoYear(title)),
-        'no_end' => (l.renameReasonNoEnd, l.renameNoEnd(title)),
-        'bad_name' => (l.renameReasonBadName, l.renameBadName(title)),
-        _ => (l.renameReasonStale, l.renameStale(path)),
-      };
-    }
-
-    Widget line(String tag, Widget what, {bool warn = true}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _Tag(tag, warn: warn),
-          const SizedBox(width: 10),
-          Expanded(child: what),
-        ],
-      ),
-    );
-    final style = TextStyle(fontSize: 14, color: skin.body);
-    return SettingCard(
-      children: [
-        const SizedBox(height: 10),
-        _Caption(l.renameSkippedTitle(skipped.length)),
-        const SizedBox(height: 6),
-        for (final s in skipped.take(_page))
-          line(text(s).$1, Text(text(s).$2, style: style)),
-        if (skipped.length > _page)
-          Text(
-            l.renameMoreEntries(skipped.length - _page),
-            style: TextStyle(fontSize: 13, color: skin.muted),
-          ),
-        if (unmatched > 0)
-          line(
-            l.renameReasonUnmatched,
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('${l.renameUnmatched(unmatched)} ', style: style),
-                InkWell(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          const SettingsAreaPage(SettingsArea.review),
-                    ),
-                  ),
-                  child: Text(
-                    l.reviewTitle,
-                    style: TextStyle(fontSize: 14, color: skin.accent),
-                  ),
-                ),
-              ],
-            ),
-            warn: false,
-          ),
-        const SizedBox(height: 10),
-      ],
-    );
-  }
-
   // ----------------------------------------------------------------- Protokoll
 
   Widget _runningCard() {
@@ -659,7 +695,7 @@ class _RenamePanelState extends State<RenamePanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Progress(
+        RenameProgress(
           [
             l.renameRunningState(done, total),
             if (current != null && current.isNotEmpty) current,
@@ -709,7 +745,7 @@ class _RenamePanelState extends State<RenamePanel> {
             ],
           ),
         const SizedBox(height: 16),
-        _Note(l.renameLogNote),
+        RenameNote(l.renameLogNote),
       ],
     );
   }
@@ -798,7 +834,7 @@ class _RenamePanelState extends State<RenamePanel> {
                 spacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  if (state != null) _Tag(state),
+                  if (state != null) RenameTag(state),
                   OutlinedButton(
                     onPressed: () => setState(
                       () => open ? _openRuns.remove(id) : _openRuns.add(id),
@@ -826,7 +862,7 @@ class _RenamePanelState extends State<RenamePanel> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final row in rows)
-                  _RenameRow(row['old'] as String, row['new'] as String, phone),
+                  RenameRow(row['old'] as String, row['new'] as String, phone),
                 const SizedBox(height: 6),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -847,183 +883,6 @@ class _RenamePanelState extends State<RenamePanel> {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// Eine Zeile alt → neu; schmal untereinander
-class _RenameRow extends StatelessWidget {
-  const _RenameRow(this.old, this.name, this.phone);
-
-  final String old;
-  final String name;
-  final bool phone;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    final before = Text(
-      old,
-      style: TextStyle(
-        fontSize: 14,
-        color: skin.muted,
-        decoration: TextDecoration.lineThrough,
-        decorationColor: skin.muted,
-      ),
-    );
-    final after = Text(name, style: TextStyle(fontSize: 14, color: skin.text));
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: skin.line)),
-      ),
-      child: phone
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [before, const SizedBox(height: 2), after],
-            )
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: before),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text('→', style: TextStyle(color: skin.accent)),
-                ),
-                Expanded(child: after),
-              ],
-            ),
-    );
-  }
-}
-
-/// Fortschritt der Suche oder eines Laufs
-class _Progress extends StatelessWidget {
-  const _Progress(this.state, this.done, this.total, {this.title, this.hint});
-
-  final String state;
-  final int done;
-  final int total;
-  final String? title;
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return SettingCard(
-      children: [
-        const SizedBox(height: 12),
-        Text.rich(
-          TextSpan(
-            children: [
-              if (title case final title?)
-                TextSpan(
-                  text: '$title  ',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: skin.text,
-                  ),
-                ),
-              TextSpan(text: state),
-            ],
-          ),
-          style: TextStyle(fontSize: 15, color: skin.muted),
-        ),
-        const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            minHeight: 8,
-            value: total > 0 ? done / total : null,
-            color: skin.fill,
-            backgroundColor: skin.line,
-          ),
-        ),
-        if (hint case final hint?) ...[
-          const SizedBox(height: 10),
-          Text(hint, style: TextStyle(fontSize: 13, color: skin.muted)),
-        ],
-        const SizedBox(height: 12),
-      ],
-    );
-  }
-}
-
-/// Kleine Überschrift in Großbuchstaben
-class _Caption extends StatelessWidget {
-  const _Caption(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 1.6,
-      color: context.skin.muted,
-    ),
-  );
-}
-
-/// Schild wie „Film · 4 Dateien“ oder „Gleicher Name“
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, {this.warn = false});
-
-  final String text;
-  final bool warn;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: ShapeDecoration(
-        color: (warn ? skin.accent : skin.text).withValues(
-          alpha: warn ? .16 : .08,
-        ),
-        shape: const StadiumBorder(),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: warn ? skin.accent : skin.body,
-        ),
-      ),
-    );
-  }
-}
-
-/// Hinweis im Kasten
-class _Note extends StatelessWidget {
-  const _Note(this.text, {this.warn = false});
-
-  final String text;
-  final bool warn;
-
-  @override
-  Widget build(BuildContext context) {
-    final skin = context.skin;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: (warn ? skin.accent : skin.text).withValues(
-          alpha: warn ? .14 : .05,
-        ),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 14,
-          height: 1.5,
-          color: warn ? skin.text : skin.muted,
-        ),
-      ),
     );
   }
 }

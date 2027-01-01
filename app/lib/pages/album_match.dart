@@ -10,12 +10,21 @@ import 'match_parts.dart';
 
 /// Öffnet den Abgleich eines Albums. `true`: Es wurde etwas übernommen.
 Future<bool> openAlbumMatch(BuildContext context, int albumId) async =>
-    await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlbumMatchDialog(albumId),
-    ) ??
-    false;
+    await _show(context, albumId) ?? false;
+
+/// Die Alben der Reihe nach; „Überspringen“ geht zum nächsten, Schließen hört auf.
+Future<void> openAlbumMatches(BuildContext context, List<int> albumIds) async {
+  for (final id in albumIds) {
+    if (!context.mounted || await _show(context, id) == null) return;
+  }
+}
+
+/// `null`: mit dem Kreuz geschlossen
+Future<bool?> _show(BuildContext context, int albumId) => showDialog<bool>(
+  context: context,
+  barrierDismissible: false,
+  builder: (_) => AlbumMatchDialog(albumId),
+);
 
 /// „Album abgleichen“ nach dem Entwurf: links die Treffer von MusicBrainz und TheAudioDB
 /// mit Punkten, rechts Feld für Feld, was übernommen wird.
@@ -236,7 +245,7 @@ class _AlbumMatchDialogState extends State<AlbumMatchDialog> {
               ],
               IconButton(
                 tooltip: l.close,
-                onPressed: () => Navigator.of(context).pop(false),
+                onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close),
               ),
             ],

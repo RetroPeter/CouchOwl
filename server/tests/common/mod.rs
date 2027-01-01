@@ -1,6 +1,8 @@
 //! Gemeinsame Testhilfen: Aufrufe der API und Anmeldung.
 #![allow(dead_code)]
 
+pub mod media;
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use couchowl::{app, config::Config, state::AppState};

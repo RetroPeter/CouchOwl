@@ -387,13 +387,13 @@
   "autoTitleHint": "Titel aus dem Ordnernamen gilt als leer",
   "autoProtection": "Es werden nur leere Felder gefüllt. Was aus der NFO eines anderen Anbieters kommt, bleibt stehen. Von Hand geänderte oder gesperrte Felder fasst der Abgleich nie an. Ein Titel, der schon abgeglichen ist, wird nicht erneut abgeglichen.",
   "reviewTitle": "Abgleich prüfen",
-  "reviewIntro": "Alle Titel, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und Titel ohne Angaben. Nichts davon wurde verändert.",
+  "reviewIntro": "Alle Titel und Alben, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und ohne Angaben. Nichts davon wurde verändert.",
   "reviewUnsure": "Unsicher",
   "reviewNone": "Kein Treffer",
   "reviewNever": "Nie abgleichen",
   "reviewAllLibraries": "Alle Bibliotheken",
   "reviewEmpty": "Nichts zu prüfen.",
-  "reviewFoot": "„Anderen wählen“ öffnet die Trefferliste des Abgleichs. „Nie abgleichen“ sperrt den Titel für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Plakat (eigenes oder Vorschlag) zeigt es kurz groß.",
+  "reviewFoot": "„Anderen wählen“ öffnet die Trefferliste des Abgleichs, bei Alben die Albumsuche. „Nie abgleichen“ sperrt den Titel oder das Album für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Bild (eigenes oder Vorschlag) zeigt es kurz groß.",
   "reviewReasonClose": "Zwei Treffer dicht beieinander",
   "reviewReasonNoYear": "Kein Jahr im Ordnernamen",
   "reviewReasonBelowMin": "Unter dem Mindestwert",
@@ -497,9 +497,31 @@
   "libraryCreateAndScan": "Anlegen und einlesen",
   "libraryDisplay": "Anzeige",
   "reviewReasonUntried": "Noch nie abgeglichen, ohne Angaben",
-  "reviewOpenTitles": "{count, plural, =1{1 Titel offen} other{{count} Titel offen}}",
+  "reviewOpenTitles": "{count} offen",
   "@reviewOpenTitles": {"placeholders": {"count": {"type": "int"}}},
   "reviewOneByOne": "Der Reihe nach abgleichen",
+  "reviewReasonNoneAlbum": "Kein Treffer bei MusicBrainz und TheAudioDB",
+  "reviewKindMovie": "FILM",
+  "reviewKindShow": "SERIE",
+  "reviewKindAlbum": "ALBUM",
+  "kindMusic": "Musik",
+  "autoEnabledHintMusic": "Nur neue Alben und Alben, die noch nie abgeglichen wurden",
+  "autoByIdMusic": "Alben mit MusicBrainz-Nummer aus den Tags",
+  "autoSearchMusic": "Alben ohne Nummer suchen",
+  "autoSearchHintMusic": "Über Album, Künstler, Jahr und Zahl der Stücke, mit Punkten",
+  "autoMusicbrainzHint": "Alben: zuerst gefragt",
+  "autoAudiodbHint": "Alben, wenn MusicBrainz nichts Sicheres findet; Texte und Fotos der Künstler",
+  "autoFanartHint": "Hintergründe und Logos der Künstler",
+  "autoFieldArtistInfo": "Künstler-Angaben",
+  "autoFieldArtistInfoHint": "Foto, Text, Hintergrund, Logo",
+  "autoProtectionMusic": "Es werden nur leere Felder gefüllt. Albumname, Künstler und Namen der Stücke übernimmt nur der Abgleich von Hand. Von Hand geänderte Angaben fasst der Abgleich nie an. Ein Album, das schon abgeglichen ist, wird nicht erneut abgeglichen.",
+  "autoPointAlbum": "Album gleich (ohne Groß/Klein, Satzzeichen, „Der/Die/The“)",
+  "autoPointAlbumSimilar": "Album ähnlich (z. B. Zusatz fehlt)",
+  "autoPointArtist": "Künstler gleich",
+  "autoPointArtistStart": "Künstler: Anfang gleich",
+  "autoPointTracks": "Zahl der Stücke gleich",
+  "autoPointTracksNear": "Zahl der Stücke bis 2 daneben",
+  "autoPointMbid": "MusicBrainz-Nummer aus den Tags gleich",
   "scanWaiting": "Wartet, bis eine andere Bibliothek fertig eingelesen ist …",
   "scanWaitingFor": "Wartet, bis „{name}“ fertig eingelesen ist …",
   "@scanWaitingFor": {"placeholders": {"name": {"type": "String"}}},
@@ -1040,6 +1062,27 @@
   "fieldPremiered": "Erstveröffentlichung",
   "fieldEpisodes": "Folgen",
   "editLockHint": "Ein geschlossenes Schloss schützt das Feld: Ein Abgleich ändert es dann nicht mehr. Was du hier änderst, schließt sein Schloss von selbst.",
+  "editFromMatch": "AUS DEM ABGLEICH · NUR SPERREN",
+  "editFromMatchHint": "Diese Angaben kommen von der Quelle. Hier siehst du, was gerade da ist; ein geschlossenes Schloss verhindert, dass ein neuer Abgleich sie ersetzt.",
+  "editImageFile": "Datei im Ordner: {name}",
+  "@editImageFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "editImageNet": "aus dem Netz",
+  "editNoImage": "noch keins",
+  "editNothing": "keine",
+  "editPeople": "{count, plural, =1{1 Person} other{{count} Personen}}",
+  "@editPeople": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "editCommaHint": "Mehrere mit Komma trennen",
   "editDateHint": "TT.MM.JJJJ",
   "editTrailerHint": "Adresse mit https://",
@@ -1229,6 +1272,8 @@
       }
     }
   },
+  "taskYears": "Jahre abgleichen",
+  "taskYearsInfo": "Holt für alle abgeglichenen Titel das Jahr bei der Quelle. Das Jahr aus dem Ordnernamen stimmt oft nicht; der Abgleich übernimmt es seitdem immer. Läuft nach dem Update einmal von selbst; von Hand gestartet sieht sie alle Titel neu nach. Ein gesperrtes Jahr bleibt.",
   "taskNoRatings": "{count, plural, =1{Bei 1 Titel fehlen die Bewertungen, OMDb hat nicht geantwortet} other{Bei {count} Titeln fehlen die Bewertungen, OMDb hat nicht geantwortet}}",
   "@taskNoRatings": {
     "placeholders": {
@@ -1316,10 +1361,155 @@
   "playbackQualityHint": "Wird beim Abspielen vom Server umgewandelt. „Original“ spielt die Datei direkt.",
   "renameMenu": "Ordner umbenennen",
   "renameTitle": "Ordner und Dateien umbenennen",
-  "renameIntro": "Nur abgeglichene Titel. Sammelordner bleiben stehen, nur die Ordner der Titel darin werden umbenannt. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.",
+  "renameIntro": "Nur abgeglichene Titel. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.",
   "renamePatternMovies": "Titel (Jahr)/Titel (Jahr).mkv",
   "renamePatternShows": "Serie (2005 - 2019)/Staffel 01/S01E02 - Folgentitel.mkv",
-  "renameRules": "Mit um: alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer). Feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Folge ohne Titel: S01E02.mkv. Filme ohne eigenen Ordner bekommen einen, Folgen ohne Staffelordner ziehen in ihren.",
+  "renameRules": "Im Namen steht nur das Werk und was die Datei von anderen unterscheidet: Fassung (Extended, Director's Cut …), Teil einer Folge (a, b), CD oder Disc. Weg fallen Auflösung wie [480p], Nummern wie „(1)“, doppelte Folgennummern und Punkte am Anfang. Mit um ziehen alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer); feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Was sich nicht eindeutig benennen lässt, bleibt und steht in der Liste.",
+  "renamePatternVersions": "Titel (Jahr)/Titel (Jahr) - Extended.mkv",
+  "renamePatternParts": "Staffel 01/S01E01a - Titel des Teils.mkv",
+  "renameFlat": "Sammelordner auflösen",
+  "renameFlatOn": "Filme aus Ordnern wie „Der Herr der Ringe Sammlung“ kommen direkt in die Bibliothek. Ein Sammelordner wird nur gelöscht, wenn danach nichts mehr darin liegt.",
+  "renameFlatOff": "Aus: Sammelordner bleiben, nur die Titel darin werden umbenannt. Lose Filme in einem Sammelordner bekommen darin einen eigenen Ordner.",
+  "renameCollectionsCount": "{count} Sammelordner",
+  "@renameCollectionsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "renameEmptied": "{count, plural, =1{1 Sammelordner wird leer} other{{count} Sammelordner werden leer}}",
+  "@renameEmptied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "renameFilterCollections": "Sammelordner",
+  "renameMerged": "aus {count} Titeln wird einer mit {count} Fassungen",
+  "@renameMerged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "renameLeaves": "verlässt „{parent}“",
+  "@renameLeaves": {
+    "placeholders": {
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "renameLoose": "bekommt einen eigenen Ordner",
+  "renameInto": "kommt als Fassung zu „{folder}“",
+  "@renameInto": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "renameCollectionsTitle": "SAMMELORDNER ({count})",
+  "@renameCollectionsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "renameCollectionGone": "Wird gelöscht",
+  "renameCollectionGoneText": "{path}: danach leer",
+  "@renameCollectionGoneText": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "renameCollectionKept": "Bleibt",
+  "renameCollectionLeft": "{path}: darin bleibt {names}",
+  "@renameCollectionLeft": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "renameAndMore": "und {count} weitere",
+  "@renameAndMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "renameCollectionHeld": "{path}: bleibt, weil „{name}“ sonst allein darin läge. Das Einlesen hielte den Ordner dann für den Ordner dieses Films.",
+  "@renameCollectionHeld": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonDuplicate": "Doppelt abgeglichen",
+  "renameDuplicate": "„{path}“ und „{other}“ sind beide auf „{title}“ abgeglichen",
+  "@renameDuplicate": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      },
+      "other": {
+        "type": "String"
+      }
+    }
+  },
+  "renameReasonEpisodeKept": "Folge bleibt",
+  "renameEpisodeKept": "{title}: {file} behält seinen Namen, der neue wäre schon belegt. Der Rest der Serie wird umbenannt.",
+  "@renameEpisodeKept": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "renameConfirmCollections": "{count, plural, =1{1 Sammelordner wird aufgelöst} other{{count} Sammelordner werden aufgelöst}}, {gone} davon danach gelöscht, weil leer",
+  "@renameConfirmCollections": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "gone": {
+        "type": "int"
+      }
+    }
+  },
+  "renameConfirmMerged": "{works, plural, =1{1 Film mit mehreren Fassungen wird} other{{works} Filme mit mehreren Fassungen werden}} zusammengelegt (aus {titles} Titeln werden {works})",
+  "@renameConfirmMerged": {
+    "placeholders": {
+      "works": {
+        "type": "int"
+      },
+      "titles": {
+        "type": "int"
+      }
+    }
+  },
+  "renameConfirmFolders": "Beim Zurücknehmen entstehen gelöschte leere Ordner wieder, und zusammengelegte Fassungen werden wieder eigene Titel.",
   "renameSummary": "{titles} Titel zu ändern · {files, plural, =1{1 Datei} other{{files} Dateien}}",
   "@renameSummary": {
     "placeholders": {

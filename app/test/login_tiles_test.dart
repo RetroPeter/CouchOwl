@@ -316,7 +316,8 @@ void main() {
     // Reiter „Filme“: Bibliothek mit Filtern; die Marke „4K“ steht auf dem Plakat
     await tester.tap(find.text('Filme'));
     await settle(tester);
-    expect(find.text('Sortieren: zuletzt hinzugefügt'), findsOneWidget);
+    // Filme beginnen mit A–Z
+    expect(find.text('Sortieren: Titel A–Z'), findsOneWidget);
     expect(find.text('2022'), findsOneWidget);
     // Der Film hat eine Beschreibung, also bleibt unter „Ohne Metadaten“ nichts übrig
     await tester.tap(find.text('Ohne Metadaten'));
@@ -325,7 +326,12 @@ void main() {
     await tester.tap(find.text('Alle'));
     await settle(tester);
     expect(find.text('2022'), findsOneWidget);
-    // Buchstabenleiste: stellt auf A–Z um
+    // Buchstabenleiste: stellt auf A–Z um, auch nach einer anderen Sortierung
+    await tester.tap(find.text('Sortieren: Titel A–Z'));
+    await settle(tester);
+    await tester.tap(find.text('zuletzt hinzugefügt').last);
+    await settle(tester);
+    expect(find.text('Sortieren: zuletzt hinzugefügt'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Springe zu R'));
     await settle(tester);
     expect(find.text('Sortieren: Titel A–Z'), findsOneWidget);
@@ -367,7 +373,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Filme'));
     await settle(tester);
-    expect(find.text('1 Film · zuletzt hinzugefügt'), findsOneWidget);
+    expect(find.text('1 Film · Titel A–Z'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Springe zu R'));
     await settle(tester);
     expect(find.text('1 Film · Titel A–Z'), findsOneWidget);

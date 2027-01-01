@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.2.2). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.2.3). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -59,7 +59,11 @@
   Name zum Sammelordner oder zur Besetzung passt; sonst bleibt er ein Vorschlag.
 - **Ordner und Dateien umbenennen:** Abgeglichene Titel bekommen auf Wunsch einheitliche Namen:
   `Titel (Jahr)/Titel (Jahr).mkv` und `Serie (2005 - 2019)/Staffel 01/S01E02 - Folgentitel.mkv`.
-  Untertitel, NFO, Trailer und Folgenbilder ziehen mit, Sammelordner bleiben. Vorher zeigt
+  Untertitel, NFO, Trailer und Folgenbilder ziehen mit. Der Name nennt nur das Werk und was
+  die Datei unterscheidet: Fassung (`Titel (Jahr) - Extended.mkv`) oder Teil einer Folge
+  (`S01E01a`). Fassungen desselben Films in verschiedenen Ordnern werden ein Titel. Auf Wunsch
+  werden Sammelordner aufgelöst; leere verschwinden danach. Doppelt abgeglichene Titel und
+  Folgen mit belegtem Namen bleiben stehen und werden genannt. Vorher zeigt
   eine Vorschau jede Änderung alt → neu, gestartet wird nach zwei Bestätigungen. Das
   Protokoll hält die letzten zehn Läufe fest; jeder lässt sich zurücknehmen. Gesehen-Stand,
   Fortsetzen und Downloads bleiben erhalten.
@@ -99,7 +103,10 @@
   der Liste.
 - **Musik aus dem Netz:** Alben abgleichen mit MusicBrainz und TheAudioDB (Cover aus dem Cover
   Art Archive, Jahr, Genre, Label, Titelliste), Feld für Feld wie bei Filmen. Nummern von Picard
-  in den Tags gelten sofort. Eine Künstlerseite zeigt Foto, Biografie und Hintergrund
+  in den Tags gelten sofort. Der automatische Abgleich läuft auch für Alben, mit eigenen
+  Einstellungen je Musik-Bibliothek (Quellen MusicBrainz, TheAudioDB und fanart.tv, Mindestwert,
+  Vorsprung, Felder); unsichere Alben stehen in derselben Liste „Abgleich prüfen“ wie Filme
+  und Serien. Eine Künstlerseite zeigt Foto, Biografie und Hintergrund
   (TheAudioDB, fanart.tv) und alle Alben des Künstlers. In die Musikdateien schreibt der
   Server nichts.
 - **Bilder wählen:** Cover, Hintergrundbild, Logo und ein Cover je Staffel aus allem, was TMDB,

@@ -3,14 +3,20 @@
 //! Erst planen ([`plan`]), dann ausführen ([`job`]). Jeder Schritt steht im Protokoll
 //! (`rename_steps`) und lässt sich zurücknehmen. Die Zeilen der Datenbank bleiben dieselben;
 //! nur ihre Pfade ziehen nach. So bleiben Gesehen-Stand, Fortsetzen und Downloads erhalten.
+//!
+//! Die Regel: Ein Ordner steht für ein Werk. Der Dateiname nennt dazu nur, was die Datei von
+//! anderen unterscheidet (Fassung, Teil einer Folge, CD). Was CouchOwl schon weiß oder nicht
+//! braucht, fällt weg. Was sich nicht eindeutig benennen lässt, bleibt und steht in der Liste.
 
+mod draft;
+mod edition;
 mod names;
 mod plan;
 mod run;
 mod view;
 
 pub use names::clean;
-pub use plan::plan;
+pub use plan::{FLAT_KEY, plan};
 pub use run::{job, recover};
 pub use view::{PlanView, Row, RunView, log, runs};
 
@@ -32,6 +38,8 @@ pub enum StepKind {
     Dir,
     File,
     Mkdir,
+    /// Ein leer gewordener Ordner (`old`) wird entfernt; `new` bleibt leer
+    Rmdir,
 }
 
 impl StepKind {
@@ -40,6 +48,7 @@ impl StepKind {
             Self::Dir => "dir",
             Self::File => "file",
             Self::Mkdir => "mkdir",
+            Self::Rmdir => "rmdir",
         }
     }
 
@@ -48,6 +57,7 @@ impl StepKind {
             "dir" => Some(Self::Dir),
             "file" => Some(Self::File),
             "mkdir" => Some(Self::Mkdir),
+            "rmdir" => Some(Self::Rmdir),
             _ => None,
         }
     }
@@ -75,6 +85,12 @@ pub struct Item {
     pub steps: Vec<Step>,
     /// Dateien mit festem Namen, die bleiben
     pub stay: Vec<String>,
+    /// Fassung eines anderen Titels: Die Videos ziehen in dessen Ordner, die beiden Titel
+    /// werden einer. `titles.folder` bleibt dann, wie er ist.
+    pub into: Option<i64>,
+    /// Ordner, die nach dem Titel leer sind und wegkommen: ein aufgelöster Sammelordner oder
+    /// der alte Ordner einer Fassung. Bleibt etwas darin, bleibt auch der Ordner.
+    pub tidy: Vec<String>,
 }
 
 impl Item {
@@ -88,13 +104,32 @@ impl Item {
 
 /// Ein abgeglichener Titel, der nicht umbenannt wird. `reason`: `same_name`, `playing`,
 /// `no_year`, `no_end` (Ende der Serie unbekannt), `stale` (Platte und Datenbank passen nicht
-/// zusammen, erst neu einlesen), `bad_name`.
+/// zusammen, erst neu einlesen), `bad_name`, `duplicate` (zwei Titel auf demselben Werk),
+/// `episode_kept` (eine Folge behält ihren Namen, der Rest der Serie nicht).
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Skip {
+    /// Der Titel, für „Selbst suchen“
+    pub id: i64,
     pub reason: &'static str,
     pub title: String,
-    /// Ordner des Titels oder das belegte Ziel, mit dem Ordner der Bibliothek davor
+    /// Ordner des Titels, die Datei oder das belegte Ziel, mit dem Ordner der Bibliothek davor
     pub path: String,
+    /// Bei `duplicate`: der Ordner des anderen Titels
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other: Option<String>,
+}
+
+/// Ein Sammelordner, den das Auflösen leert oder der bleibt
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Collection {
+    /// Mit dem Ordner der Bibliothek davor
+    pub path: String,
+    /// Titel, die ihn verlassen
+    pub titles: usize,
+    /// Was darin bleibt (bis zu fünf Namen); leer: Der Ordner wird entfernt
+    pub left: Vec<String>,
+    /// Wie viele Einträge insgesamt bleiben
+    pub left_count: usize,
 }
 
 #[derive(Debug)]
@@ -104,6 +139,9 @@ pub struct Plan {
     pub skipped: Vec<Skip>,
     /// Titel ohne Abgleich; sie fasst das Umbenennen nicht an
     pub unmatched: i64,
+    /// Sammelordner wurden aufgelöst (Filme direkt in die Bibliothek)
+    pub flat: bool,
+    pub collections: Vec<Collection>,
 }
 
 /// Was der Verwalter gestartet hat; die Aufgabe `rename` holt es sich ab
@@ -148,7 +186,7 @@ pub fn moved(path: &str, steps: &[Step]) -> String {
     let mut path = path.to_owned();
     for step in steps {
         match step.kind {
-            StepKind::Mkdir => {}
+            StepKind::Mkdir | StepKind::Rmdir => {}
             _ if path == step.old => path = step.new.clone(),
             StepKind::Dir => {
                 if let Some(rest) = path

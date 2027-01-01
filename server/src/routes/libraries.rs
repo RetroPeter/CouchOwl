@@ -80,7 +80,7 @@ pub struct NewLibrary {
     #[serde(default = "yes")]
     show_poster: bool,
     /// Automatischer Abgleich; ohne Angabe die Vorgaben. Gilt schon für das erste Einlesen.
-    auto_match: Option<crate::meta::auto::Settings>,
+    auto_match: Option<serde_json::Value>,
 }
 
 fn yes() -> bool {
@@ -105,9 +105,8 @@ pub async fn create(
     if path.is_empty() || library::resolve(&state.cfg.media_dir, path).is_none() {
         return Err(ApiError::bad_request("invalid_path"));
     }
-    let auto_match = match &new.auto_match {
-        Some(s) if !s.valid() => return Err(ApiError::bad_request("invalid_setting")),
-        Some(s) => Some(serde_json::to_string(s).map_err(|_| ApiError::INTERNAL)?),
+    let auto_match = match new.auto_match {
+        Some(v) => Some(crate::routes::auto_match::settings_json(&new.kind, v)?),
         None => None,
     };
     let id: i64 = sqlx::query_scalar(

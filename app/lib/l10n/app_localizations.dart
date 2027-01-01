@@ -1921,7 +1921,7 @@ abstract class L {
   /// No description provided for @reviewIntro.
   ///
   /// In de, this message translates to:
-  /// **'Alle Titel, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und Titel ohne Angaben. Nichts davon wurde verändert.'**
+  /// **'Alle Titel und Alben, die noch nicht sicher abgeglichen sind – aus dem automatischen Abgleich und ohne Angaben. Nichts davon wurde verändert.'**
   String get reviewIntro;
 
   /// No description provided for @reviewUnsure.
@@ -1957,7 +1957,7 @@ abstract class L {
   /// No description provided for @reviewFoot.
   ///
   /// In de, this message translates to:
-  /// **'„Anderen wählen“ öffnet die Trefferliste des Abgleichs. „Nie abgleichen“ sperrt den Titel für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Plakat (eigenes oder Vorschlag) zeigt es kurz groß.'**
+  /// **'„Anderen wählen“ öffnet die Trefferliste des Abgleichs, bei Alben die Albumsuche. „Nie abgleichen“ sperrt den Titel oder das Album für den automatischen Abgleich, von Hand geht es weiter. Tippen auf ein Bild (eigenes oder Vorschlag) zeigt es kurz groß.'**
   String get reviewFoot;
 
   /// No description provided for @reviewReasonClose.
@@ -2521,7 +2521,7 @@ abstract class L {
   /// No description provided for @reviewOpenTitles.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Titel offen} other{{count} Titel offen}}'**
+  /// **'{count} offen'**
   String reviewOpenTitles(int count);
 
   /// No description provided for @reviewOneByOne.
@@ -2529,6 +2529,138 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Der Reihe nach abgleichen'**
   String get reviewOneByOne;
+
+  /// No description provided for @reviewReasonNoneAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Kein Treffer bei MusicBrainz und TheAudioDB'**
+  String get reviewReasonNoneAlbum;
+
+  /// No description provided for @reviewKindMovie.
+  ///
+  /// In de, this message translates to:
+  /// **'FILM'**
+  String get reviewKindMovie;
+
+  /// No description provided for @reviewKindShow.
+  ///
+  /// In de, this message translates to:
+  /// **'SERIE'**
+  String get reviewKindShow;
+
+  /// No description provided for @reviewKindAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'ALBUM'**
+  String get reviewKindAlbum;
+
+  /// No description provided for @kindMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Musik'**
+  String get kindMusic;
+
+  /// No description provided for @autoEnabledHintMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Nur neue Alben und Alben, die noch nie abgeglichen wurden'**
+  String get autoEnabledHintMusic;
+
+  /// No description provided for @autoByIdMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Alben mit MusicBrainz-Nummer aus den Tags'**
+  String get autoByIdMusic;
+
+  /// No description provided for @autoSearchMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Alben ohne Nummer suchen'**
+  String get autoSearchMusic;
+
+  /// No description provided for @autoSearchHintMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Über Album, Künstler, Jahr und Zahl der Stücke, mit Punkten'**
+  String get autoSearchHintMusic;
+
+  /// No description provided for @autoMusicbrainzHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Alben: zuerst gefragt'**
+  String get autoMusicbrainzHint;
+
+  /// No description provided for @autoAudiodbHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Alben, wenn MusicBrainz nichts Sicheres findet; Texte und Fotos der Künstler'**
+  String get autoAudiodbHint;
+
+  /// No description provided for @autoFanartHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Hintergründe und Logos der Künstler'**
+  String get autoFanartHint;
+
+  /// No description provided for @autoFieldArtistInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Künstler-Angaben'**
+  String get autoFieldArtistInfo;
+
+  /// No description provided for @autoFieldArtistInfoHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Foto, Text, Hintergrund, Logo'**
+  String get autoFieldArtistInfoHint;
+
+  /// No description provided for @autoProtectionMusic.
+  ///
+  /// In de, this message translates to:
+  /// **'Es werden nur leere Felder gefüllt. Albumname, Künstler und Namen der Stücke übernimmt nur der Abgleich von Hand. Von Hand geänderte Angaben fasst der Abgleich nie an. Ein Album, das schon abgeglichen ist, wird nicht erneut abgeglichen.'**
+  String get autoProtectionMusic;
+
+  /// No description provided for @autoPointAlbum.
+  ///
+  /// In de, this message translates to:
+  /// **'Album gleich (ohne Groß/Klein, Satzzeichen, „Der/Die/The“)'**
+  String get autoPointAlbum;
+
+  /// No description provided for @autoPointAlbumSimilar.
+  ///
+  /// In de, this message translates to:
+  /// **'Album ähnlich (z. B. Zusatz fehlt)'**
+  String get autoPointAlbumSimilar;
+
+  /// No description provided for @autoPointArtist.
+  ///
+  /// In de, this message translates to:
+  /// **'Künstler gleich'**
+  String get autoPointArtist;
+
+  /// No description provided for @autoPointArtistStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Künstler: Anfang gleich'**
+  String get autoPointArtistStart;
+
+  /// No description provided for @autoPointTracks.
+  ///
+  /// In de, this message translates to:
+  /// **'Zahl der Stücke gleich'**
+  String get autoPointTracks;
+
+  /// No description provided for @autoPointTracksNear.
+  ///
+  /// In de, this message translates to:
+  /// **'Zahl der Stücke bis 2 daneben'**
+  String get autoPointTracksNear;
+
+  /// No description provided for @autoPointMbid.
+  ///
+  /// In de, this message translates to:
+  /// **'MusicBrainz-Nummer aus den Tags gleich'**
+  String get autoPointMbid;
 
   /// No description provided for @scanWaiting.
   ///
@@ -4168,6 +4300,48 @@ abstract class L {
   /// **'Ein geschlossenes Schloss schützt das Feld: Ein Abgleich ändert es dann nicht mehr. Was du hier änderst, schließt sein Schloss von selbst.'**
   String get editLockHint;
 
+  /// No description provided for @editFromMatch.
+  ///
+  /// In de, this message translates to:
+  /// **'AUS DEM ABGLEICH · NUR SPERREN'**
+  String get editFromMatch;
+
+  /// No description provided for @editFromMatchHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Angaben kommen von der Quelle. Hier siehst du, was gerade da ist; ein geschlossenes Schloss verhindert, dass ein neuer Abgleich sie ersetzt.'**
+  String get editFromMatchHint;
+
+  /// No description provided for @editImageFile.
+  ///
+  /// In de, this message translates to:
+  /// **'Datei im Ordner: {name}'**
+  String editImageFile(String name);
+
+  /// No description provided for @editImageNet.
+  ///
+  /// In de, this message translates to:
+  /// **'aus dem Netz'**
+  String get editImageNet;
+
+  /// No description provided for @editNoImage.
+  ///
+  /// In de, this message translates to:
+  /// **'noch keins'**
+  String get editNoImage;
+
+  /// No description provided for @editNothing.
+  ///
+  /// In de, this message translates to:
+  /// **'keine'**
+  String get editNothing;
+
+  /// No description provided for @editPeople.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Person} other{{count} Personen}}'**
+  String editPeople(int count);
+
   /// No description provided for @editCommaHint.
   ///
   /// In de, this message translates to:
@@ -4756,6 +4930,18 @@ abstract class L {
   /// **'Tageslimit von OMDb erreicht: {done} von {total}. Weiter in der nächsten Nacht.'**
   String taskRatingsPaused(int done, int total);
 
+  /// No description provided for @taskYears.
+  ///
+  /// In de, this message translates to:
+  /// **'Jahre abgleichen'**
+  String get taskYears;
+
+  /// No description provided for @taskYearsInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Holt für alle abgeglichenen Titel das Jahr bei der Quelle. Das Jahr aus dem Ordnernamen stimmt oft nicht; der Abgleich übernimmt es seitdem immer. Läuft nach dem Update einmal von selbst; von Hand gestartet sieht sie alle Titel neu nach. Ein gesperrtes Jahr bleibt.'**
+  String get taskYearsInfo;
+
   /// No description provided for @taskNoRatings.
   ///
   /// In de, this message translates to:
@@ -5179,7 +5365,7 @@ abstract class L {
   /// No description provided for @renameIntro.
   ///
   /// In de, this message translates to:
-  /// **'Nur abgeglichene Titel. Sammelordner bleiben stehen, nur die Ordner der Titel darin werden umbenannt. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.'**
+  /// **'Nur abgeglichene Titel. Gesehen-Stand, Fortsetzen und Downloads bleiben erhalten.'**
   String get renameIntro;
 
   /// No description provided for @renamePatternMovies.
@@ -5197,8 +5383,164 @@ abstract class L {
   /// No description provided for @renameRules.
   ///
   /// In de, this message translates to:
-  /// **'Mit um: alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer). Feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Folge ohne Titel: S01E02.mkv. Filme ohne eigenen Ordner bekommen einen, Folgen ohne Staffelordner ziehen in ihren.'**
+  /// **'Im Namen steht nur das Werk und was die Datei von anderen unterscheidet: Fassung (Extended, Director\'s Cut …), Teil einer Folge (a, b), CD oder Disc. Weg fallen Auflösung wie [480p], Nummern wie „(1)“, doppelte Folgennummern und Punkte am Anfang. Mit um ziehen alle Dateien, die CouchOwl nutzt (Video, Untertitel, NFO, Trailer); feste Namen wie poster.jpg und couchowl.json bleiben. „?“ fällt weg, „:“ wird zu „ - “, dazu weg: < > \" / \\ | * und Punkte am Ende. Läuft eine Serie noch: (2005 - ). Was sich nicht eindeutig benennen lässt, bleibt und steht in der Liste.'**
   String get renameRules;
+
+  /// No description provided for @renamePatternVersions.
+  ///
+  /// In de, this message translates to:
+  /// **'Titel (Jahr)/Titel (Jahr) - Extended.mkv'**
+  String get renamePatternVersions;
+
+  /// No description provided for @renamePatternParts.
+  ///
+  /// In de, this message translates to:
+  /// **'Staffel 01/S01E01a - Titel des Teils.mkv'**
+  String get renamePatternParts;
+
+  /// No description provided for @renameFlat.
+  ///
+  /// In de, this message translates to:
+  /// **'Sammelordner auflösen'**
+  String get renameFlat;
+
+  /// No description provided for @renameFlatOn.
+  ///
+  /// In de, this message translates to:
+  /// **'Filme aus Ordnern wie „Der Herr der Ringe Sammlung“ kommen direkt in die Bibliothek. Ein Sammelordner wird nur gelöscht, wenn danach nichts mehr darin liegt.'**
+  String get renameFlatOn;
+
+  /// No description provided for @renameFlatOff.
+  ///
+  /// In de, this message translates to:
+  /// **'Aus: Sammelordner bleiben, nur die Titel darin werden umbenannt. Lose Filme in einem Sammelordner bekommen darin einen eigenen Ordner.'**
+  String get renameFlatOff;
+
+  /// No description provided for @renameCollectionsCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} Sammelordner'**
+  String renameCollectionsCount(int count);
+
+  /// No description provided for @renameEmptied.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Sammelordner wird leer} other{{count} Sammelordner werden leer}}'**
+  String renameEmptied(int count);
+
+  /// No description provided for @renameFilterCollections.
+  ///
+  /// In de, this message translates to:
+  /// **'Sammelordner'**
+  String get renameFilterCollections;
+
+  /// No description provided for @renameMerged.
+  ///
+  /// In de, this message translates to:
+  /// **'aus {count} Titeln wird einer mit {count} Fassungen'**
+  String renameMerged(int count);
+
+  /// No description provided for @renameLeaves.
+  ///
+  /// In de, this message translates to:
+  /// **'verlässt „{parent}“'**
+  String renameLeaves(String parent);
+
+  /// No description provided for @renameLoose.
+  ///
+  /// In de, this message translates to:
+  /// **'bekommt einen eigenen Ordner'**
+  String get renameLoose;
+
+  /// No description provided for @renameInto.
+  ///
+  /// In de, this message translates to:
+  /// **'kommt als Fassung zu „{folder}“'**
+  String renameInto(String folder);
+
+  /// No description provided for @renameCollectionsTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'SAMMELORDNER ({count})'**
+  String renameCollectionsTitle(int count);
+
+  /// No description provided for @renameCollectionGone.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird gelöscht'**
+  String get renameCollectionGone;
+
+  /// No description provided for @renameCollectionGoneText.
+  ///
+  /// In de, this message translates to:
+  /// **'{path}: danach leer'**
+  String renameCollectionGoneText(String path);
+
+  /// No description provided for @renameCollectionKept.
+  ///
+  /// In de, this message translates to:
+  /// **'Bleibt'**
+  String get renameCollectionKept;
+
+  /// No description provided for @renameCollectionLeft.
+  ///
+  /// In de, this message translates to:
+  /// **'{path}: darin bleibt {names}'**
+  String renameCollectionLeft(String path, String names);
+
+  /// No description provided for @renameAndMore.
+  ///
+  /// In de, this message translates to:
+  /// **'und {count} weitere'**
+  String renameAndMore(int count);
+
+  /// No description provided for @renameCollectionHeld.
+  ///
+  /// In de, this message translates to:
+  /// **'{path}: bleibt, weil „{name}“ sonst allein darin läge. Das Einlesen hielte den Ordner dann für den Ordner dieses Films.'**
+  String renameCollectionHeld(String path, String name);
+
+  /// No description provided for @renameReasonDuplicate.
+  ///
+  /// In de, this message translates to:
+  /// **'Doppelt abgeglichen'**
+  String get renameReasonDuplicate;
+
+  /// No description provided for @renameDuplicate.
+  ///
+  /// In de, this message translates to:
+  /// **'„{path}“ und „{other}“ sind beide auf „{title}“ abgeglichen'**
+  String renameDuplicate(String title, String path, String other);
+
+  /// No description provided for @renameReasonEpisodeKept.
+  ///
+  /// In de, this message translates to:
+  /// **'Folge bleibt'**
+  String get renameReasonEpisodeKept;
+
+  /// No description provided for @renameEpisodeKept.
+  ///
+  /// In de, this message translates to:
+  /// **'{title}: {file} behält seinen Namen, der neue wäre schon belegt. Der Rest der Serie wird umbenannt.'**
+  String renameEpisodeKept(String title, String file);
+
+  /// No description provided for @renameConfirmCollections.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Sammelordner wird aufgelöst} other{{count} Sammelordner werden aufgelöst}}, {gone} davon danach gelöscht, weil leer'**
+  String renameConfirmCollections(int count, int gone);
+
+  /// No description provided for @renameConfirmMerged.
+  ///
+  /// In de, this message translates to:
+  /// **'{works, plural, =1{1 Film mit mehreren Fassungen wird} other{{works} Filme mit mehreren Fassungen werden}} zusammengelegt (aus {titles} Titeln werden {works})'**
+  String renameConfirmMerged(int works, int titles);
+
+  /// No description provided for @renameConfirmFolders.
+  ///
+  /// In de, this message translates to:
+  /// **'Beim Zurücknehmen entstehen gelöschte leere Ordner wieder, und zusammengelegte Fassungen werden wieder eigene Titel.'**
+  String get renameConfirmFolders;
 
   /// No description provided for @renameSummary.
   ///
