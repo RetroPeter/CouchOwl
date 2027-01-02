@@ -1319,6 +1319,13 @@ class LEn extends L {
       'If a movie or show has a logo, the title page shows it instead of the name. Without a logo, the text stays.';
 
   @override
+  String get qualityBadge => 'Resolution on the covers';
+
+  @override
+  String get qualityBadgeHint =>
+      'Shows HD or 4K at the top left of film and show covers.';
+
+  @override
   String get trailerViaYoutube =>
       'Playback via YouTube (youtube-nocookie.com).';
 
@@ -2913,6 +2920,30 @@ class LEn extends L {
   @override
   String get taskYearsInfo =>
       'Fetches the year from the source for every matched title. The year in a folder name is often wrong; matching now always takes the source\'s year. Runs once by itself after the update; started by hand it checks every title again. A locked year stays.';
+
+  @override
+  String get tasksHelpers => 'Helpers';
+
+  @override
+  String get tasksHelpersIntro =>
+      'One-off corrections; they disappear again in a later version.';
+
+  @override
+  String get taskRefresh => 'Reload everything';
+
+  @override
+  String get taskRefreshInfo =>
+      'Matches every matched title once more in full: title, year, texts, images, cast, ratings and episodes come fresh from the source. Also overwrites locked fields; the locks stay in place afterwards.';
+
+  @override
+  String get taskRefreshConfirm => 'Reload everything?';
+
+  @override
+  String get taskRefreshConfirmText =>
+      'All matched titles get their title, texts and images fresh from the source, locked fields too. Your own changes are lost. With large collections this takes a while.';
+
+  @override
+  String get taskRefreshStart => 'Reload';
 
   @override
   String taskNoRatings(int count) {

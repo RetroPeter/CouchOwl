@@ -2172,3 +2172,94 @@ async fn years_come_from_the_source_unless_locked() {
     assert_eq!(year_of(profi), (Some(1985), true));
     assert!(!couchowl::meta::years::pending(&ctx.state.db).await.unwrap());
 }
+
+#[tokio::test]
+async fn confirmed_matches_and_the_helper_overwrite_and_show_new_pictures() {
+    let seen = Seen::default();
+    let base = sources(seen.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    let media = dir.path().join("media");
+    // Beide Ordner haben ein eigenes Bild, das beim Anzeigen sonst Vorrang hätte
+    put(&media, "Filme/Kevin allein zuhaus (1990)/Kevin.mkv", VIDEO);
+    std::fs::write(
+        media.join("Filme/Kevin allein zuhaus (1990)/folder.jpg"),
+        png(),
+    )
+    .unwrap();
+    put(&media, "Filme/Der Profi (1981)/Der Profi.mkv", VIDEO);
+    std::fs::write(media.join("Filme/Der Profi (1981)/folder.jpg"), png()).unwrap();
+    let ctx = ctx_with(dir, &base).await;
+    let admin = admin_token(&ctx).await;
+    library(&ctx, &admin, "Filme", "movies").await;
+    idle(&ctx, &admin, "auto_match").await;
+    keys(&ctx, &admin, json!({"tmdb_key": "tmdb-ok"})).await;
+    let kevin = title_id(&ctx, &admin, "Kevin allein zuhaus").await;
+    let profi = title_id(&ctx, &admin, "Der Profi").await;
+    let row = async |id: i64| -> (String, Option<String>, Option<String>, String) {
+        sqlx::query_as("SELECT title, plot, poster_dl, locked FROM titles WHERE id = ?")
+            .bind(id)
+            .fetch_one(&ctx.state.db)
+            .await
+            .unwrap()
+    };
+
+    // „Passt“: Titel und Cover werden überschrieben, auch wenn das Feld „Titel“ in den
+    // Einstellungen aus ist; das neue Cover gilt als gewählt, sonst gewänne folder.jpg
+    sqlx::query("UPDATE titles SET title = 'hp7', matched_at = NULL WHERE id = ?")
+        .bind(kevin)
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    let best = json!({"source": "tmdb", "id": "603", "title": "Matrix",
+        "year": 1999, "image": null, "score": 80});
+    sqlx::query(
+        "INSERT INTO auto_review (title_id, reason, best, created_at) VALUES (?, 'close', ?, 0)",
+    )
+    .bind(kevin)
+    .bind(best.to_string())
+    .execute(&ctx.state.db)
+    .await
+    .unwrap();
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        &format!("/api/v1/auto-match/review/{kevin}/accept"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let (title, plot, poster_dl, locked) = row(kevin).await;
+    assert_eq!(title, "Matrix");
+    assert_eq!(
+        plot.as_deref(),
+        Some("Ein Hacker erfährt, dass seine Welt eine Simulation ist.")
+    );
+    assert!(poster_dl.is_some());
+    assert_eq!(locked, r#"["cover"]"#);
+
+    // Helfer „Alles neu laden“: überschreibt alles, auch Gesperrtes; die Schlösser bleiben
+    sqlx::query(
+        "UPDATE titles SET title = 'hp8', plot = 'alt', poster_dl = NULL, matched_at = 1,
+            tmdb_id = '772', locked = '[\"title\",\"plot\"]' WHERE id = ?",
+    )
+    .bind(profi)
+    .execute(&ctx.state.db)
+    .await
+    .unwrap();
+    let task = wait_task(&ctx, &admin, "refresh").await;
+    assert_eq!(
+        (&task["error"], &task["done"], &task["total"]),
+        (&Value::Null, &json!(2), &json!(2)),
+        "{task}"
+    );
+    let (title, plot, _, locked) = row(profi).await;
+    assert_eq!(title, "Der Profi");
+    assert_eq!(plot.as_deref(), Some("Ein Agent kehrt zurück."));
+    assert_eq!(locked, r#"["title","plot"]"#);
+    // Der andere bekommt dieselben Angaben noch einmal; sein Cover bleibt gewählt
+    let (title, _, poster_dl, locked) = row(kevin).await;
+    assert_eq!(title, "Matrix");
+    assert!(poster_dl.is_some());
+    assert!(locked.contains("cover"), "{locked}");
+}

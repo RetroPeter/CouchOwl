@@ -56,6 +56,7 @@ class AppSettings extends ChangeNotifier {
   static const _accentKey = 'accent';
   static const _titleColorKey = 'title_color';
   static const _titleLogoKey = 'title_logo';
+  static const _qualityBadgeKey = 'quality_badge';
   static const _autoplayKey = 'autoplay_next';
   static const _audioKey = 'audio_language';
   static const _subtitleKey = 'subtitle_language';
@@ -113,6 +114,7 @@ class AppSettings extends ChangeNotifier {
     _accentKey,
     _titleColorKey,
     _titleLogoKey,
+    _qualityBadgeKey,
     _autoplayKey,
     _introKey,
     _creditsKey,
@@ -189,6 +191,9 @@ class AppSettings extends ChangeNotifier {
 
   /// Logo statt Titelschrift auf der Titelseite, wenn der Titel eines hat
   bool get titleLogo => _prefs.getBool(_titleLogoKey) ?? true;
+
+  /// Schild mit der Auflösung (HD, 4K) auf den Covern der Bibliothek
+  bool get qualityBadge => _prefs.getBool(_qualityBadgeKey) ?? true;
 
   /// Nach einer Folge läuft die nächste von selbst
   bool get autoplayNext => _prefs.getBool(_autoplayKey) ?? true;
@@ -332,6 +337,7 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> setTitleColor(bool value) => _set(_titleColorKey, value);
   Future<void> setTitleLogo(bool value) => _set(_titleLogoKey, value);
+  Future<void> setQualityBadge(bool value) => _set(_qualityBadgeKey, value);
   Future<void> setGlow(double value) =>
       _set(appearance == Appearance.oled ? _oledGlowKey : _glowKey, value);
   Future<void> setAccent(int index) => _set(_accentKey, index);

@@ -328,6 +328,7 @@ pub async fn match_apply(
             fields,
             only_empty: false,
             folder_title_empty: false,
+            ignore_locks: false,
         },
     )
     .await?;

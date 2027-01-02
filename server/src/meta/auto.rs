@@ -121,6 +121,20 @@ impl Settings {
             fields: Some(self.apply_fields()),
             only_empty: true,
             folder_title_empty: true,
+            ignore_locks: false,
+        }
+    }
+
+    /// „Passt“ in der Prüfliste: Der Verwalter hat den Treffer bestätigt. Alles Angehakte
+    /// wird überschrieben, Titel und Cover immer; gesperrte Felder bleiben.
+    pub fn confirmed(&self) -> Options {
+        let mut fields = self.apply_fields();
+        fields.extend(["title".to_owned(), "cover".to_owned()]);
+        Options {
+            fields: Some(fields),
+            only_empty: false,
+            folder_title_empty: true,
+            ignore_locks: false,
         }
     }
 

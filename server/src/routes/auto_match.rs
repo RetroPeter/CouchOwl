@@ -328,7 +328,8 @@ pub async fn review(
     }))
 }
 
-/// „Passt“: übernimmt den besten Vorschlag mit den Einstellungen der Bibliothek.
+/// „Passt“: Der Verwalter hat den Treffer bestätigt. Alles in der Bibliothek Angehakte wird
+/// überschrieben, Titel und Cover immer; gesperrte Felder bleiben (`Settings::confirmed`).
 pub async fn accept(
     State(state): State<AppState>,
     _: Admin,
@@ -361,7 +362,7 @@ pub async fn accept(
     } else {
         Vec::new()
     };
-    apply::apply(&state, title, &details, &episodes, &settings.options()).await?;
+    apply::apply(&state, title, &details, &episodes, &settings.confirmed()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -395,8 +396,8 @@ pub async fn never(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// „Passt“ bei einem Album: übernimmt den besten Vorschlag mit den Einstellungen der
-/// Bibliothek, wie es der automatische Abgleich bei einem sicheren Treffer täte.
+/// „Passt“ bei einem Album: Der Verwalter hat den Treffer bestätigt. Alles in der
+/// Bibliothek Angehakte wird überschrieben, Name und Cover immer.
 pub async fn accept_album(
     State(state): State<AppState>,
     _: Admin,
@@ -417,7 +418,10 @@ pub async fn accept_album(
     let settings = MusicSettings::load(&state.db, local.library_id).await?;
     let keys = settings.keys(&Keys::load(&state.db).await?);
     let details = album::details(&state, &keys, &best.source, &best.id).await?;
-    album::apply(&state, &keys, &local, &details, &settings.fields(), true).await?;
+    // Bestätigt: wie bei Filmen alles Angehakte überschreiben, Name und Cover immer
+    let mut fields = settings.fields();
+    fields.extend(["name", "cover"]);
+    album::apply(&state, &keys, &local, &details, &fields, false).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.2.3). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.2.4). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 

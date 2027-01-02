@@ -3,7 +3,7 @@
 //! mit Kontakt ([`super::USER_AGENT`]).
 
 use super::album::{AlbumDetails, AlbumHit, RemoteTrack};
-use super::{Keys, MetaError, MetaResult, id, json, list, text, year};
+use super::{Keys, MetaError, MetaResult, id, list, text, year};
 use crate::probe::is_mbid;
 use crate::state::AppState;
 use serde_json::Value;
@@ -12,6 +12,22 @@ use std::time::Duration;
 pub const SOURCE: &str = "musicbrainz";
 /// Etwas mehr als eine Sekunde zwischen zwei Anfragen
 const GAP: Duration = Duration::from_millis(1100);
+/// Wartezeit, bevor eine mit 503 abgelehnte Anfrage noch einmal gestellt wird
+const RETRY: Duration = Duration::from_secs(2);
+
+/// MusicBrainz hat mit 503 abgelehnt (zu viele Anfragen)
+struct Busy;
+
+async fn status_json(request: reqwest::RequestBuilder) -> Result<MetaResult<Value>, Busy> {
+    let response = match request.send().await {
+        Ok(r) => r,
+        Err(_) => return Ok(Err(MetaError::Unreachable)),
+    };
+    if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
+        return Err(Busy);
+    }
+    Ok(super::response_json(response).await)
+}
 
 /// Wartet, bis die letzte Anfrage lange genug her ist. Die Sperre gilt für den ganzen
 /// Server: Abgleich von Hand und automatischer Abgleich teilen sich die eine Anfrage je
@@ -21,15 +37,25 @@ async fn get(state: &AppState, path: &str, query: &[(&str, &str)]) -> MetaResult
     if let Some(at) = *last {
         tokio::time::sleep_until(at + GAP).await;
     }
-    let request = state
-        .http
-        .get(format!("{}{path}", state.cfg.musicbrainz_url))
-        .header(reqwest::header::USER_AGENT, super::USER_AGENT)
-        .query(&[("fmt", "json")])
-        .query(query);
-    let result = json(request).await;
+    let request = || {
+        state
+            .http
+            .get(format!("{}{path}", state.cfg.musicbrainz_url))
+            .header(reqwest::header::USER_AGENT, super::USER_AGENT)
+            .query(&[("fmt", "json")])
+            .query(query)
+    };
+    // Zu viele Anfragen beantwortet MusicBrainz mit 503: einmal kurz warten und neu fragen,
+    // sonst „Limit erreicht“ statt „antwortet nicht“
+    let mut result = status_json(request()).await;
+    if matches!(result, Err(Busy)) {
+        tokio::time::sleep(RETRY).await;
+        result = status_json(request()).await;
+    }
     *last = Some(tokio::time::Instant::now());
     result
+        .map_err(|Busy| MetaError::RateLimited)
+        .and_then(|r| r)
 }
 
 /// Ein Wort für die Suche: Anführungszeichen und Rückstrich dürfen im Satz nicht stören

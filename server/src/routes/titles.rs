@@ -552,17 +552,36 @@ pub async fn prepare_thumbs(state: &AppState, progress: impl Fn(i64, i64)) -> Ap
     )
     .fetch_all(&state.db)
     .await?;
-    let total = rows.len() as i64;
+    // Album-Cover ebenso: In der Albenliste stehen hunderte davon auf einmal
+    let albums: Vec<(i64, String, Option<String>, Option<String>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "{} WHERE a.cover IS NOT NULL OR a.cover_dl IS NOT NULL OR a.cover_web IS NOT NULL",
+            super::music::COVER_WITH_ID
+        )))
+        .fetch_all(&state.db)
+        .await?;
+    let total = (rows.len() + albums.len()) as i64;
     progress(0, total);
-    for (done, (id, library, local, stored, locked)) in rows.into_iter().enumerate() {
+    let mut done = 0;
+    for (id, library, local, stored, locked) in rows {
         let local = beside_file(local, stored.as_deref(), &locked, "cover");
         if let Some(source) = image_source(state, (library, local, stored)) {
             crate::thumbs::ensure_all(state, "poster", id, &source, &crate::thumbs::POSTER_AHEAD)
                 .await;
         }
-        progress(done as i64 + 1, total);
+        done += 1;
+        progress(done, total);
+    }
+    for (id, library, local, stored) in albums {
+        if let Some(source) = image_source(state, (library, local, stored)) {
+            crate::thumbs::ensure_all(state, "album", id, &source, &crate::thumbs::POSTER_AHEAD)
+                .await;
+        }
+        done += 1;
+        progress(done, total);
     }
     for (kind, ids) in [
+        ("album", "SELECT id FROM albums"),
         ("poster", "SELECT id FROM titles"),
         ("backdrop", "SELECT id FROM titles"),
         ("thumb", "SELECT id FROM episodes"),

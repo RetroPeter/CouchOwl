@@ -234,6 +234,10 @@ class _ApiImageState extends State<ApiImage> {
         null => fallback,
         final bytes => Image.memory(
           bytes,
+          // Nur so groß entpacken, wie die Fläche braucht (nie größer als das Bild). Schickt
+          // eine Route das Original, hielte sonst jedes Bild viele MB im Speicher; hunderte
+          // Album-Cover ließen die App auf dem iPad abstürzen.
+          cacheWidth: _width,
           fit: widget.fit,
           alignment: widget.alignment,
           height: widget.imageHeight,

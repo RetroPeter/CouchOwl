@@ -26,10 +26,13 @@ pub const RATINGS: &str = "ratings";
 /// Jahre aller abgeglichenen Titel bei der Quelle nachsehen (`meta::years`); startet nach dem
 /// Serverstart, solange welche fehlen
 pub const YEARS: &str = "years";
+/// Helfer: alle abgeglichenen Titel einmal voll neu abgleichen, auch gesperrte Felder
+/// (`meta::refresh`); nur von Hand, für die Korrektur nach 0.2.3
+pub const REFRESH: &str = "refresh";
 /// Ordner und Dateien umbenennen oder einen Lauf zurücknehmen (`rename`); startet nur über
 /// die eigene Seite, nach Vorschau und Bestätigung
 pub const RENAME: &str = "rename";
-const ALL: [&str; 9] = [
+const ALL: [&str; 10] = [
     SCAN,
     AUTO,
     RATINGS,
@@ -39,6 +42,7 @@ const ALL: [&str; 9] = [
     THUMBS,
     MEDIA_IMAGES,
     RENAME,
+    REFRESH,
 ];
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -193,6 +197,16 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
             YEARS => {
                 crate::meta::years::run(&state, |done, total, skipped| {
                     update(&state, YEARS, |s| {
+                        s.done = done;
+                        s.total = total;
+                        s.skipped = skipped;
+                    })
+                })
+                .await
+            }
+            REFRESH => {
+                crate::meta::refresh::run(&state, |done, total, skipped| {
+                    update(&state, REFRESH, |s| {
                         s.done = done;
                         s.total = total;
                         s.skipped = skipped;

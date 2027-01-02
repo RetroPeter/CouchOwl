@@ -177,6 +177,8 @@ async fn one(
             Ok(h) => h,
             Err(MetaError::NoKey) => continue,
             Err(MetaError::NotFound) => Vec::new(),
+            // TheAudioDB ist nur die zweite Quelle: fällt sie aus, fehlt sie bei diesem Album
+            Err(_) if source == audiodb::SOURCE => continue,
             Err(e) => return Err(e),
         };
         asked = true;

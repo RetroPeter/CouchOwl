@@ -7,8 +7,13 @@ use super::{Keys, MetaError, MetaResult, id, json, list, text};
 use crate::probe::is_mbid;
 use crate::state::AppState;
 use serde_json::Value;
+use std::time::Duration;
 
 pub const SOURCE: &str = "audiodb";
+/// Abstand zwischen zwei Anfragen: Der freie Schlüssel erlaubt 30 je Minute, ein eigener
+/// deutlich mehr. Ohne Abstand nahm TheAudioDB nach einem Teil der Alben nichts mehr an.
+const GAP_FREE: Duration = Duration::from_millis(2100);
+const GAP_OWN: Duration = Duration::from_millis(600);
 
 async fn get(
     state: &AppState,
@@ -21,13 +26,25 @@ async fn get(
     if !key.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return Err(MetaError::InvalidKey);
     }
-    json(
+    // Die Sperre gilt für den ganzen Server, wie bei MusicBrainz
+    let mut last = state.audiodb_gate.lock().await;
+    let gap = if keys.audiodb_key.trim().is_empty() {
+        GAP_FREE
+    } else {
+        GAP_OWN
+    };
+    if let Some(at) = *last {
+        tokio::time::sleep_until(at + gap).await;
+    }
+    let result = json(
         state
             .http
             .get(format!("{}/{key}/{page}", state.cfg.audiodb_url))
             .query(query),
     )
-    .await
+    .await;
+    *last = Some(tokio::time::Instant::now());
+    result
 }
 
 /// Zahl oder Zahl als Text („2008“)

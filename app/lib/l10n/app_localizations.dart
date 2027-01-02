@@ -2380,6 +2380,18 @@ abstract class L {
   /// **'Hat ein Film oder eine Serie ein Logo, steht es auf der Titelseite statt des Namens. Ohne Logo bleibt die Schrift.'**
   String get logoInsteadOfTitleHint;
 
+  /// No description provided for @qualityBadge.
+  ///
+  /// In de, this message translates to:
+  /// **'Auflösung auf den Covern'**
+  String get qualityBadge;
+
+  /// No description provided for @qualityBadgeHint.
+  ///
+  /// In de, this message translates to:
+  /// **'Zeigt HD oder 4K oben links auf den Covern von Filmen und Serien.'**
+  String get qualityBadgeHint;
+
   /// No description provided for @trailerViaYoutube.
   ///
   /// In de, this message translates to:
@@ -4941,6 +4953,48 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Holt für alle abgeglichenen Titel das Jahr bei der Quelle. Das Jahr aus dem Ordnernamen stimmt oft nicht; der Abgleich übernimmt es seitdem immer. Läuft nach dem Update einmal von selbst; von Hand gestartet sieht sie alle Titel neu nach. Ein gesperrtes Jahr bleibt.'**
   String get taskYearsInfo;
+
+  /// No description provided for @tasksHelpers.
+  ///
+  /// In de, this message translates to:
+  /// **'Helfer'**
+  String get tasksHelpers;
+
+  /// No description provided for @tasksHelpersIntro.
+  ///
+  /// In de, this message translates to:
+  /// **'Einmalige Korrekturen; sie verschwinden in einer späteren Version wieder.'**
+  String get tasksHelpersIntro;
+
+  /// No description provided for @taskRefresh.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles neu laden'**
+  String get taskRefresh;
+
+  /// No description provided for @taskRefreshInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Gleicht alle abgeglichenen Titel einmal voll neu ab: Titel, Jahr, Texte, Bilder, Besetzung, Bewertungen und Folgen kommen frisch von der Quelle. Überschreibt auch gesperrte Felder; die Schlösser bleiben danach bestehen.'**
+  String get taskRefreshInfo;
+
+  /// No description provided for @taskRefreshConfirm.
+  ///
+  /// In de, this message translates to:
+  /// **'Alles neu laden?'**
+  String get taskRefreshConfirm;
+
+  /// No description provided for @taskRefreshConfirmText.
+  ///
+  /// In de, this message translates to:
+  /// **'Alle abgeglichenen Titel bekommen Titel, Texte und Bilder neu von der Quelle, auch gesperrte Felder. Eigene Änderungen gehen dabei verloren. Die Aufgabe dauert bei großen Sammlungen eine Weile.'**
+  String get taskRefreshConfirmText;
+
+  /// No description provided for @taskRefreshStart.
+  ///
+  /// In de, this message translates to:
+  /// **'Neu laden'**
+  String get taskRefreshStart;
 
   /// No description provided for @taskNoRatings.
   ///

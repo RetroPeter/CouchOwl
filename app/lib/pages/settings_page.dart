@@ -570,6 +570,15 @@ class _Appearance extends StatelessWidget {
                 ),
               ),
               SettingLine(
+                l.qualityBadge,
+                l.qualityBadgeHint,
+                control: SettingSwitch(
+                  label: l.qualityBadge,
+                  on: settings.qualityBadge,
+                  onTap: () => settings.setQualityBadge(!settings.qualityBadge),
+                ),
+              ),
+              SettingLine(
                 l.glowStrength,
                 l.glowStrengthHint,
                 control: SizedBox(

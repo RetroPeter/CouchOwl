@@ -37,6 +37,9 @@ pub struct Options {
     pub only_empty: bool,
     /// Ein Titel nur aus dem Ordnernamen (ohne NFO und eigene Datei) gilt als leer
     pub folder_title_empty: bool,
+    /// Auch gesperrte Felder überschreiben; nur die Helfer-Aufgabe „Alles neu laden“.
+    /// Die Schlösser selbst bleiben.
+    pub ignore_locks: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -56,6 +59,7 @@ struct Current {
     locked: sqlx::types::Json<Vec<String>>,
     poster: Option<String>,
     poster_dl: Option<String>,
+    backdrop: Option<String>,
     backdrop_dl: Option<String>,
     textless_dl: Option<String>,
     logo: Option<String>,
@@ -74,7 +78,7 @@ pub async fn apply(
     let db = &state.db;
     let cur: Current = sqlx::query_as(
         "SELECT title, original_title, year, plot, tagline, age, runtime_min, premiered,
-                genres, studios, trailer, ratings, locked, poster, poster_dl, backdrop_dl,
+                genres, studios, trailer, ratings, locked, poster, poster_dl, backdrop, backdrop_dl,
                 textless_dl, logo, logo_dl,
                 nfo_mtime IS NULL AND sidecar_mtime IS NULL AS from_folder
          FROM titles WHERE id = ?",
@@ -84,13 +88,12 @@ pub async fn apply(
     .await?
     .ok_or(ApiError::not_found("not_found"))?;
     let has = |field: &str| options.fields.as_ref().is_none_or(|f| f.contains(field));
-    let wanted = |field: &str| has(field) && !cur.locked.iter().any(|l| l == field);
+    let locked = |field: &str| !options.ignore_locks && cur.locked.iter().any(|l| l == field);
+    let wanted = |field: &str| has(field) && !locked(field);
     // Der automatische Abgleich wählt die Teile der Folgen einzeln (`episode_names`,
     // `episode_plots`, `episode_images`); `episodes` schließt alle ein, und seine Sperre gilt
     // für alle
-    let episode_part = |part: &str| {
-        wanted("episodes") || (has(part) && !cur.locked.iter().any(|l| l == "episodes"))
-    };
+    let episode_part = |part: &str| wanted("episodes") || (has(part) && !locked("episodes"));
     // Der neue Wert, wenn das Feld dran ist; beim Ergänzen nur in leere Felder
     let pick = |field: &str, current: Option<String>, new: &Option<String>| match new {
         Some(new) if wanted(field) && !(options.only_empty && current.is_some()) => {
@@ -163,7 +166,7 @@ pub async fn apply(
         for (season, picked, filled) in have {
             let url = d.season_posters.iter().find(|(n, _)| *n == season);
             if let Some((_, url)) = url
-                && !picked
+                && (!picked || options.ignore_locks)
                 && !(options.only_empty && filled)
                 && let Some(name) =
                     images::store(state, url, &format!("t{title_id}-season{season}")).await
@@ -266,7 +269,7 @@ pub async fn apply(
     // Das Jahr der Quelle gilt immer: Das aus dem Ordnernamen stimmt oft nicht. Nur ein
     // gesperrtes Jahr bleibt.
     .bind(match d.year {
-        Some(year) if !cur.locked.iter().any(|l| l == "year") => Some(year),
+        Some(year) if !locked("year") => Some(year),
         _ => cur.year,
     })
     .bind(pick("plot", cur.plot.clone(), &d.plot))
@@ -320,14 +323,44 @@ pub async fn apply(
         }
     }
     for (season, name) in season_covers {
+        // Von Hand übernommen gilt das Cover als gewählt, sonst gewänne ein Bild im Ordner
         sqlx::query(
-            "INSERT INTO season_art (title_id, season, cover_dl) VALUES (?, ?, ?)
-             ON CONFLICT (title_id, season) DO UPDATE SET cover_dl = excluded.cover_dl
-             WHERE picked = 0",
+            "INSERT INTO season_art (title_id, season, cover_dl, picked) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (title_id, season) DO UPDATE SET cover_dl = excluded.cover_dl,
+                picked = MAX(picked, excluded.picked)
+             WHERE picked = 0 OR ?5",
         )
         .bind(title_id)
         .bind(season)
         .bind(name)
+        .bind(!options.only_empty)
+        .bind(options.ignore_locks)
+        .execute(&mut *tx)
+        .await?;
+    }
+    // Ein Bild im Ordner hat beim Anzeigen Vorrang, außer das Feld ist gesperrt (wie nach
+    // „Bilder auswählen“). Von Hand übernommen soll das neue Bild zu sehen sein.
+    let chosen: Vec<&str> = [
+        ("cover", cur.poster.is_some(), cur.poster_dl != poster_dl),
+        (
+            "backdrop",
+            cur.backdrop.is_some(),
+            cur.backdrop_dl != backdrop_dl,
+        ),
+        ("logo", cur.logo.is_some(), cur.logo_dl != logo_dl),
+    ]
+    .into_iter()
+    .filter(|&(_, local, changed)| !options.only_empty && local && changed)
+    .map(|(field, ..)| field)
+    .collect();
+    if !chosen.is_empty() {
+        sqlx::query(
+            "UPDATE titles SET locked = (SELECT json_group_array(value) FROM (
+                SELECT value FROM json_each(titles.locked)
+                UNION SELECT value FROM json_each(?))) WHERE id = ?",
+        )
+        .bind(sqlx::types::Json(&chosen))
+        .bind(title_id)
         .execute(&mut *tx)
         .await?;
     }

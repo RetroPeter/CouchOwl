@@ -667,8 +667,15 @@ class _Server {
             'total': 409,
             'skipped': 0,
           },
+          {
+            'id': 'refresh',
+            'running': false,
+            'done': 0,
+            'total': 0,
+            'skipped': 0,
+          },
         ]);
-      case ('POST', '/tasks/files'):
+      case ('POST', '/tasks/files' || '/tasks/refresh'):
         r.response.statusCode = 202;
       case ('GET', '/rename'):
         json({
@@ -1528,7 +1535,8 @@ void main() {
     await settle(tester);
     expect(find.text('Ordner und Dateien umbenennen'), findsOneWidget);
     expect(find.text('Fertig: 409 erledigt'), findsOneWidget);
-    expect(find.text('Starten'), findsNWidgets(4));
+    // Umbenennen hat keinen, der Helfer „Alles neu laden“ einen eigenen
+    expect(find.text('Starten'), findsNWidgets(5));
 
     await tester.ensureVisible(find.text('Ordner umbenennen'));
     await settle(tester);
@@ -2175,7 +2183,8 @@ void main() {
     await tester.tap(find.text('Laufende Aufgaben'));
     await settle(tester);
     expect(find.text('Fertig: 2 erledigt'), findsOneWidget);
-    expect(find.text('Noch nicht gelaufen'), findsOneWidget);
+    // Dateien prüfen und der Helfer sind noch nie gelaufen
+    expect(find.text('Noch nicht gelaufen'), findsNWidgets(2));
     // Der Abgleich nennt, wo OMDb nicht geantwortet hat; am Tageslimit pausiert die Runde
     expect(
       find.text(
@@ -2194,6 +2203,24 @@ void main() {
     await tester.tap(find.text('Starten').at(1));
     await settle(tester);
     expect(server.sent.last.$2, '/tasks/files');
+    // Helfer stehen unten für sich; „Alles neu laden“ startet erst nach der Rückfrage
+    await tester.scrollUntilVisible(
+      find.text('Alles neu laden'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('HELFER'), findsOneWidget);
+    await tester.tap(find.text('Starten').last);
+    await settle(tester);
+    expect(find.text('Alles neu laden?'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await settle(tester);
+    expect(server.sent.last.$2, '/tasks/files');
+    await tester.tap(find.text('Starten').last);
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Neu laden'));
+    await settle(tester);
+    expect(server.sent.last.$2, '/tasks/refresh');
 
     await tester.ensureVisible(find.text('Sicherung'));
     await tester.tap(find.text('Sicherung'));

@@ -14,6 +14,7 @@ pub mod lrclib;
 pub mod musicbrainz;
 pub mod omdb;
 pub mod ratings;
+pub mod refresh;
 pub mod tmdb;
 pub mod tvdb;
 pub mod years;
@@ -329,6 +330,11 @@ pub struct SourceError {
 /// Schickt die Anfrage ab und liest JSON. Der Status sagt, woran es lag.
 pub(crate) async fn json(request: reqwest::RequestBuilder) -> MetaResult<Value> {
     let response = request.send().await.map_err(|_| MetaError::Unreachable)?;
+    response_json(response).await
+}
+
+/// Die Antwort einer Quelle als JSON, ihr Status als Fehler
+pub(crate) async fn response_json(response: reqwest::Response) -> MetaResult<Value> {
     match response.status().as_u16() {
         200..=299 => response.json().await.map_err(|_| MetaError::Unreachable),
         401 | 403 => Err(MetaError::InvalidKey),

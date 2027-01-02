@@ -652,6 +652,8 @@ class _TasksPanelState extends State<TasksPanel> {
   }
 
   Future<void> _run(String id) async {
+    // Überschreibt alles, auch Gesperrtes: nur nach Rückfrage
+    if (id == 'refresh' && !await _sure()) return;
     try {
       await _api.post<void>('/tasks/$id');
     } on ApiException catch (e) {
@@ -660,10 +662,31 @@ class _TasksPanelState extends State<TasksPanel> {
     await _load();
   }
 
+  Future<bool> _sure() async {
+    final l = context.l;
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(l.taskRefreshConfirm),
+            content: Text(l.taskRefreshConfirmText),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(l.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(l.taskRefreshStart),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l;
-    final skin = context.skin;
     final tasks = _tasks;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -673,77 +696,102 @@ class _TasksPanelState extends State<TasksPanel> {
           Text(errorText(context, error))
         else if (tasks == null)
           const Center(child: CircularProgressIndicator())
-        else
-          SettingCard(
-            children: [
-              for (final (i, task) in tasks.indexed)
-                () {
-                  final id = task['id'] as String;
-                  final running = task['running'] == true;
-                  final (done, total, skipped) = (
-                    task['done'] as int? ?? 0,
-                    task['total'] as int? ?? 0,
-                    task['skipped'] as int? ?? 0,
-                  );
-                  final error = task['error'] as String?;
-                  final noRatings = task['no_ratings'] as int? ?? 0;
-                  final current = task['current'] as String?;
-                  final state = running
-                      ? current == null
-                            ? l.taskProgress(done, total)
-                            : l.taskRenameState(done, total, current)
-                      // Am Tageslimit pausiert die Aufgabe nur; nachts geht es weiter
-                      : error == 'omdb_limit'
-                      ? l.taskRatingsPaused(done, total)
-                      : error != null
-                      ? errorText(context, ApiException(error))
-                      : task['finished'] == null
-                      ? l.taskNever
-                      : [
-                          l.taskDone(done, skipped),
-                          if (noRatings > 0) l.taskNoRatings(noRatings),
-                        ].join('. ');
-                  final (name, info) = switch (id) {
-                    'scan' => (l.taskScan, l.taskScanInfo),
-                    'segments' => (l.taskSegments, l.taskSegmentsInfo),
-                    'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
-                    'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
-                    'ratings' => (l.taskRatings, l.taskRatingsInfo),
-                    'years' => (l.taskYears, l.taskYearsInfo),
-                    'rename' => (l.taskRename, l.taskRenameInfo),
-                    'media_images' => (
-                      l.taskMediaImages,
-                      l.taskMediaImagesInfo,
-                    ),
-                    _ => (l.taskFiles, l.taskFilesInfo),
-                  };
-                  return SettingLine(
-                    name,
-                    state,
-                    info: info,
-                    last: i == tasks.length - 1,
-                    control: running
-                        ? SizedBox(
-                            width: 120,
-                            child: LinearProgressIndicator(
-                              value: total > 0 ? done / total : null,
-                              color: skin.fill,
-                            ),
-                          )
-                        // Das Umbenennen startet nur von seiner eigenen Seite, nach
-                        // Vorschau und Bestätigung
-                        : id == 'rename'
-                        ? const SizedBox.shrink()
-                        : OutlinedButton(
-                            onPressed: () => _run(id),
-                            child: Text(l.taskRun),
-                          ),
-                  );
-                }(),
-            ],
-          ),
+        else ...[
+          _card(tasks.where((t) => !_helpers.contains(t['id'])).toList()),
+          if (tasks.where((t) => _helpers.contains(t['id'])).toList()
+              case final helpers when helpers.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SettingCard(
+              title: l.tasksHelpers,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 4),
+                  child: Text(
+                    l.tasksHelpersIntro,
+                    style: TextStyle(fontSize: 13, color: context.skin.muted),
+                  ),
+                ),
+                ..._lines(helpers),
+              ],
+            ),
+          ],
+        ],
       ],
     );
+  }
+
+  /// Aufgaben, die nur eine Zeit lang bleiben; sie stehen unten unter „Helfer“
+  static const _helpers = {'refresh'};
+
+  Widget _card(List<Json> tasks) => SettingCard(children: _lines(tasks));
+
+  List<Widget> _lines(List<Json> tasks) {
+    final l = context.l;
+    final skin = context.skin;
+    return [
+      for (final (i, task) in tasks.indexed)
+        () {
+          final id = task['id'] as String;
+          final running = task['running'] == true;
+          final (done, total, skipped) = (
+            task['done'] as int? ?? 0,
+            task['total'] as int? ?? 0,
+            task['skipped'] as int? ?? 0,
+          );
+          final error = task['error'] as String?;
+          final noRatings = task['no_ratings'] as int? ?? 0;
+          final current = task['current'] as String?;
+          final state = running
+              ? current == null
+                    ? l.taskProgress(done, total)
+                    : l.taskRenameState(done, total, current)
+              // Am Tageslimit pausiert die Aufgabe nur; nachts geht es weiter
+              : error == 'omdb_limit'
+              ? l.taskRatingsPaused(done, total)
+              : error != null
+              ? errorText(context, ApiException(error))
+              : task['finished'] == null
+              ? l.taskNever
+              : [
+                  l.taskDone(done, skipped),
+                  if (noRatings > 0) l.taskNoRatings(noRatings),
+                ].join('. ');
+          final (name, info) = switch (id) {
+            'scan' => (l.taskScan, l.taskScanInfo),
+            'segments' => (l.taskSegments, l.taskSegmentsInfo),
+            'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
+            'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
+            'ratings' => (l.taskRatings, l.taskRatingsInfo),
+            'years' => (l.taskYears, l.taskYearsInfo),
+            'refresh' => (l.taskRefresh, l.taskRefreshInfo),
+            'rename' => (l.taskRename, l.taskRenameInfo),
+            'media_images' => (l.taskMediaImages, l.taskMediaImagesInfo),
+            _ => (l.taskFiles, l.taskFilesInfo),
+          };
+          return SettingLine(
+            name,
+            state,
+            info: info,
+            last: i == tasks.length - 1,
+            control: running
+                ? SizedBox(
+                    width: 120,
+                    child: LinearProgressIndicator(
+                      value: total > 0 ? done / total : null,
+                      color: skin.fill,
+                    ),
+                  )
+                // Das Umbenennen startet nur von seiner eigenen Seite, nach
+                // Vorschau und Bestätigung
+                : id == 'rename'
+                ? const SizedBox.shrink()
+                : OutlinedButton(
+                    onPressed: () => _run(id),
+                    child: Text(l.taskRun),
+                  ),
+          );
+        }(),
+    ];
   }
 }
 

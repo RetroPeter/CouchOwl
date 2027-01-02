@@ -396,3 +396,29 @@ class MusicPlayer extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// Schlüssel eines Künstlernamens: ohne Groß/Klein, Leerzeichen und Satzzeichen. So sind
+/// „a-ha“, „A-Ha“ und „A - HA“ ein Künstler; der Server fasst genauso zusammen.
+String artistKey(String name) {
+  final key = name.toLowerCase().replaceAll(
+    RegExp(r'[^\p{L}\p{N}]', unicode: true),
+    '',
+  );
+  return key.isEmpty ? name.trim().toLowerCase() : key;
+}
+
+/// Künstler der Alben mit der Zahl ihrer Alben, je unter der häufigsten Schreibweise
+List<(String, int)> artistsOf(Iterable<Album> albums) {
+  final spellings = <String, Map<String, int>>{};
+  for (final album in albums) {
+    final counts = spellings.putIfAbsent(artistKey(album.artist), () => {});
+    counts[album.artist] = (counts[album.artist] ?? 0) + 1;
+  }
+  return [
+    for (final counts in spellings.values)
+      (
+        counts.entries.reduce((a, b) => b.value > a.value ? b : a).key,
+        counts.values.fold(0, (sum, n) => sum + n),
+      ),
+  ]..sort((a, b) => a.$1.toLowerCase().compareTo(b.$1.toLowerCase()));
+}

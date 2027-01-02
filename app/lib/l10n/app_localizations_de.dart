@@ -1326,6 +1326,13 @@ class LDe extends L {
       'Hat ein Film oder eine Serie ein Logo, steht es auf der Titelseite statt des Namens. Ohne Logo bleibt die Schrift.';
 
   @override
+  String get qualityBadge => 'Auflösung auf den Covern';
+
+  @override
+  String get qualityBadgeHint =>
+      'Zeigt HD oder 4K oben links auf den Covern von Filmen und Serien.';
+
+  @override
   String get trailerViaYoutube =>
       'Wiedergabe über YouTube (youtube-nocookie.com).';
 
@@ -2927,6 +2934,30 @@ class LDe extends L {
   @override
   String get taskYearsInfo =>
       'Holt für alle abgeglichenen Titel das Jahr bei der Quelle. Das Jahr aus dem Ordnernamen stimmt oft nicht; der Abgleich übernimmt es seitdem immer. Läuft nach dem Update einmal von selbst; von Hand gestartet sieht sie alle Titel neu nach. Ein gesperrtes Jahr bleibt.';
+
+  @override
+  String get tasksHelpers => 'Helfer';
+
+  @override
+  String get tasksHelpersIntro =>
+      'Einmalige Korrekturen; sie verschwinden in einer späteren Version wieder.';
+
+  @override
+  String get taskRefresh => 'Alles neu laden';
+
+  @override
+  String get taskRefreshInfo =>
+      'Gleicht alle abgeglichenen Titel einmal voll neu ab: Titel, Jahr, Texte, Bilder, Besetzung, Bewertungen und Folgen kommen frisch von der Quelle. Überschreibt auch gesperrte Felder; die Schlösser bleiben danach bestehen.';
+
+  @override
+  String get taskRefreshConfirm => 'Alles neu laden?';
+
+  @override
+  String get taskRefreshConfirmText =>
+      'Alle abgeglichenen Titel bekommen Titel, Texte und Bilder neu von der Quelle, auch gesperrte Felder. Eigene Änderungen gehen dabei verloren. Die Aufgabe dauert bei großen Sammlungen eine Weile.';
+
+  @override
+  String get taskRefreshStart => 'Neu laden';
 
   @override
   String taskNoRatings(int count) {

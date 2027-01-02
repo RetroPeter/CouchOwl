@@ -499,6 +499,34 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   dessen, was iOS der App noch zugesteht (`os_proc_available_memory`, mindestens 64 MB). Die
   Stufe 2048 MB gibt es nicht mehr; wer sie gespeichert hatte, landet bei 256 MB.
 
+## Seit 0.2.4
+
+- **Bilder aus dem Abgleich sind zu sehen** (`meta/apply.rs`): Ein Bild im Ordner hat beim
+  Anzeigen Vorrang vor einem geladenen, außer das Feld ist gesperrt. Der Abgleich von Hand
+  und „Passt“ luden neue Bilder zwar, zeigten aber weiter die aus dem Ordner. Jetzt gilt
+  ein so übernommenes Bild als gewählt wie nach „Bilder auswählen“: Liegt im Ordner ein
+  eigenes, geht das Schloss des Felds zu. Bei Staffel-Covern ebenso (`season_art.picked`).
+- **„Passt“** (`Settings::confirmed`): überschreibt alles, was in der Bibliothek angehakt
+  ist, Titel und Cover immer; gesperrte Felder bleiben. Bei Alben Name und Cover.
+- **Helfer „Alles neu laden“** (`meta/refresh.rs`, Aufgabe `refresh`): gleicht alle
+  abgeglichenen Titel einmal voll neu ab, über die gespeicherte Nummer, auch gesperrte
+  Felder (`Options::ignore_locks`); die Schlösser bleiben. Nur von Hand, mit Rückfrage;
+  für die Korrektur nach 0.2.3 gedacht und später wieder zu entfernen.
+- **Album-Cover verkleinert** (`routes/music.rs`, `titles::prepare_thumbs`): Die Route
+  liefert mit `?w=…` eine kleine Fassung, die Aufgabe „Cover verkleinern“ legt sie vorab
+  an. Die App entpackt jedes Bild nur in Anzeigegröße (`cacheWidth`). Vorher ließen
+  hunderte Cover in voller Größe die App auf dem iPad abstürzen.
+- **Künstler zusammengefasst** (`music::artist_key`, `artistsOf` in der App): ohne
+  Groß/Klein, Leerzeichen und Satzzeichen; gezeigt wird die häufigste Schreibweise.
+- **MusicBrainz und TheAudioDB** (`meta/musicbrainz.rs`, `meta/audiodb.rs`): TheAudioDB
+  hat eine eigene Drossel (freier Schlüssel: eine Anfrage je 2,1 s, eigener 0,6 s). Lehnt
+  MusicBrainz mit 503 ab, fragt der Server nach 2 s noch einmal und meldet sonst „Limit
+  erreicht“ statt „antwortet nicht“. Fällt TheAudioDB im automatischen Abgleich aus,
+  fehlt sie für dieses Album, statt die Aufgabe abzubrechen.
+- **Kacheln** (App): HD/4K steht links und lässt sich in den Einstellungen ausschalten
+  (`quality_badge`); rechts zeigt ein grüner Kreis mit weißem Haken „gesehen“, auch bei
+  Folgen.
+
 ## Seit 0.2.3
 
 - **Arbeitsspeicher** (`memory.rs`): Nach jeder Aufgabe, nach jedem Einlesen und nach der

@@ -32,6 +32,10 @@ const ALBUM: &str = "SELECT a.id, COALESCE(a.name_web, a.name) AS name,
 pub const COVER: &str = "SELECT l.path,
     CASE WHEN a.cover_web IS NULL THEN a.cover END, COALESCE(a.cover_web, a.cover_dl)
     FROM albums a JOIN libraries l ON l.id = a.library_id";
+/// Dasselbe mit der Nummer des Albums vorn, für die Vorschaubilder
+pub const COVER_WITH_ID: &str = "SELECT a.id, l.path,
+    CASE WHEN a.cover_web IS NULL THEN a.cover END, COALESCE(a.cover_web, a.cover_dl)
+    FROM albums a JOIN libraries l ON l.id = a.library_id";
 
 pub async fn albums(
     State(state): State<AppState>,
@@ -147,16 +151,9 @@ pub async fn cover(
         .bind(id)
         .fetch_optional(&state.db)
         .await?;
-    match found {
-        // Aus dem Netz, oder kein Bild im Ordner: das abgelegte
-        Some((_, None, Some(stored))) => {
-            super::metadata::serve_stored(&state, &stored, req, "private, no-cache").await
-        }
-        Some((library, local, _)) => {
-            serve(&state, Some((library, local)), req, "private, no-cache").await
-        }
-        None => Err(crate::error::ApiError::not_found("not_found")),
-    }
+    // Das Bild im Ordner, sonst das aus dem Netz oder aus den Tags; mit `?w=…` verkleinert.
+    // In voller Größe ließen hunderte Cover die App auf dem iPad abstürzen.
+    super::titles::local_or_stored(&state, found, req, Some(("album", id))).await
 }
 
 /// Größte `.lrc`-Datei, die der Server liest
@@ -284,16 +281,79 @@ fn artist_name(name: &str) -> ApiResult<&str> {
     Ok(name)
 }
 
-/// Die Alben eines Künstlers, wie die App ihn nennt
+/// Schlüssel eines Künstlernamens: ohne Groß/Klein, Leerzeichen und Satzzeichen. So sind
+/// „a-ha“, „A-Ha“ und „A - HA“ ein Künstler. Die App fasst die Liste genauso zusammen.
+pub fn artist_key(name: &str) -> String {
+    let key: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    // Nur Zeichen wie „?“: dann zählt der Name selbst
+    if key.is_empty() {
+        name.trim().to_lowercase()
+    } else {
+        key
+    }
+}
+
+/// Die Alben eines Künstlers, wie die App ihn nennt, in allen Schreibweisen
 async fn artist_albums(state: &AppState, user: &CurrentUser, name: &str) -> ApiResult<Vec<Album>> {
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{ALBUM} WHERE COALESCE(a.artist_web, a.artist) = ? COLLATE NOCASE AND {}
-         ORDER BY year DESC, name COLLATE NOCASE",
+    let albums: Vec<Album> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{ALBUM} WHERE {} ORDER BY year DESC, name COLLATE NOCASE",
         user.sees_library("a.library_id")
     )))
-    .bind(name)
     .fetch_all(&state.db)
-    .await?)
+    .await?;
+    let key = artist_key(name);
+    Ok(albums
+        .into_iter()
+        .filter(|a| artist_key(&a.artist) == key)
+        .collect())
+}
+
+/// Angaben zum Künstler stehen unter einer der Schreibweisen seiner Alben
+async fn artist_row<T>(
+    state: &AppState,
+    name: &str,
+    albums: &[Album],
+    sql: &str,
+) -> ApiResult<Option<T>>
+where
+    T: for<'r> sqlx::FromRow<'r, sqlx::sqlite::SqliteRow> + Send + Unpin,
+{
+    let mut names = vec![name];
+    for a in albums {
+        if !names.contains(&a.artist.as_str()) {
+            names.push(&a.artist);
+        }
+    }
+    for candidate in names {
+        let found = sqlx::query_as(sqlx::AssertSqlSafe(sql.to_owned()))
+            .bind(candidate)
+            .fetch_optional(&state.db)
+            .await?;
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
+}
+
+/// Die häufigste Schreibweise unter den Alben
+fn usual_name(albums: &[Album]) -> String {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for a in albums {
+        match counts.iter_mut().find(|(n, _)| *n == a.artist) {
+            Some((_, c)) => *c += 1,
+            None => counts.push((&a.artist, 1)),
+        }
+    }
+    counts
+        .into_iter()
+        .max_by_key(|&(_, c)| c)
+        .map(|(n, _)| n.to_owned())
+        .unwrap_or_default()
 }
 
 /// Seite eines Künstlers: Foto, Biografie und seine Alben. Ohne sichtbares Album gibt es
@@ -308,16 +368,17 @@ pub async fn artist(
     if albums.is_empty() {
         return Err(ApiError::not_found("not_found"));
     }
-    let info = sqlx::query_as(
+    let info = artist_row(
+        &state,
+        name,
+        &albums,
         "SELECT country, genre, formed, bio, bio_source, photo_dl IS NOT NULL AS has_photo,
                 backdrop_dl IS NOT NULL AS has_backdrop, logo_dl IS NOT NULL AS has_logo
          FROM artists WHERE name = ?",
     )
-    .bind(name)
-    .fetch_optional(&state.db)
     .await?;
     Ok(Json(Artist {
-        name: albums[0].artist.clone(),
+        name: usual_name(&albums),
         info,
         albums,
     }))
@@ -330,7 +391,8 @@ pub async fn artist_image(
     req: Request,
 ) -> ApiResult<Response> {
     let name = artist_name(&q.name)?;
-    if artist_albums(&state, &user, name).await?.is_empty() {
+    let albums = artist_albums(&state, &user, name).await?;
+    if albums.is_empty() {
         return Err(ApiError::not_found("not_found"));
     }
     // Der Spaltenname stammt aus dieser festen Liste
@@ -339,14 +401,14 @@ pub async fn artist_image(
         ArtistImage::Backdrop => "backdrop_dl",
         ArtistImage::Logo => "logo_dl",
     };
-    let stored: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT {column} FROM artists WHERE name = ?"
-    )))
-    .bind(name)
-    .fetch_optional(&state.db)
-    .await?
-    .flatten();
-    let stored = stored.ok_or(ApiError::not_found("not_found"))?;
+    let stored: Option<(String,)> = artist_row(
+        &state,
+        name,
+        &albums,
+        &format!("SELECT {column} FROM artists WHERE name = ? AND {column} IS NOT NULL"),
+    )
+    .await?;
+    let (stored,) = stored.ok_or(ApiError::not_found("not_found"))?;
     super::metadata::serve_stored(&state, &stored, req, "private, no-cache").await
 }
 
@@ -366,4 +428,19 @@ pub async fn stream(
     .fetch_optional(&state.db)
     .await?;
     serve(&state, found, Request::from_parts(parts, body), "no-store").await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::artist_key;
+
+    #[test]
+    fn spellings_of_one_artist_share_a_key() {
+        for name in ["a-ha", "A-ha", "A-Ha", "A-HA", "A - HA"] {
+            assert_eq!(artist_key(name), "aha", "{name}");
+        }
+        assert_eq!(artist_key("Beyoncé"), artist_key("BEYONCÉ"));
+        assert_ne!(artist_key("50 Cent"), artist_key("50 Cent & G Unit"));
+        assert_eq!(artist_key(" ? "), "?");
+    }
 }

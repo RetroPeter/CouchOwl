@@ -7,6 +7,7 @@ import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import '../widgets/api_image.dart';
+import '../widgets/seen_badge.dart';
 import '../core/scope.dart';
 import 'play_actions.dart';
 import 'player_quality.dart';
@@ -882,19 +883,7 @@ class _EpisodeCard extends StatelessWidget {
                         Positioned(
                           right: 10,
                           top: 10,
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: skin.background.withValues(alpha: .75),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.check,
-                              size: 16,
-                              color: skin.accent,
-                            ),
-                          ),
+                          child: const SeenBadge(size: 26),
                         ),
                       _Progress(file, height: 4),
                     ],

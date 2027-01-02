@@ -59,10 +59,6 @@ class _MusicViewState extends State<MusicView> {
         }
         final newest = [...albums]
           ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
-        final artists = <String, int>{};
-        for (final album in albums) {
-          artists[album.artist] = (artists[album.artist] ?? 0) + 1;
-        }
         final tabs = SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -99,18 +95,16 @@ class _MusicViewState extends State<MusicView> {
         } else if (_tab == 1) {
           body = AlbumGrid(albums, onOpen: _open);
         } else if (_tab == 2) {
-          final names = artists.keys.toList()
-            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
           body = Column(
             children: [
-              for (final name in names)
+              for (final (name, count) in artistsOf(albums))
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     name,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: Text(l.musicAlbumCount(artists[name]!)),
+                  subtitle: Text(l.musicAlbumCount(count)),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => openArtist(context, name),
                 ),

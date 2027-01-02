@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../core/library_query.dart';
 import '../core/media.dart';
+import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/ambient.dart';
+import '../widgets/seen_badge.dart';
 import 'home_sections.dart';
 
 typedef GridSpec = ({
@@ -377,6 +379,7 @@ class LibraryGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final skin = context.skin;
+    final showQuality = context.app.settings.qualityBadge;
     return SliverGrid.builder(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: grid.columns,
@@ -404,9 +407,9 @@ class LibraryGrid extends StatelessWidget {
                       fit: StackFit.expand,
                       children: [
                         PosterOrName(title),
-                        if (title.quality case final quality?)
+                        if (title.quality case final quality? when showQuality)
                           Positioned(
-                            right: compact ? 6 : 8,
+                            left: compact ? 6 : 8,
                             top: compact ? 6 : 8,
                             child: Container(
                               height: compact ? 20 : 22,
@@ -429,6 +432,12 @@ class LibraryGrid extends StatelessWidget {
                                 ),
                               ),
                             ),
+                          ),
+                        if (title.seen)
+                          Positioned(
+                            right: compact ? 6 : 8,
+                            top: compact ? 6 : 8,
+                            child: SeenBadge(size: compact ? 20 : 24),
                           ),
                       ],
                     ),
