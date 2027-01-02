@@ -129,7 +129,7 @@ class _SettingLineState extends State<SettingLine> {
                   children: [
                     Flexible(child: title),
                     const SizedBox(width: 8),
-                    _InfoButton(
+                    InfoButton(
                       open: _open,
                       onTap: () => setState(() => _open = !_open),
                     ),
@@ -140,26 +140,7 @@ class _SettingLineState extends State<SettingLine> {
                 widget.hint,
                 style: TextStyle(fontSize: 13, color: skin.muted),
               ),
-              if (info != null && _open)
-                Container(
-                  margin: const EdgeInsets.only(top: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: skin.fill.withValues(alpha: .08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    info,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: skin.text.withValues(alpha: .8),
-                    ),
-                  ),
-                ),
+              if (info != null && _open) InfoText(info),
             ],
           );
           // Auf dem Handy rutscht das Bedienelement unter den Text
@@ -182,9 +163,37 @@ class _SettingLineState extends State<SettingLine> {
   }
 }
 
+/// Die aufgeklappte Erklärung unter einer Zeile
+class InfoText extends StatelessWidget {
+  const InfoText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: skin.fill.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.45,
+          color: skin.text.withValues(alpha: .8),
+        ),
+      ),
+    );
+  }
+}
+
 /// Kleines „i“ im Kreis; orange, solange die Erklärung offen ist
-class _InfoButton extends StatelessWidget {
-  const _InfoButton({required this.open, required this.onTap});
+class InfoButton extends StatelessWidget {
+  const InfoButton({super.key, required this.open, required this.onTap});
 
   final bool open;
   final VoidCallback onTap;

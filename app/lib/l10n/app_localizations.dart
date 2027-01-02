@@ -4936,6 +4936,96 @@ abstract class L {
   /// **'Noch nicht gelaufen'**
   String get taskNever;
 
+  /// No description provided for @taskCancel.
+  ///
+  /// In de, this message translates to:
+  /// **'Abbrechen'**
+  String get taskCancel;
+
+  /// No description provided for @taskStopping.
+  ///
+  /// In de, this message translates to:
+  /// **'Wird abgebrochen …'**
+  String get taskStopping;
+
+  /// No description provided for @logTaskCancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'„{task}“ von Hand abgebrochen'**
+  String logTaskCancelled(String task);
+
+  /// No description provided for @taskRunning.
+  ///
+  /// In de, this message translates to:
+  /// **'Läuft: {done} von {total}'**
+  String taskRunning(int done, int total);
+
+  /// No description provided for @taskCurrent.
+  ///
+  /// In de, this message translates to:
+  /// **'gerade: {current}'**
+  String taskCurrent(String current);
+
+  /// No description provided for @taskSkipped.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} ausgelassen'**
+  String taskSkipped(int count);
+
+  /// No description provided for @taskWaiting.
+  ///
+  /// In de, this message translates to:
+  /// **'Wartet auf {source}, geht um {time} weiter'**
+  String taskWaiting(String source, String time);
+
+  /// No description provided for @taskRunningBadge.
+  ///
+  /// In de, this message translates to:
+  /// **'Läuft'**
+  String get taskRunningBadge;
+
+  /// No description provided for @taskPausedBadge.
+  ///
+  /// In de, this message translates to:
+  /// **'Pausiert'**
+  String get taskPausedBadge;
+
+  /// No description provided for @taskRunAgain.
+  ///
+  /// In de, this message translates to:
+  /// **'Erneut starten'**
+  String get taskRunAgain;
+
+  /// No description provided for @tasksRunningCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 läuft} other{{count} laufen}}'**
+  String tasksRunningCount(int count);
+
+  /// No description provided for @tasksPausedCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count} pausiert'**
+  String tasksPausedCount(int count);
+
+  /// No description provided for @tasksFailedCount.
+  ///
+  /// In de, this message translates to:
+  /// **'{count, plural, =1{1 Fehler} other{{count} Fehler}}'**
+  String tasksFailedCount(int count);
+
+  /// No description provided for @logTaskPaused.
+  ///
+  /// In de, this message translates to:
+  /// **'„{task}“ pausiert: Tageslimit von OMDb erreicht, geht in der nächsten Nacht weiter'**
+  String logTaskPaused(String task);
+
+  /// No description provided for @logFileTooSlow.
+  ///
+  /// In de, this message translates to:
+  /// **'Übersprungen, ffmpeg brauchte zu lange: {path}'**
+  String logFileTooSlow(String path);
+
   /// No description provided for @taskProgress.
   ///
   /// In de, this message translates to:
@@ -5133,6 +5223,24 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Diese Aufgabe läuft schon.'**
   String get err_task_running;
+
+  /// No description provided for @err_cancelled.
+  ///
+  /// In de, this message translates to:
+  /// **'Von Hand abgebrochen.'**
+  String get err_cancelled;
+
+  /// No description provided for @err_not_running.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Aufgabe läuft gerade nicht.'**
+  String get err_not_running;
+
+  /// No description provided for @err_not_cancellable.
+  ///
+  /// In de, this message translates to:
+  /// **'Diese Aufgabe lässt sich nicht abbrechen, sie ändert Dateien und Datenbank in einem Zug.'**
+  String get err_not_cancellable;
 
   /// No description provided for @err_wrong_password.
   ///

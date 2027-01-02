@@ -61,6 +61,9 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
     let mut skipped = 0;
     progress(0, total, 0);
     for (done, row) in rows.iter().enumerate() {
+        if crate::routes::tasks::stopping(state, crate::routes::tasks::YEARS) {
+            return Err(crate::routes::tasks::CANCELLED);
+        }
         let found = super::by_ids_plain(
             state,
             &keys,

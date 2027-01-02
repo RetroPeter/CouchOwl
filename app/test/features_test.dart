@@ -1572,8 +1572,11 @@ void main() {
     await settle(tester);
     expect(find.text('Ordner und Dateien umbenennen'), findsOneWidget);
     expect(find.text('Fertig: 409 erledigt'), findsOneWidget);
-    // Umbenennen hat keinen, der Helfer „Alles neu laden“ einen eigenen
-    expect(find.text('Starten'), findsNWidgets(5));
+    // Umbenennen hat keinen, der Helfer „Alles neu laden“ einen eigenen; die Bewertungen
+    // pausieren am Tageslimit und zeigen statt des Knopfs ein Schild
+    expect(find.text('Starten'), findsNWidgets(4));
+    expect(find.text('Pausiert'), findsOneWidget);
+    expect(find.text('1 pausiert'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Ordner umbenennen'));
     await settle(tester);

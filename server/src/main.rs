@@ -45,6 +45,8 @@ async fn main() {
     if let Err(e) = couchowl::rename::recover(&state).await {
         tracing::error!("Umbenennen: Aufräumen nach Abbruch fehlgeschlagen ({e})");
     }
+    // Die Liste der Aufgaben zeigt auch nach dem Neustart, wann was zuletzt lief
+    couchowl::routes::tasks::restore(&state).await;
     tokio::spawn(couchowl::routes::backups::daily(state.clone()));
     tokio::spawn(couchowl::segments::nightly(state.clone()));
     tokio::spawn(couchowl::meta::ratings::nightly(state.clone()));

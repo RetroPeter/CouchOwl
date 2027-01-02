@@ -129,6 +129,9 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64)) -> Result<(), &'
     let mut done = total - rows.len() as i64;
     progress(done, total);
     for row in &rows {
+        if crate::routes::tasks::stopping(state, crate::routes::tasks::RATINGS) {
+            return Err(crate::routes::tasks::CANCELLED);
+        }
         let fresh = fetch(state, &keys, row).await?;
         store(state, row, fresh).await.map_err(|_| DB)?;
         done += 1;

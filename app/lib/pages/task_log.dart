@@ -20,8 +20,21 @@ import '../widgets/setting_parts.dart';
   'rename' => (l.taskRename, l.taskRenameInfo),
   'cleanup' => (l.taskCleanup, l.taskCleanupInfo),
   'media_images' => (l.taskMediaImages, l.taskMediaImagesInfo),
-  _ => (l.taskFiles, l.taskFilesInfo),
+  'files' => (l.taskFiles, l.taskFilesInfo),
+  // Eine Aufgabe, die diese App noch nicht kennt (neuerer Server): ihre Kennung
+  final other => (other, ''),
 };
+
+/// „02.01.27 10:48“, mit `timeOnly` nur „10:48“
+String shortWhen(BuildContext context, int unix, {bool timeOnly = false}) {
+  final local = MaterialLocalizations.of(context);
+  final at = DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+  final time = local.formatTimeOfDay(
+    TimeOfDay.fromDateTime(at),
+    alwaysUse24HourFormat: true,
+  );
+  return timeOnly ? time : '${local.formatShortDate(at)} $time';
+}
 
 /// Protokoll unter „Laufende Aufgaben“: was die Aufgaben getan haben und was schiefging,
 /// neueste zuerst. `stamp` ändert sich, wenn eine Aufgabe startet oder endet; dann lädt
@@ -94,6 +107,9 @@ class _TaskLogState extends State<TaskLog> {
       'task_started' => l.logTaskStarted(task),
       'task_done' =>
         '$task: ${l.taskDone(d['done'] as int? ?? 0, d['skipped'] as int? ?? 0)}',
+      'task_paused' => l.logTaskPaused(task),
+      'task_cancelled' => l.logTaskCancelled(task),
+      'file_too_slow' => l.logFileTooSlow(d['path'] as String? ?? ''),
       'task_failed' => l.logTaskFailed(
         task,
         errorText(context, ApiException(d['error'] as String? ?? '')),
@@ -115,7 +131,6 @@ class _TaskLogState extends State<TaskLog> {
   Widget build(BuildContext context) {
     final l = context.l;
     final skin = context.skin;
-    final local = MaterialLocalizations.of(context);
     return SettingCard(
       title: l.logTitle,
       children: [
@@ -126,13 +141,10 @@ class _TaskLogState extends State<TaskLog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(_line(e), style: const TextStyle(fontSize: 14)),
-                Text(() {
-                  final at = DateTime.fromMillisecondsSinceEpoch(
-                    (e['created_at'] as int) * 1000,
-                  );
-                  return '${local.formatShortDate(at)} '
-                      '${local.formatTimeOfDay(TimeOfDay.fromDateTime(at), alwaysUse24HourFormat: true)}';
-                }(), style: TextStyle(fontSize: 12, color: skin.muted)),
+                Text(
+                  shortWhen(context, e['created_at'] as int),
+                  style: TextStyle(fontSize: 12, color: skin.muted),
+                ),
               ],
             ),
           ),

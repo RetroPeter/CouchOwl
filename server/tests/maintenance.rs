@@ -202,6 +202,56 @@ async fn images_beside_the_files_and_cleanup() {
     .await;
     assert_eq!(older.as_array().unwrap().len(), 1);
     assert_eq!(older[0]["id"], log[1]["id"]);
+    // Abbrechen: nur laufende Aufgaben, nie Umbenennen, unbekannte gibt es nicht
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        "/api/v1/tasks/cleanup/cancel",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (s, &v["code"]),
+        (StatusCode::CONFLICT, &json!("not_running"))
+    );
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        "/api/v1/tasks/rename/cancel",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (s, &v["code"]),
+        (StatusCode::CONFLICT, &json!("not_cancellable"))
+    );
+    let (s, _) = call(&ctx, "POST", "/api/v1/tasks/nix/cancel", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    // Ist Abbrechen angefordert, hört die Schleife vor dem nächsten Schritt auf
+    ctx.state.tasks.lock().unwrap().insert(
+        "thumbs",
+        couchowl::routes::tasks::TaskStatus {
+            running: true,
+            stopping: true,
+            ..Default::default()
+        },
+    );
+    let stopped = couchowl::routes::titles::prepare_thumbs(&ctx.state, |_, _| {}).await;
+    assert_eq!(stopped.err().map(|e| e.code), Some("cancelled"));
+    ctx.state.tasks.lock().unwrap().remove("thumbs");
+    // Nach einem Neustart holt der Server den letzten Stand aus dem Protokoll
+    ctx.state.tasks.lock().unwrap().clear();
+    couchowl::routes::tasks::restore(&ctx.state).await;
+    let (_, tasks) = call(&ctx, "GET", "/api/v1/tasks", Some(&admin), None).await;
+    let back = task(&tasks, "cleanup");
+    assert_eq!(
+        (&back["done"], &back["total"]),
+        (&json!(2), &json!(2)),
+        "{back}"
+    );
+    assert!(back["finished"].is_number());
     assert!(!root.join(film).join("Info.txt").exists());
     assert!(
         root.join(film).join("banner.jpg").exists(),

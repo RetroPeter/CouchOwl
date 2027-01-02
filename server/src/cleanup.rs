@@ -209,6 +209,9 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
     let mut out = Deleted::default();
     progress(0, total, 0);
     for (i, (_, path, bytes)) in hits.into_iter().enumerate() {
+        if crate::routes::tasks::stopping(state, crate::routes::tasks::CLEANUP) {
+            break;
+        }
         match tokio::fs::remove_file(state.cfg.media_dir.join(&path)).await {
             Ok(()) => {
                 out.deleted += 1;
@@ -234,6 +237,9 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
     }
     if let Ok(mut job) = state.cleanup.lock() {
         job.last = Some(out);
+    }
+    if crate::routes::tasks::stopping(state, crate::routes::tasks::CLEANUP) {
+        return Err(crate::routes::tasks::CANCELLED);
     }
     Ok(())
 }

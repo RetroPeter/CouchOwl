@@ -10,24 +10,9 @@ use serde_json::Value;
 use std::time::Duration;
 
 pub const SOURCE: &str = "musicbrainz";
-/// Etwas mehr als eine Sekunde zwischen zwei Anfragen
-const GAP: Duration = Duration::from_millis(1100);
-/// Wartezeit, bevor eine mit 503 abgelehnte Anfrage noch einmal gestellt wird
-const RETRY: Duration = Duration::from_secs(2);
-
-/// MusicBrainz hat mit 503 abgelehnt (zu viele Anfragen)
-struct Busy;
-
-async fn status_json(request: reqwest::RequestBuilder) -> Result<MetaResult<Value>, Busy> {
-    let response = match request.send().await {
-        Ok(r) => r,
-        Err(_) => return Ok(Err(MetaError::Unreachable)),
-    };
-    if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
-        return Err(Busy);
-    }
-    Ok(super::response_json("musicbrainz", response).await)
-}
+/// Abstand zwischen zwei Anfragen: MusicBrainz erlaubt im Schnitt eine je Sekunde und
+/// Adresse; die halbe Sekunde Luft fängt Schwankungen ab
+const GAP: Duration = Duration::from_millis(1500);
 
 /// Wartet, bis die letzte Anfrage lange genug her ist. Die Sperre gilt für den ganzen
 /// Server: Abgleich von Hand und automatischer Abgleich teilen sich die eine Anfrage je
@@ -37,25 +22,23 @@ async fn get(state: &AppState, path: &str, query: &[(&str, &str)]) -> MetaResult
     if let Some(at) = *last {
         tokio::time::sleep_until(at + GAP).await;
     }
-    let request = || {
-        state
-            .http
-            .get(format!("{}{path}", state.cfg.musicbrainz_url))
-            .header(reqwest::header::USER_AGENT, super::USER_AGENT)
-            .query(&[("fmt", "json")])
-            .query(query)
+    let request = state
+        .http
+        .get(format!("{}{path}", state.cfg.musicbrainz_url))
+        .header(reqwest::header::USER_AGENT, super::USER_AGENT)
+        .query(&[("fmt", "json")])
+        .query(query);
+    let result = match request.send().await {
+        Err(_) => Err(MetaError::Unreachable),
+        // Zu viele Anfragen beantwortet MusicBrainz mit 503: „Limit erreicht“ statt „antwortet
+        // nicht“. Sofort neu zu fragen verlängerte die Sperre; warten muss der Aufrufer.
+        Ok(r) if r.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE => {
+            Err(MetaError::RateLimited(SOURCE))
+        }
+        Ok(r) => super::response_json(SOURCE, r).await,
     };
-    // Zu viele Anfragen beantwortet MusicBrainz mit 503: einmal kurz warten und neu fragen,
-    // sonst „Limit erreicht“ statt „antwortet nicht“
-    let mut result = status_json(request()).await;
-    if matches!(result, Err(Busy)) {
-        tokio::time::sleep(RETRY).await;
-        result = status_json(request()).await;
-    }
     *last = Some(tokio::time::Instant::now());
     result
-        .map_err(|Busy| MetaError::RateLimited("musicbrainz"))
-        .and_then(|r| r)
 }
 
 /// Ein Wort für die Suche: Anführungszeichen und Rückstrich dürfen im Satz nicht stören

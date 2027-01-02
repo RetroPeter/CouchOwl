@@ -682,6 +682,9 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
         }
         total += rows.len() as i64;
         for row in &rows {
+            if crate::routes::tasks::stopping(state, crate::routes::tasks::AUTO) {
+                return Err(crate::routes::tasks::CANCELLED);
+            }
             let Some((_, s)) = settings.iter().find(|(id, _)| *id == row.library_id) else {
                 continue;
             };

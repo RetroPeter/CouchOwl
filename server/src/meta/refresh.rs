@@ -44,6 +44,9 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
     let mut skipped = 0;
     progress(0, total, 0);
     for (done, row) in rows.iter().enumerate() {
+        if crate::routes::tasks::stopping(state, crate::routes::tasks::REFRESH) {
+            return Err(crate::routes::tasks::CANCELLED);
+        }
         match one(state, &keys, row, &options).await {
             Ok(()) => {
                 // Die Metadaten-Datei bekommt die neuen Angaben auch, sonst brächte ein

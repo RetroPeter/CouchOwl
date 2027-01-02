@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.2.5). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.2.6). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -252,7 +252,8 @@ auf den Medienordnern (so im Beispiel). Dasselbe gilt für zwei Schalter unter
   nach Art sortiert. Gelöscht wird nur, was du anhakst, nach zwei Bestätigungen. Das Löschen
   läuft als Aufgabe mit Fortschritt; was sich nicht löschen ließ, steht mit Grund auf der Seite
   und im Protokoll unter *Laufende Aufgaben*, das auch Start, Ende und Abbruch jeder Aufgabe
-  festhält. Mit `:ro` hinter dem Ordner bleiben die Angaben nur in
+  festhält. Dort zeigt ein Ring mit Prozent, wie weit eine Aufgabe ist; laufende Aufgaben
+  lassen sich abbrechen und machen beim nächsten Start dort weiter. Mit `:ro` hinter dem Ordner bleiben die Angaben nur in
 der Datenbank.
 
 ### Umwandlung beim Abspielen

@@ -1192,6 +1192,26 @@ async fn segment_task_runs_and_schedule_is_stored() {
         .await
         .unwrap();
     assert!(checked > 0);
+    // Ein zweiter Lauf hat nichts Neues: Die Anzeige steht gleich bei „alle erledigt“,
+    // statt bei 0 von 0 neu zu beginnen
+    let (s, _) = call(&ctx, "POST", "/api/v1/tasks/segments", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::ACCEPTED);
+    for _ in 0..200 {
+        let (_, all) = call(&ctx, "GET", "/api/v1/tasks", Some(&admin), None).await;
+        task = all
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == "segments")
+            .unwrap()
+            .clone();
+        if task["running"] == false {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(task["total"].as_i64().unwrap() > 0, "{task}");
+    assert_eq!(task["done"], task["total"], "{task}");
 
     let (_, v) = call(&ctx, "GET", "/api/v1/settings/segments", Some(&admin), None).await;
     assert_eq!(v["hour"], 3);

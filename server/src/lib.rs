@@ -208,6 +208,7 @@ pub fn app(state: state::AppState) -> Router {
         .route("/extras/{id}/ticket", post(playback::extra_ticket))
         .route("/tasks", get(tasks::list))
         .route("/tasks/log", get(tasks::log))
+        .route("/tasks/{name}/cancel", post(tasks::cancel))
         .route("/tasks/{name}", post(tasks::run))
         .route(
             "/settings/segments",

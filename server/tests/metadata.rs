@@ -2097,6 +2097,22 @@ async fn loose_search_name_before_title_and_ratings_round() {
         "{paused}"
     );
     assert_eq!(open().await, 1);
+    // Nach einem Neustart zeigt die Liste denselben Stand: pausiert, nicht „nie gelaufen“
+    ctx.state.tasks.lock().unwrap().remove("ratings");
+    couchowl::routes::tasks::restore(&ctx.state).await;
+    let back = ctx
+        .state
+        .tasks
+        .lock()
+        .unwrap()
+        .get("ratings")
+        .cloned()
+        .unwrap();
+    assert_eq!(
+        (back.error.as_deref(), back.done, back.total, back.running),
+        (Some("omdb_limit"), 1, 2, false)
+    );
+    assert!(back.finished.is_some());
     // Am nächsten Tag geht sie dort weiter und schreibt auch die Metadaten-Datei
     note(&seen, OMDB_OPEN);
     let done = wait_task(&ctx, &admin, "ratings").await;

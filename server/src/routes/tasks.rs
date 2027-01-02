@@ -8,6 +8,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use serde::Serialize;
+use serde_json::Value;
 
 /// Alle Bibliotheken einlesen
 const SCAN: &str = "scan";
@@ -36,6 +37,10 @@ pub const RENAME: &str = "rename";
 pub const CLEANUP: &str = "cleanup";
 /// Laufen nur über ihre eigene Seite, nie über „Starten“
 const OWN_PAGE: [&str; 2] = [RENAME, CLEANUP];
+/// Ändern Dateien und Datenbank in einem Zug; ein Abbruch mittendrin ließe beides uneins
+const NO_CANCEL: [&str; 2] = [RENAME, MEDIA_IMAGES];
+/// Fehlercode einer Aufgabe, die von Hand abgebrochen wurde
+pub const CANCELLED: &str = "cancelled";
 const ALL: [&str; 11] = [
     SCAN,
     AUTO,
@@ -62,7 +67,17 @@ pub struct TaskStatus {
     /// Beim Umbenennen: der Titel, der gerade dran ist
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current: Option<String>,
-    pub error: Option<&'static str>,
+    /// Läuft, wartet aber bis dahin auf eine Quelle (Unix-Zeit); `waiting_for` nennt sie
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waiting_for: Option<&'static str>,
+    /// Abbrechen ist angefordert; die Aufgabe hört nach dem aktuellen Schritt auf
+    pub stopping: bool,
+    /// Lässt sich abbrechen (für die App: zeigt dann den Knopf)
+    pub cancellable: bool,
+    /// Fehlercode des letzten Laufs; nach einem Neustart aus dem Protokoll
+    pub error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -130,6 +145,77 @@ pub(crate) fn running(state: &AppState, id: &'static str) -> bool {
         .is_ok_and(|t| t.get(id).is_some_and(|s| s.running))
 }
 
+/// Soll die Aufgabe aufhören? Die Schleifen fragen das zwischen zwei Schritten.
+pub fn stopping(state: &AppState, id: &str) -> bool {
+    state
+        .tasks
+        .lock()
+        .is_ok_and(|t| t.get(id).is_some_and(|s| s.stopping))
+}
+
+/// Bricht eine laufende Aufgabe ab: Sie hört nach dem Titel, Album oder der Staffel auf,
+/// an der sie gerade ist. Erledigtes bleibt, beim nächsten Start geht es dort weiter.
+pub async fn cancel(
+    State(state): State<AppState>,
+    _: Admin,
+    Path(name): Path<String>,
+) -> ApiResult<StatusCode> {
+    let Some(id) = ALL.into_iter().find(|id| *id == name) else {
+        return Err(ApiError::not_found("not_found"));
+    };
+    if NO_CANCEL.contains(&id) {
+        return Err(ApiError::new(StatusCode::CONFLICT, "not_cancellable"));
+    }
+    let mut tasks = state.tasks.lock().map_err(|_| ApiError::INTERNAL)?;
+    match tasks.get_mut(id) {
+        Some(s) if s.running => {
+            s.stopping = true;
+            Ok(StatusCode::ACCEPTED)
+        }
+        _ => Err(ApiError::new(StatusCode::CONFLICT, "not_running")),
+    }
+}
+
+/// Holt nach dem Serverstart den letzten Stand jeder Aufgabe aus dem Protokoll, damit die
+/// Liste nicht „Noch nicht gelaufen“ zeigt. Vor dem Start der ersten Aufgabe aufrufen.
+pub async fn restore(state: &AppState) {
+    let entries = crate::tasklog::last_ends(&state.db)
+        .await
+        .unwrap_or_default();
+    let Ok(mut tasks) = state.tasks.lock() else {
+        return;
+    };
+    for e in entries {
+        let number = |key: &str| e.detail.get(key).and_then(Value::as_i64).unwrap_or(0);
+        let Some(id) = ALL
+            .into_iter()
+            .find(|id| e.detail.get("task").and_then(Value::as_str) == Some(*id))
+        else {
+            continue;
+        };
+        let status = tasks.entry(id).or_default();
+        if status.running {
+            continue;
+        }
+        *status = TaskStatus {
+            finished: Some(e.created_at),
+            done: number("done"),
+            total: number("total"),
+            skipped: number("skipped"),
+            error: match e.action.as_str() {
+                "task_paused" => Some(crate::meta::ratings::LIMIT.to_owned()),
+                "task_cancelled" => Some(CANCELLED.to_owned()),
+                _ => e
+                    .detail
+                    .get("error")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            },
+            ..Default::default()
+        };
+    }
+}
+
 /// Startet die Aufgabe im Hintergrund; `false`, wenn sie schon läuft.
 pub fn start(state: &AppState, id: &'static str) -> bool {
     {
@@ -143,6 +229,7 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
         *status = TaskStatus {
             running: true,
             started: Some(now()),
+            cancellable: !NO_CANCEL.contains(&id),
             ..Default::default()
         };
     }
@@ -167,13 +254,22 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                     .ok()
                     .and_then(|t| t.get(AUTO).map(|s| (s.done, s.total, s.skipped)))
                     .unwrap_or_default();
-                let albums = crate::meta::album_auto::run(&state, |done, total, skipped| {
-                    update(&state, AUTO, |s| {
-                        s.done = before.0 + done;
-                        s.total = before.1 + total;
-                        s.skipped = before.2 + skipped;
-                    })
-                })
+                let albums = crate::meta::album_auto::run(
+                    &state,
+                    |done, total, skipped| {
+                        update(&state, AUTO, |s| {
+                            s.done = before.0 + done;
+                            s.total = before.1 + total;
+                            s.skipped = before.2 + skipped;
+                        })
+                    },
+                    |until| {
+                        update(&state, AUTO, |s| {
+                            s.waiting = until;
+                            s.waiting_for = until.map(|_| "musicbrainz");
+                        })
+                    },
+                )
                 .await;
                 films.and(albums)
             }
@@ -217,14 +313,16 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                 })
                 .await
             }
-            SEGMENTS => crate::segments::run(&state, |done, total| {
-                update(&state, SEGMENTS, |s| {
-                    s.done = done;
-                    s.total = total;
+            SEGMENTS => {
+                crate::segments::run(&state, |done, total, current| {
+                    update(&state, SEGMENTS, |s| {
+                        s.done = done;
+                        s.total = total;
+                        s.current = current;
+                    })
                 })
-            })
-            .await
-            .map_err(|_| DB),
+                .await
+            }
             MEDIA_IMAGES => {
                 crate::media_images::run_all(&state, |done, total, failed| {
                     update(&state, MEDIA_IMAGES, |s| {
@@ -252,7 +350,7 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                 })
             })
             .await
-            .map_err(|_| DB),
+            .map_err(|e| if e.code == CANCELLED { CANCELLED } else { DB }),
             _ => write_files(&state).await,
         }
         .err();
@@ -262,10 +360,19 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
         update(&state, id, |s| {
             s.running = false;
             s.finished = Some(now());
-            s.error = error;
+            s.error = error.map(str::to_owned);
             done = s.clone();
         });
         let (action, detail) = match error {
+            Some(CANCELLED) => (
+                "task_cancelled",
+                serde_json::json!({ "task": id, "done": done.done, "total": done.total }),
+            ),
+            // Am Tageslimit hält die Runde nur an und macht nachts weiter
+            Some(crate::meta::ratings::LIMIT) => (
+                "task_paused",
+                serde_json::json!({ "task": id, "done": done.done, "total": done.total }),
+            ),
             Some(code) => (
                 "task_failed",
                 serde_json::json!({
@@ -312,6 +419,9 @@ async fn scan_all(state: &AppState) -> TaskResult {
         .map_err(|_| DB)?;
     update(state, SCAN, |s| s.total = libraries.len() as i64);
     for id in libraries {
+        if stopping(state, SCAN) {
+            return Err(CANCELLED);
+        }
         // Läuft das Einlesen dieser Bibliothek schon, zählt sie als übersprungen
         if library::begin(&state.db, id).await.map_err(|_| DB)? {
             let report = library::run(state, id).await;
@@ -334,6 +444,9 @@ async fn write_files(state: &AppState) -> TaskResult {
             .map_err(|_| DB)?;
     update(state, FILES, |s| s.total = titles.len() as i64);
     for id in titles {
+        if stopping(state, FILES) {
+            return Err(CANCELLED);
+        }
         let written = sidecar::write(state, id).await.unwrap_or(false);
         update(state, FILES, |s| {
             s.done += 1;

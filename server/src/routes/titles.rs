@@ -564,6 +564,12 @@ pub async fn prepare_thumbs(state: &AppState, progress: impl Fn(i64, i64)) -> Ap
     progress(0, total);
     let mut done = 0;
     for (id, library, local, stored, locked) in rows {
+        if crate::routes::tasks::stopping(state, crate::routes::tasks::THUMBS) {
+            return Err(ApiError::new(
+                axum::http::StatusCode::CONFLICT,
+                crate::routes::tasks::CANCELLED,
+            ));
+        }
         let local = beside_file(local, stored.as_deref(), &locked, "cover");
         if let Some(source) = image_source(state, (library, local, stored)) {
             crate::thumbs::ensure_all(state, "poster", id, &source, &crate::thumbs::POSTER_AHEAD)
@@ -573,6 +579,12 @@ pub async fn prepare_thumbs(state: &AppState, progress: impl Fn(i64, i64)) -> Ap
         progress(done, total);
     }
     for (id, library, local, stored) in albums {
+        if crate::routes::tasks::stopping(state, crate::routes::tasks::THUMBS) {
+            return Err(ApiError::new(
+                axum::http::StatusCode::CONFLICT,
+                crate::routes::tasks::CANCELLED,
+            ));
+        }
         if let Some(source) = image_source(state, (library, local, stored)) {
             crate::thumbs::ensure_all(state, "album", id, &source, &crate::thumbs::POSTER_AHEAD)
                 .await;

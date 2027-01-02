@@ -16,8 +16,8 @@ use std::time::Duration;
 
 /// Sekunden je Wert des Fingerabdrucks (4096 Samples bei 11025 Hz, zu zwei Dritteln überlappend)
 const STEP_S: f64 = 0.1238;
-/// Bis hierhin wird ein Intro gesucht: die ersten zehn Minuten, höchstens 40 % der Folge
-const INTRO_WINDOW_S: f64 = 600.0;
+/// Bis hierhin wird ein Intro gesucht: die ersten fünf Minuten, höchstens 40 % der Folge
+const INTRO_WINDOW_S: f64 = 300.0;
 /// So viel vom Ende wird nach dem Abspann durchsucht
 const CREDITS_WINDOW_S: f64 = 300.0;
 /// Erlaubte Länge eines Intros
@@ -29,7 +29,7 @@ const MAX_BITS: u32 = 8;
 /// Lücken bis zu dieser Länge (in Werten, rund 2,5 s) unterbrechen eine Übereinstimmung nicht
 const MAX_GAP: usize = 20;
 /// Höchstdauer für das Lesen einer Datei, damit eine kaputte Datei die Aufgabe nicht aufhält
-const FFMPEG_TIME: Duration = Duration::from_secs(10 * 60);
+const FFMPEG_TIME: Duration = Duration::from_secs(2 * 60);
 
 /// Ein Abschnitt in Sekunden ab Dateianfang
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -109,8 +109,11 @@ fn span(range: (usize, usize), offset: f64) -> Span {
     }
 }
 
+/// ffmpeg brauchte länger als [`FFMPEG_TIME`]
+struct TooSlow;
+
 /// Fingerabdruck des ersten Tons von `start` an, `length` Sekunden lang
-async fn fingerprint(file: &Path, start: f64, length: f64) -> Option<Vec<u32>> {
+async fn fingerprint(file: &Path, start: f64, length: f64) -> Result<Option<Vec<u32>>, TooSlow> {
     let mut command = tokio::process::Command::new("ffmpeg");
     command
         .args(["-hide_banner", "-loglevel", "error", "-nostdin"])
@@ -138,9 +141,10 @@ async fn fingerprint(file: &Path, start: f64, length: f64) -> Option<Vec<u32>> {
         .kill_on_drop(true);
     let out = tokio::time::timeout(FFMPEG_TIME, command.output())
         .await
-        .ok()?
-        .ok()
-        .filter(|o| o.status.success())?;
+        .map_err(|_| TooSlow)?;
+    let Some(out) = out.ok().filter(|o| o.status.success()) else {
+        return Ok(None);
+    };
     let values: Vec<u32> = out
         .stdout
         .as_chunks::<4>()
@@ -148,7 +152,7 @@ async fn fingerprint(file: &Path, start: f64, length: f64) -> Option<Vec<u32>> {
         .iter()
         .map(|c| u32::from_le_bytes(*c))
         .collect();
-    (!values.is_empty()).then_some(values)
+    Ok((!values.is_empty()).then_some(values))
 }
 
 /// Eine Folge mit dem, was für den Vergleich gebraucht wird
@@ -214,8 +218,13 @@ type FileRow = (
 );
 
 /// Prüft alle Dateien, die neu sind oder sich geändert haben. `progress` meldet
-/// (erledigt, gesamt) in Staffeln und Filmen.
-pub async fn run(state: &AppState, progress: impl Fn(i64, i64)) -> Result<(), sqlx::Error> {
+/// (erledigt, gesamt, gerade) in Staffeln und Filmen; schon geprüfte zählen als erledigt,
+/// damit die Anzeige dort weitermacht, wo der letzte Lauf aufhörte.
+pub async fn run(
+    state: &AppState,
+    progress: impl Fn(i64, i64, Option<String>),
+) -> Result<(), &'static str> {
+    const DB: &str = "internal";
     let rows: Vec<FileRow> = sqlx::query_as(
         "SELECT f.id, l.path, f.path, f.probe, f.mtime, e.title_id, e.season
          FROM files f JOIN libraries l ON l.id = f.library_id
@@ -224,11 +233,13 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64)) -> Result<(), sq
          ORDER BY e.title_id, e.season, e.episode, f.path",
     )
     .fetch_all(&state.db)
-    .await?;
+    .await
+    .map_err(|_| DB)?;
     let checked: std::collections::HashMap<i64, i64> =
         sqlx::query_as::<_, (i64, i64)>("SELECT file_id, mtime FROM segment_checks")
             .fetch_all(&state.db)
-            .await?
+            .await
+            .map_err(|_| DB)?
             .into_iter()
             .collect();
     // Eine Gruppe ist eine Staffel oder ein einzelner Film
@@ -240,63 +251,140 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64)) -> Result<(), sq
             _ => groups.push(vec![row]),
         }
     }
+    let all = groups.len() as i64;
     // Nur Gruppen mit neuen oder geänderten Dateien
     groups.retain(|g| g.iter().any(|r| checked.get(&r.0) != Some(&r.4)));
-    let total = groups.len() as i64;
+    let before = all - groups.len() as i64;
     for (done, group) in groups.into_iter().enumerate() {
-        progress(done as i64, total);
-        check_group(state, group).await;
+        if crate::routes::tasks::stopping(state, crate::routes::tasks::SEGMENTS) {
+            return Err(crate::routes::tasks::CANCELLED);
+        }
+        progress(before + done as i64, all, group_name(state, &group).await);
+        check_group(state, group, &checked).await;
     }
-    progress(total, total);
+    progress(all, all, None);
     Ok(())
 }
 
-async fn check_group(state: &AppState, group: Vec<FileRow>) {
+/// „CatDog, Staffel 2“ oder der Name der Filmdatei, für die Anzeige „gerade“
+async fn group_name(state: &AppState, group: &[FileRow]) -> Option<String> {
+    let first = group.first()?;
+    let Some((title, season)) = first.5.zip(first.6) else {
+        return Some(first.2.rsplit('/').next().unwrap_or(&first.2).to_owned());
+    };
+    let name: String = sqlx::query_scalar("SELECT title FROM titles WHERE id = ?")
+        .bind(title)
+        .fetch_optional(&state.db)
+        .await
+        .ok()??;
+    Some(format!("{name}, S{season:02}"))
+}
+
+/// Eine Folge, deren Ton gelesen werden soll, und was davon
+struct Job {
+    file: i64,
+    path: std::path::PathBuf,
+    duration: f64,
+    intro: bool,
+    credits: bool,
+}
+
+async fn listen(state: &AppState, job: Job) -> Episode {
+    let window = INTRO_WINDOW_S.min(job.duration * 0.4);
+    let from = job.duration - CREDITS_WINDOW_S;
+    let intro = async {
+        if job.intro {
+            fingerprint(&job.path, 0.0, window).await
+        } else {
+            Ok(None)
+        }
+    };
+    let credits = async {
+        if job.credits {
+            fingerprint(&job.path, from, CREDITS_WINDOW_S)
+                .await
+                .map(|f| f.map(|f| (f, from)))
+        } else {
+            Ok(None)
+        }
+    };
+    let (intro, credits) = tokio::join!(intro, credits);
+    // Eine Datei, an der ffmpeg hängt, steht im Protokoll; sie zählt trotzdem als geprüft
+    if matches!(intro, Err(TooSlow)) || matches!(credits, Err(TooSlow)) {
+        let path = job
+            .path
+            .strip_prefix(&state.cfg.media_dir)
+            .unwrap_or(&job.path);
+        crate::tasklog::add(
+            &state.db,
+            "file_too_slow",
+            serde_json::json!({ "path": path.to_string_lossy() }),
+        )
+        .await;
+    }
+    let (intro, credits) = (intro.ok().flatten(), credits.ok().flatten());
+    Episode {
+        file: job.file,
+        intro,
+        credits,
+        duration: job.duration,
+    }
+}
+
+/// Prüft eine Staffel oder einen Film. Den Ton liest sie nur von neuen oder geänderten
+/// Folgen und ihren direkten Nachbarn (zum Vergleich), zwei Lesevorgänge gleichzeitig.
+async fn check_group(
+    state: &AppState,
+    group: Vec<FileRow>,
+    checked: &std::collections::HashMap<i64, i64>,
+) {
     let is_show = group[0].5.is_some();
-    let mut episodes = Vec::new();
-    for (file, library, path, probe, mtime, _, _) in &group {
+    let fresh: Vec<bool> = group
+        .iter()
+        .map(|r| checked.get(&r.0) != Some(&r.4))
+        .collect();
+    let mut jobs = Vec::new();
+    for (i, (file, library, path, probe, _, _, _)) in group.iter().enumerate() {
         let info: Option<MediaInfo> = probe.as_deref().and_then(|p| serde_json::from_str(p).ok());
         let duration = info.as_ref().and_then(|i| i.duration_s).unwrap_or(0.0);
         let chapters = info.map(|i| i.chapters).unwrap_or_default();
         let (intro, credits) = from_chapters(&chapters, duration);
-        if let Some(span) = intro {
-            store(state, *file, "intro", span, "chapter").await;
-        }
-        if let Some(start) = credits {
-            store(
-                state,
-                *file,
-                "credits",
-                Span {
+        if fresh[i] {
+            if let Some(span) = intro {
+                store(state, *file, "intro", span, "chapter").await;
+            }
+            if let Some(start) = credits {
+                let span = Span {
                     start,
                     end: duration,
-                },
-                "chapter",
-            )
-            .await;
+                };
+                store(state, *file, "credits", span, "chapter").await;
+            }
         }
-        let path = state.cfg.media_dir.join(library).join(path);
+        let neighbour = (i > 0 && fresh[i - 1]) || fresh.get(i + 1) == Some(&true);
         // Filme haben keine Nachbarn zum Vergleichen
-        if is_show && duration > 2.0 * CREDITS_WINDOW_S {
-            let window = INTRO_WINDOW_S.min(duration * 0.4);
-            let from = duration - CREDITS_WINDOW_S;
-            episodes.push(Episode {
+        if is_show && duration > 2.0 * CREDITS_WINDOW_S && (fresh[i] || neighbour) {
+            jobs.push(Job {
                 file: *file,
-                intro: if intro.is_none() {
-                    fingerprint(&path, 0.0, window).await
-                } else {
-                    None
-                },
-                credits: if credits.is_none() {
-                    fingerprint(&path, from, CREDITS_WINDOW_S)
-                        .await
-                        .map(|f| (f, from))
-                } else {
-                    None
-                },
+                path: state.cfg.media_dir.join(library).join(path),
                 duration,
+                intro: intro.is_none(),
+                credits: credits.is_none(),
             });
         }
+    }
+    let mut episodes = Vec::new();
+    let mut jobs = jobs.into_iter();
+    while let Some(a) = jobs.next() {
+        match jobs.next() {
+            Some(b) => {
+                let (a, b) = tokio::join!(listen(state, a), listen(state, b));
+                episodes.extend([a, b]);
+            }
+            None => episodes.push(listen(state, a).await),
+        }
+    }
+    for (file, _, _, _, mtime, _, _) in group.iter().filter(|r| checked.get(&r.0) != Some(&r.4)) {
         let _ = sqlx::query(
             "INSERT INTO segment_checks (file_id, mtime, checked_at) VALUES (?, ?, ?)
              ON CONFLICT(file_id) DO UPDATE SET mtime = excluded.mtime, checked_at = excluded.checked_at",
@@ -476,8 +564,8 @@ mod tests {
         let (Some(a), Some(b)) = (make("a.wav", 30, 1), make("b.wav", 10, 2)) else {
             return; // ohne ffmpeg nichts zu prüfen
         };
-        let fa = fingerprint(&a, 0.0, 90.0).await.unwrap();
-        let fb = fingerprint(&b, 0.0, 70.0).await.unwrap();
+        let fa = fingerprint(&a, 0.0, 90.0).await.ok().flatten().unwrap();
+        let fb = fingerprint(&b, 0.0, 70.0).await.ok().flatten().unwrap();
         let (ra, rb) = longest_match(&fa, &fb).unwrap();
         let (sa, sb) = (span(ra, 0.0), span(rb, 0.0));
         assert!(

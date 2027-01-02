@@ -12,6 +12,7 @@ import 'account_avatar.dart' show UserAvatar;
 import 'maintenance_panels.dart' show MediaImagesCard;
 import 'user_dialog.dart';
 import 'settings_panels.dart' show say;
+import 'task_list.dart';
 import 'task_log.dart';
 
 /// Lädt beim Öffnen und zeigt bis dahin einen Kreis, bei einem Fehler dessen Text.
@@ -663,6 +664,15 @@ class _TasksPanelState extends State<TasksPanel> {
     await _load();
   }
 
+  Future<void> _cancel(String id) async {
+    try {
+      await _api.post<void>('/tasks/$id/cancel');
+    } on ApiException catch (e) {
+      if (mounted) say(context, errorText(context, e));
+    }
+    await _load();
+  }
+
   Future<bool> _sure() async {
     final l = context.l;
     return await showDialog<bool>(
@@ -698,6 +708,7 @@ class _TasksPanelState extends State<TasksPanel> {
         else if (tasks == null)
           const Center(child: CircularProgressIndicator())
         else ...[
+          TaskSummary([for (final t in tasks) taskView(context, t)]),
           _card(tasks.where((t) => !_helpers.contains(t['id'])).toList()),
           if (tasks.where((t) => _helpers.contains(t['id'])).toList()
               case final helpers when helpers.isNotEmpty) ...[
@@ -736,59 +747,26 @@ class _TasksPanelState extends State<TasksPanel> {
 
   Widget _card(List<Json> tasks) => SettingCard(children: _lines(tasks));
 
-  List<Widget> _lines(List<Json> tasks) {
-    final l = context.l;
-    final skin = context.skin;
-    return [
-      for (final (i, task) in tasks.indexed)
-        () {
-          final id = task['id'] as String;
-          final running = task['running'] == true;
-          final (done, total, skipped) = (
-            task['done'] as int? ?? 0,
-            task['total'] as int? ?? 0,
-            task['skipped'] as int? ?? 0,
-          );
-          final error = task['error'] as String?;
-          final current = task['current'] as String?;
-          final state = running
-              ? current == null
-                    ? l.taskProgress(done, total)
-                    : l.taskRenameState(done, total, current)
-              // Am Tageslimit pausiert die Aufgabe nur; nachts geht es weiter
-              : error == 'omdb_limit'
-              ? l.taskRatingsPaused(done, total)
-              : error != null
-              ? errorText(context, ApiException(error))
-              : task['finished'] == null
-              ? l.taskNever
-              : l.taskDone(done, skipped);
-          final (name, info) = taskTexts(l, id);
-          return SettingLine(
-            name,
-            state,
-            info: info,
-            last: i == tasks.length - 1,
-            control: running
-                ? SizedBox(
-                    width: 120,
-                    child: LinearProgressIndicator(
-                      value: total > 0 ? done / total : null,
-                      color: skin.fill,
-                    ),
-                  )
-                // Umbenennen und Aufräumen starten nur von ihrer eigenen Seite, nach
-                // Vorschau und Bestätigung
-                : _ownPage.contains(id)
-                ? const SizedBox.shrink()
-                : OutlinedButton(
-                    onPressed: () => _run(id),
-                    child: Text(l.taskRun),
-                  ),
-          );
-        }(),
-    ];
-  }
+  List<Widget> _lines(List<Json> tasks) => [
+    for (final (i, task) in tasks.indexed)
+      () {
+        final id = task['id'] as String;
+        final (name, info) = taskTexts(context.l, id);
+        return TaskRow(
+          name: name,
+          info: info,
+          view: taskView(context, task),
+          last: i == tasks.length - 1,
+          // Umbenennen und Aufräumen starten nur von ihrer eigenen Seite, nach
+          // Vorschau und Bestätigung
+          onRun: _ownPage.contains(id) ? null : () => _run(id),
+          onCancel: task['running'] == true && task['cancellable'] == true
+              ? () => _cancel(id)
+              : null,
+          stopping: task['stopping'] == true,
+        );
+      }(),
+  ];
 }
 
 /// Sicherung: Kopien der Datenbank im Datenordner des Servers.

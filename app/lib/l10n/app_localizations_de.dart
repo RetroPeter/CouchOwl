@@ -2915,6 +2915,83 @@ class LDe extends L {
   String get taskNever => 'Noch nicht gelaufen';
 
   @override
+  String get taskCancel => 'Abbrechen';
+
+  @override
+  String get taskStopping => 'Wird abgebrochen …';
+
+  @override
+  String logTaskCancelled(String task) {
+    return '„$task“ von Hand abgebrochen';
+  }
+
+  @override
+  String taskRunning(int done, int total) {
+    return 'Läuft: $done von $total';
+  }
+
+  @override
+  String taskCurrent(String current) {
+    return 'gerade: $current';
+  }
+
+  @override
+  String taskSkipped(int count) {
+    return '$count ausgelassen';
+  }
+
+  @override
+  String taskWaiting(String source, String time) {
+    return 'Wartet auf $source, geht um $time weiter';
+  }
+
+  @override
+  String get taskRunningBadge => 'Läuft';
+
+  @override
+  String get taskPausedBadge => 'Pausiert';
+
+  @override
+  String get taskRunAgain => 'Erneut starten';
+
+  @override
+  String tasksRunningCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count laufen',
+      one: '1 läuft',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tasksPausedCount(int count) {
+    return '$count pausiert';
+  }
+
+  @override
+  String tasksFailedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Fehler',
+      one: '1 Fehler',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String logTaskPaused(String task) {
+    return '„$task“ pausiert: Tageslimit von OMDb erreicht, geht in der nächsten Nacht weiter';
+  }
+
+  @override
+  String logFileTooSlow(String path) {
+    return 'Übersprungen, ffmpeg brauchte zu lange: $path';
+  }
+
+  @override
   String taskProgress(int done, int total) {
     return '$done von $total';
   }
@@ -3040,6 +3117,16 @@ class LDe extends L {
 
   @override
   String get err_task_running => 'Diese Aufgabe läuft schon.';
+
+  @override
+  String get err_cancelled => 'Von Hand abgebrochen.';
+
+  @override
+  String get err_not_running => 'Diese Aufgabe läuft gerade nicht.';
+
+  @override
+  String get err_not_cancellable =>
+      'Diese Aufgabe lässt sich nicht abbrechen, sie ändert Dateien und Datenbank in einem Zug.';
 
   @override
   String get err_wrong_password => 'Das aktuelle Passwort stimmt nicht.';

@@ -2901,6 +2901,77 @@ class LEn extends L {
   String get taskNever => 'Not run yet';
 
   @override
+  String get taskCancel => 'Cancel';
+
+  @override
+  String get taskStopping => 'Stopping …';
+
+  @override
+  String logTaskCancelled(String task) {
+    return '“$task” cancelled by hand';
+  }
+
+  @override
+  String taskRunning(int done, int total) {
+    return 'Running: $done of $total';
+  }
+
+  @override
+  String taskCurrent(String current) {
+    return 'now: $current';
+  }
+
+  @override
+  String taskSkipped(int count) {
+    return '$count skipped';
+  }
+
+  @override
+  String taskWaiting(String source, String time) {
+    return 'Waiting for $source, continues at $time';
+  }
+
+  @override
+  String get taskRunningBadge => 'Running';
+
+  @override
+  String get taskPausedBadge => 'Paused';
+
+  @override
+  String get taskRunAgain => 'Start again';
+
+  @override
+  String tasksRunningCount(int count) {
+    return '$count running';
+  }
+
+  @override
+  String tasksPausedCount(int count) {
+    return '$count paused';
+  }
+
+  @override
+  String tasksFailedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count errors',
+      one: '1 error',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String logTaskPaused(String task) {
+    return '“$task” paused: OMDb daily limit reached, continues next night';
+  }
+
+  @override
+  String logFileTooSlow(String path) {
+    return 'Skipped, ffmpeg took too long: $path';
+  }
+
+  @override
   String taskProgress(int done, int total) {
     return '$done of $total';
   }
@@ -3026,6 +3097,16 @@ class LEn extends L {
 
   @override
   String get err_task_running => 'This task is already running.';
+
+  @override
+  String get err_cancelled => 'Cancelled by hand.';
+
+  @override
+  String get err_not_running => 'This task is not running.';
+
+  @override
+  String get err_not_cancellable =>
+      'This task cannot be cancelled, it changes files and database in one go.';
 
   @override
   String get err_wrong_password => 'The current password is wrong.';

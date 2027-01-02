@@ -21,7 +21,7 @@
 - **CouchOwl app** (`app/`): app for Android, iPhone and iPad, written in Flutter. The same
   interface runs as the web interface of the server.
 
-> CouchOwl is at the beginning (version 0.2.5). Conversion with a graphics unit and the apps
+> CouchOwl is at the beginning (version 0.2.6). Conversion with a graphics unit and the apps
 > for Android and iOS have not been tried on a real device yet. It is not meant for everyday
 > use yet.
 
@@ -107,7 +107,8 @@
   programs, Windows/macOS leftovers, sample videos, unused images) and deletes only the kinds
   you tick, after two confirmations. Deleting runs as a task with progress; files that could
   not be deleted are listed with the reason, also in the log under *Running tasks*, which
-  records the start, end and abort of every task. Both need write access to the media folders.
+  records the start, end and abort of every task. There a ring with a percentage shows how far
+  a task is; running tasks can be cancelled and continue where they stopped next time. Both need write access to the media folders.
 - **Music from the internet:** match albums with MusicBrainz and TheAudioDB (cover from the
   Cover Art Archive, year, genre, label, track list), field by field as for films. Picard IDs
   in the tags apply at once. Automatic matching works for albums too, with its own settings per

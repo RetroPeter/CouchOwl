@@ -36,6 +36,19 @@ pub struct Entry {
     pub created_at: i64,
 }
 
+/// Je Aufgabe der letzte Eintrag über ihr Ende (fertig, abgebrochen, pausiert, von Hand beendet)
+pub async fn last_ends(db: &SqlitePool) -> sqlx::Result<Vec<Entry>> {
+    sqlx::query_as(
+        "SELECT id, action, detail, created_at FROM (
+             SELECT *, ROW_NUMBER() OVER (
+                 PARTITION BY json_extract(detail, '$.task') ORDER BY id DESC) AS n
+             FROM task_log WHERE action IN ('task_done', 'task_failed', 'task_paused', 'task_cancelled'))
+         WHERE n = 1",
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// Die neuesten Einträge, vor `before` (Nummer eines Eintrags) weiterblätternd
 pub async fn page(db: &SqlitePool, before: Option<i64>, limit: i64) -> sqlx::Result<Vec<Entry>> {
     sqlx::query_as(

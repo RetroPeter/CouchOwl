@@ -17,10 +17,10 @@ use std::time::Duration;
 pub const FIELDS: [&str; 5] = ["cover", "year", "genre", "label", "artist_info"];
 /// Pause zwischen zwei Alben, zusätzlich zur Sekunde von MusicBrainz
 const PAUSE: Duration = Duration::from_millis(200);
-/// So oft darf die Quelle am Stück abweisen, bevor der Lauf aufhört
-const BUSY_LIMIT: u32 = 5;
-/// Pause nach einer Absage, bevor das nächste Album drankommt
-const BUSY_PAUSE: Duration = Duration::from_secs(10);
+/// Wartezeiten nach Absagen von MusicBrainz am Stück, in Minuten. Die Quelle sperrt die ganze
+/// Adresse, bis im Schnitt wieder höchstens eine Anfrage je Sekunde kommt; wer früher
+/// nachfragt, verlängert die Sperre. Nach der letzten Stufe hört der Lauf auf.
+const BACKOFF_MIN: [u64; 9] = [1, 2, 4, 8, 15, 15, 15, 15, 15];
 
 /// Einstellungen einer Musik-Bibliothek; sie stehen wie die der Filme in
 /// `libraries.auto_match`
@@ -234,8 +234,13 @@ async fn one(
 
 /// Gleicht die Alben ab, die noch nie abgeglichen, nicht ausgenommen und nicht schon
 /// versucht wurden, in Musik-Bibliotheken mit eingeschaltetem Abgleich. Unsichere kommen
-/// in die Prüfliste. `progress(done, total, skipped)`.
-pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(), &'static str> {
+/// in die Prüfliste. `progress(done, total, skipped)`; `waiting(bis)` meldet, bis wann der
+/// Lauf nach einer Absage der Quelle pausiert (`None`: es geht weiter).
+pub async fn run(
+    state: &AppState,
+    progress: impl Fn(i64, i64, i64),
+    waiting: impl Fn(Option<i64>),
+) -> Result<(), &'static str> {
     const DB: &str = "internal";
     let keys = Keys::load(&state.db).await.map_err(|_| DB)?;
     let libraries: Vec<i64> = sqlx::query_scalar("SELECT id FROM libraries WHERE kind = 'music'")
@@ -270,26 +275,35 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
     .map_err(|_| DB)?;
     let total = pending.len() as i64;
     let (mut done, mut skipped) = (0, 0);
-    // Absagen von MusicBrainz am Stück; erst nach mehreren hört der Lauf auf
-    let mut busy = 0;
     progress(0, total, 0);
+    let stop = || crate::routes::tasks::stopping(state, crate::routes::tasks::AUTO);
     for local in &pending {
+        if stop() {
+            return Err(crate::routes::tasks::CANCELLED);
+        }
         let Some((_, s, keys)) = settings.iter().find(|(id, ..)| *id == local.library_id) else {
             continue;
         };
-        let result = one(state, keys, s, local).await;
-        busy = if matches!(result, Err(MetaError::RateLimited(_))) {
-            busy + 1
-        } else {
-            0
-        };
+        // Weist die Quelle ab: warten, immer länger, dann dasselbe Album noch einmal
+        let mut result = one(state, keys, s, local).await;
+        for minutes in BACKOFF_MIN {
+            if !matches!(result, Err(MetaError::RateLimited(_))) {
+                break;
+            }
+            waiting(Some(now() + 60 * minutes as i64));
+            // In kleinen Schritten warten, damit „Abbrechen“ nicht bis zu 15 Minuten braucht
+            for _ in 0..minutes * 12 {
+                if stop() {
+                    waiting(None);
+                    return Err(crate::routes::tasks::CANCELLED);
+                }
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+            waiting(None);
+            result = one(state, keys, s, local).await;
+        }
         match result {
             Ok(Outcome::Matched) => {}
-            // Ausgelastet: Album diesmal auslassen (nicht als versucht merken), länger warten
-            Err(MetaError::RateLimited(_)) if busy < BUSY_LIMIT => {
-                skipped += 1;
-                tokio::time::sleep(BUSY_PAUSE).await;
-            }
             Ok(Outcome::Review | Outcome::Left) | Err(MetaError::NotFound) => {
                 skipped += 1;
                 sqlx::query("UPDATE albums SET auto_tried = ? WHERE id = ?")

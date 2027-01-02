@@ -499,6 +499,32 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   dessen, was iOS der App noch zugesteht (`os_proc_available_memory`, mindestens 64 MB). Die
   Stufe 2048 MB gibt es nicht mehr; wer sie gespeichert hatte, landet bei 256 MB.
 
+## Seit 0.2.6
+
+- **MusicBrainz ohne Dauersperre** (`meta/musicbrainz.rs`, `meta/album_auto.rs`): 1,5 s
+  Abstand zwischen zwei Anfragen statt 1,1 s. Eine Absage (503) wiederholt der Server nicht
+  mehr sofort; die Musik-Runde wartet 1, 2, 4, 8, dann 15 Minuten und versucht dasselbe Album
+  erneut, erst nach der letzten Stufe hört sie auf. Währenddessen meldet die Aufgabe
+  `waiting` (bis wann) und `waiting_for` (Quelle). Einzelheiten holt die Runde wie bisher
+  nur für sichere Treffer.
+- **Stand der Aufgaben nach einem Neustart** (`tasks::restore`, `tasklog::last_ends`): Beim
+  Start liest der Server je Aufgabe den letzten Eintrag über ihr Ende aus dem Protokoll.
+  Pausierte Bewertungen heißen dort `task_paused`, von Hand beendete `task_cancelled`.
+- **Aufgaben abbrechen** (`POST /tasks/{name}/cancel`, `tasks::stopping`): Die Schleifen
+  fragen zwischen zwei Schritten nach und enden mit `cancelled`. Erledigtes bleibt, der
+  nächste Lauf macht dort weiter. „Ordner umbenennen“ und „Bilder in die Medienordner
+  schreiben“ lassen sich nicht abbrechen (`NO_CANCEL`), weil sie Dateien und Datenbank in
+  einem Zug ändern; das Einlesen hört erst nach der gerade laufenden Bibliothek auf.
+- **Intro-Erkennung schneller** (`segments.rs`): Das Intro wird in den ersten 5 statt 10
+  Minuten gesucht, zwei Folgen werden gleichzeitig gelesen, eine Datei, an der ffmpeg länger
+  als 2 Minuten hängt, wird übergangen und steht im Protokoll (`file_too_slow`). Den Ton liest
+  sie nur von neuen oder geänderten Folgen und deren direkten Nachbarn. Der Fortschritt zählt
+  schon geprüfte Staffeln als erledigt und nennt die aktuelle (`current`).
+- **Laufende Aufgaben mit Ring** (App, `task_list.dart`, Entwurf LA-1 bis LA-3): Ring wie beim
+  Herunterladen in fünf Zuständen (läuft, pausiert, fertig, abgebrochen, nie gelaufen),
+  darüber Schilder mit der Anzahl. Laufende und pausierte Aufgaben zeigen „Abbrechen“ und ein
+  Schild statt „Starten“. Unbekannte Aufgaben (neuerer Server) erscheinen mit ihrer Kennung.
+
 ## Seit 0.2.5
 
 - **OMDb nur noch für Bewertungen von Hand und über „Bewertungen aktualisieren“**
