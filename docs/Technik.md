@@ -513,7 +513,7 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   Felder (`Options::ignore_locks`); die Schlösser bleiben. Nur von Hand, mit Rückfrage;
   für die Korrektur nach 0.2.3 gedacht und später wieder zu entfernen.
 - **Album-Cover verkleinert** (`routes/music.rs`, `titles::prepare_thumbs`): Die Route
-  liefert mit `?w=…` eine kleine Fassung, die Aufgabe „Cover verkleinern“ legt sie vorab
+  liefert mit `?w=…` eine kleine Fassung, die Aufgabe „Plakate verkleinern“ legt sie vorab
   an. Die App entpackt jedes Bild nur in Anzeigegröße (`cacheWidth`). Vorher ließen
   hunderte Cover in voller Größe die App auf dem iPad abstürzen.
 - **Künstler zusammengefasst** (`music::artist_key`, `artistsOf` in der App): ohne
