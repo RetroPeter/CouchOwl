@@ -12,6 +12,7 @@ pub const SOURCE: &str = "fanart";
 async fn get(state: &AppState, keys: &Keys, path: &str) -> MetaResult<Value> {
     let key = keys.fanart().ok_or(MetaError::NoKey)?;
     super::json(
+        "fanart",
         state
             .http
             .get(format!("{}{path}", state.cfg.fanart_url))

@@ -26,7 +26,7 @@ async fn status_json(request: reqwest::RequestBuilder) -> Result<MetaResult<Valu
     if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
         return Err(Busy);
     }
-    Ok(super::response_json(response).await)
+    Ok(super::response_json("musicbrainz", response).await)
 }
 
 /// Wartet, bis die letzte Anfrage lange genug her ist. Die Sperre gilt für den ganzen
@@ -54,7 +54,7 @@ async fn get(state: &AppState, path: &str, query: &[(&str, &str)]) -> MetaResult
     }
     *last = Some(tokio::time::Instant::now());
     result
-        .map_err(|Busy| MetaError::RateLimited)
+        .map_err(|Busy| MetaError::RateLimited("musicbrainz"))
         .and_then(|r| r)
 }
 

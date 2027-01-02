@@ -21,7 +21,7 @@
 - **CouchOwl-App** (`app/`): App für Android, iPhone und iPad, geschrieben in Flutter. Dieselbe
   Oberfläche läuft als Weboberfläche des Servers.
 
-> CouchOwl steht am Anfang (Version 0.2.4). Die Umwandlung mit einer Grafikeinheit und die Apps
+> CouchOwl steht am Anfang (Version 0.2.5). Die Umwandlung mit einer Grafikeinheit und die Apps
 > für Android und iOS sind noch auf keinem echten Gerät erprobt. Für den Alltag ist es noch
 > nicht gedacht.
 
@@ -221,7 +221,9 @@ Unter *Einstellungen › Metadaten-Quellen* trägt der Verwalter die Schlüssel 
 
 - **TMDB:** kostenlos unter themoviedb.org › Einstellungen › API.
 - **OMDb:** kostenlos unter omdbapi.com; liefert die Bewertungen von IMDb, Rotten Tomatoes und
-  Metacritic. Der kostenlose Schlüssel reicht für 1.000 Anfragen am Tag.
+  Metacritic. Der kostenlose Schlüssel reicht für 1.000 Anfragen am Tag. Gefragt wird OMDb beim
+  Abgleich von Hand und von der Aufgabe „Bewertungen aktualisieren“, nicht beim automatischen
+  Abgleich.
 - **TheTVDB:** Ein Schlüssel gehört dort zu einem Projekt. Das fertige Image kann einen
   Schlüssel des Projekts mitbringen; ein eigener im Feld hat Vorrang. Verlangt der Schlüssel
   ein Abo, kommt die PIN aus dem eigenen TheTVDB-Konto dazu.
@@ -247,7 +249,10 @@ auf den Medienordnern (so im Beispiel). Dasselbe gilt für zwei Schalter unter
   `clearlogo.png` …) werden gelöscht. Beim Einschalten schreibt eine Aufgabe alles einmal.
 - **Bibliothek aufräumen:** zeigt Dateien, die CouchOwl nie liest (Texte, Webseiten,
   Prüfsummen, Programme, Reste von Windows und macOS, Beispiel-Videos, ungenutzte Bilder),
-  nach Art sortiert. Gelöscht wird nur, was du anhakst, nach zwei Bestätigungen. Mit `:ro` hinter dem Ordner bleiben die Angaben nur in
+  nach Art sortiert. Gelöscht wird nur, was du anhakst, nach zwei Bestätigungen. Das Löschen
+  läuft als Aufgabe mit Fortschritt; was sich nicht löschen ließ, steht mit Grund auf der Seite
+  und im Protokoll unter *Laufende Aufgaben*, das auch Start, Ende und Abbruch jeder Aufgabe
+  festhält. Mit `:ro` hinter dem Ordner bleiben die Angaben nur in
 der Datenbank.
 
 ### Umwandlung beim Abspielen

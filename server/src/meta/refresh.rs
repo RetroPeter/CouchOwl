@@ -51,8 +51,10 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
                 let _ = crate::sidecar::write(state, row.id).await;
             }
             Err(MetaError::NotFound | MetaError::NoKey) => skipped += 1,
-            Err(e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited)) => {
-                return Err(e.code());
+            Err(
+                e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited(_)),
+            ) => {
+                return Err(e.task_code());
             }
         }
         progress(done as i64 + 1, total, skipped);
@@ -77,8 +79,8 @@ async fn one(
         row.tvdb_id.as_deref(),
     )
     .await?;
-    // Ohne OMDb (Tageslimit) fehlen nur deren Bewertungen; der Rest kommt trotzdem
-    let _ = super::complete(state, keys, kind, &mut details).await;
+    // Bewertungen von OMDb holt „Bewertungen aktualisieren“; das schont deren Tageslimit
+    super::fill_logo(state, keys, kind, &mut details).await;
     let episodes = if kind == Kind::Show {
         let seasons: Vec<i64> =
             sqlx::query_scalar("SELECT DISTINCT season FROM episodes WHERE title_id = ?")

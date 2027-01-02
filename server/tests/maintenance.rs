@@ -141,7 +141,10 @@ async fn images_beside_the_files_and_cleanup() {
         .await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
     }
-    let (s, done) = call(
+    // Nur über die eigene Seite, nicht über „Starten“
+    let (s, _) = call(&ctx, "POST", "/api/v1/tasks/cleanup", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, v) = call(
         &ctx,
         "POST",
         "/api/v1/maintenance/cleanup",
@@ -149,11 +152,56 @@ async fn images_beside_the_files_and_cleanup() {
         Some(json!({"kinds": ["text", "system"], "confirm": "LÖSCHEN"})),
     )
     .await;
-    assert_eq!(s, StatusCode::OK, "{done}");
+    assert_eq!(s, StatusCode::ACCEPTED, "{v}");
+    let tasks = wait(
+        &ctx,
+        &admin,
+        |list| task(list, "cleanup")["finished"].is_number(),
+        "/api/v1/tasks",
+    )
+    .await;
+    let run = task(&tasks, "cleanup");
+    assert_eq!(
+        (&run["done"], &run["total"]),
+        (&json!(2), &json!(2)),
+        "{run}"
+    );
+    let (_, done) = call(
+        &ctx,
+        "GET",
+        "/api/v1/maintenance/cleanup/result",
+        Some(&admin),
+        None,
+    )
+    .await;
     assert_eq!(
         (&done["deleted"], &done["failed_count"]),
         (&json!(2), &json!(0))
     );
+    // Im Protokoll: Start und Ende mit Zahlen, neueste zuerst (andere Aufgaben laufen mit)
+    let (_, log) = call(&ctx, "GET", "/api/v1/tasks/log", Some(&admin), None).await;
+    let mine: Vec<&Value> = log
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["detail"]["task"] == "cleanup")
+        .collect();
+    assert_eq!(mine[0]["action"], "task_done", "{log}");
+    assert_eq!(
+        mine[0]["detail"],
+        json!({"task": "cleanup", "done": 2, "total": 2, "skipped": 0})
+    );
+    assert_eq!(mine[1]["action"], "task_started");
+    let (_, older) = call(
+        &ctx,
+        "GET",
+        &format!("/api/v1/tasks/log?before={}&limit=1", log[0]["id"]),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(older.as_array().unwrap().len(), 1);
+    assert_eq!(older[0]["id"], log[1]["id"]);
     assert!(!root.join(film).join("Info.txt").exists());
     assert!(
         root.join(film).join("banner.jpg").exists(),
@@ -254,6 +302,8 @@ async fn images_beside_the_files_and_cleanup() {
     for (method, uri) in [
         ("GET", "/api/v1/maintenance/cleanup"),
         ("POST", "/api/v1/maintenance/cleanup"),
+        ("GET", "/api/v1/maintenance/cleanup/result"),
+        ("GET", "/api/v1/tasks/log"),
         ("GET", "/api/v1/settings/media-images"),
         ("PUT", "/api/v1/settings/media-images"),
         ("GET", "/api/v1/settings/media-images/preview"),

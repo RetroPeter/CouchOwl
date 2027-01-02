@@ -944,9 +944,6 @@ class LEn extends L {
   String get autoTvdbHint => 'For shows, when TMDB finds nothing certain';
 
   @override
-  String get autoOmdbHint => 'Ratings only (IMDb, Rotten Tomatoes)';
-
-  @override
   String get autoSectionSafety => 'Safety';
 
   @override
@@ -1830,11 +1827,28 @@ class LEn extends L {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count files could not be deleted (read-only folder):',
-      one: '1 file could not be deleted (read-only folder):',
+      other: '$count files could not be deleted:',
+      one: '1 file could not be deleted:',
     );
     return '$_temp0';
   }
+
+  @override
+  String cleanupRunning(int done, int total) {
+    return 'Deleting … $done of $total files';
+  }
+
+  @override
+  String get cleanupReasonPermission => 'no permission';
+
+  @override
+  String get cleanupReasonReadOnly => 'folder mounted read-only';
+
+  @override
+  String get cleanupReasonGone => 'already gone';
+
+  @override
+  String get cleanupReasonOther => 'other error';
 
   @override
   String get cleanupNothing => 'Nothing found, the library is tidy.';
@@ -2929,6 +2943,30 @@ class LEn extends L {
       'One-off corrections; they disappear again in a later version.';
 
   @override
+  String get logTitle => 'Log';
+
+  @override
+  String get logEmpty => 'No entries yet.';
+
+  @override
+  String get logMore => 'Load older';
+
+  @override
+  String logTaskStarted(String task) {
+    return '“$task” started';
+  }
+
+  @override
+  String logTaskFailed(String task, String reason) {
+    return '“$task” stopped: $reason';
+  }
+
+  @override
+  String logFileNotDeleted(String path, String reason) {
+    return 'Not deleted: $path · $reason';
+  }
+
+  @override
   String get taskRefresh => 'Reload everything';
 
   @override
@@ -2944,17 +2982,6 @@ class LEn extends L {
 
   @override
   String get taskRefreshStart => 'Reload';
-
-  @override
-  String taskNoRatings(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Ratings are missing for $count titles, OMDb did not answer',
-      one: 'Ratings are missing for 1 title, OMDb did not answer',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get backupIntro =>
@@ -2978,7 +3005,12 @@ class LEn extends L {
 
   @override
   String get err_rate_limited =>
-      'The source accepts no more requests right now: limit reached (1,000 a day at OMDb). Try again later.';
+      'The source accepts no more requests right now: limit reached. Try again later.';
+
+  @override
+  String err_rate_limited_at(String source) {
+    return '$source accepts no more requests right now: limit reached. Try again later.';
+  }
 
   @override
   String get err_source_unreachable => 'The source does not respond.';
@@ -3834,6 +3866,13 @@ class LEn extends L {
   @override
   String get taskRenameInfo =>
       'Runs when you start or undo a run under \"Rename folders\". It can only be started there, after preview and confirmation.';
+
+  @override
+  String get taskCleanup => 'Clean up library';
+
+  @override
+  String get taskCleanupInfo =>
+      'Deletes the files you ticked on the “Clean up library” page. Starts only there.';
 
   @override
   String taskRenameState(int done, int total, String current) {

@@ -22,7 +22,7 @@ async fn get(state: &AppState, keys: &Keys, query: &[(&str, String)]) -> MetaRes
     if answer.get("Response").and_then(Value::as_str) == Some("False") {
         let error = text(&answer, "Error").unwrap_or_default().to_lowercase();
         return Err(if error.contains("limit") {
-            MetaError::RateLimited
+            MetaError::RateLimited("omdb")
         } else if error.contains("api key") {
             MetaError::InvalidKey
         } else {
@@ -32,7 +32,7 @@ async fn get(state: &AppState, keys: &Keys, query: &[(&str, String)]) -> MetaRes
     match status {
         200..=299 => Ok(answer),
         401 | 403 => Err(MetaError::InvalidKey),
-        429 => Err(MetaError::RateLimited),
+        429 => Err(MetaError::RateLimited("omdb")),
         _ => Err(MetaError::Unreachable),
     }
 }

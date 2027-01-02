@@ -950,9 +950,6 @@ class LDe extends L {
   String get autoTvdbHint => 'Für Serien, wenn TMDB nichts Sicheres findet';
 
   @override
-  String get autoOmdbHint => 'Nur Bewertungen (IMDb, Rotten Tomatoes)';
-
-  @override
   String get autoSectionSafety => 'Sicherheit';
 
   @override
@@ -1839,11 +1836,28 @@ class LDe extends L {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Dateien ließen sich nicht löschen (Ordner nur lesbar):',
-      one: '1 Datei ließ sich nicht löschen (Ordner nur lesbar):',
+      other: '$count Dateien ließen sich nicht löschen:',
+      one: '1 Datei ließ sich nicht löschen:',
     );
     return '$_temp0';
   }
+
+  @override
+  String cleanupRunning(int done, int total) {
+    return 'Lösche … $done von $total Dateien';
+  }
+
+  @override
+  String get cleanupReasonPermission => 'keine Berechtigung';
+
+  @override
+  String get cleanupReasonReadOnly => 'Ordner nur lesbar eingehängt';
+
+  @override
+  String get cleanupReasonGone => 'schon nicht mehr da';
+
+  @override
+  String get cleanupReasonOther => 'anderer Fehler';
 
   @override
   String get cleanupNothing =>
@@ -2943,6 +2957,30 @@ class LDe extends L {
       'Einmalige Korrekturen; sie verschwinden in einer späteren Version wieder.';
 
   @override
+  String get logTitle => 'Protokoll';
+
+  @override
+  String get logEmpty => 'Noch keine Einträge.';
+
+  @override
+  String get logMore => 'Ältere laden';
+
+  @override
+  String logTaskStarted(String task) {
+    return '„$task“ gestartet';
+  }
+
+  @override
+  String logTaskFailed(String task, String reason) {
+    return '„$task“ abgebrochen: $reason';
+  }
+
+  @override
+  String logFileNotDeleted(String path, String reason) {
+    return 'Nicht gelöscht: $path · $reason';
+  }
+
+  @override
   String get taskRefresh => 'Alles neu laden';
 
   @override
@@ -2958,18 +2996,6 @@ class LDe extends L {
 
   @override
   String get taskRefreshStart => 'Neu laden';
-
-  @override
-  String taskNoRatings(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Bei $count Titeln fehlen die Bewertungen, OMDb hat nicht geantwortet',
-      one: 'Bei 1 Titel fehlen die Bewertungen, OMDb hat nicht geantwortet',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get backupIntro =>
@@ -2993,7 +3019,12 @@ class LDe extends L {
 
   @override
   String get err_rate_limited =>
-      'Die Quelle nimmt gerade keine Anfragen mehr an: Limit erreicht (bei OMDb 1.000 am Tag). Später noch einmal.';
+      'Die Quelle nimmt gerade keine Anfragen mehr an: Limit erreicht. Später noch einmal.';
+
+  @override
+  String err_rate_limited_at(String source) {
+    return '$source nimmt gerade keine Anfragen mehr an: Limit erreicht. Später noch einmal.';
+  }
 
   @override
   String get err_source_unreachable => 'Die Quelle antwortet nicht.';
@@ -3788,6 +3819,13 @@ class LDe extends L {
   @override
   String get taskRenameInfo =>
       'Läuft, wenn du unter „Ordner umbenennen“ einen Lauf startest oder zurücknimmst. Starten lässt sie sich nur dort, nach Vorschau und Bestätigung.';
+
+  @override
+  String get taskCleanup => 'Bibliothek aufräumen';
+
+  @override
+  String get taskCleanupInfo =>
+      'Löscht die Dateien, die du auf der Seite „Bibliothek aufräumen“ angehakt hast. Startet nur dort.';
 
   @override
   String taskRenameState(int done, int total, String current) {

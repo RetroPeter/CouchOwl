@@ -76,6 +76,7 @@ pub async fn apply(
     options: &Options,
 ) -> ApiResult<()> {
     let db = &state.db;
+    let sync = crate::media_images::enabled(db).await;
     let cur: Current = sqlx::query_as(
         "SELECT title, original_title, year, plot, tagline, age, runtime_min, premiered,
                 genres, studios, trailer, ratings, locked, poster, poster_dl, backdrop, backdrop_dl,
@@ -339,20 +340,38 @@ pub async fn apply(
         .await?;
     }
     // Ein Bild im Ordner hat beim Anzeigen Vorrang, außer das Feld ist gesperrt (wie nach
-    // „Bilder auswählen“). Von Hand übernommen soll das neue Bild zu sehen sein.
-    let chosen: Vec<&str> = [
-        ("cover", cur.poster.is_some(), cur.poster_dl != poster_dl),
+    // „Bilder auswählen“). Von Hand übernommen soll das neue Bild zu sehen sein. Ist das
+    // Ordnerbild nur die eigene Kopie der Bilder-Ablage, gilt es als vergessen: Das neue
+    // Bild gewinnt ohne Schloss, die Ablage schreibt es danach an seine Stelle.
+    let mut chosen = Vec::new();
+    for (field, column, local, old, new) in [
+        ("cover", "poster", &cur.poster, &cur.poster_dl, &poster_dl),
         (
             "backdrop",
-            cur.backdrop.is_some(),
-            cur.backdrop_dl != backdrop_dl,
+            "backdrop",
+            &cur.backdrop,
+            &cur.backdrop_dl,
+            &backdrop_dl,
         ),
-        ("logo", cur.logo.is_some(), cur.logo_dl != logo_dl),
-    ]
-    .into_iter()
-    .filter(|&(_, local, changed)| !options.only_empty && local && changed)
-    .map(|(field, ..)| field)
-    .collect();
+        ("logo", "logo", &cur.logo, &cur.logo_dl, &logo_dl),
+    ] {
+        let changed = old != new;
+        let Some(local) = local.as_deref().filter(|_| !options.only_empty && changed) else {
+            continue;
+        };
+        // Ohne neues Bild bliebe sonst gar keins: Die eigene Kopie bleibt dann stehen
+        if sync && new.is_some() && crate::media_images::own_copy(local, column) {
+            // Spaltenname aus der Liste oben, nie aus einer Anfrage
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE titles SET {column} = NULL WHERE id = ?"
+            )))
+            .bind(title_id)
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            chosen.push(field);
+        }
+    }
     if !chosen.is_empty() {
         sqlx::query(
             "UPDATE titles SET locked = (SELECT json_group_array(value) FROM (

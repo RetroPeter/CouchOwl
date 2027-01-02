@@ -4,7 +4,6 @@ import '../core/media.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
 import '../widgets/api_image.dart';
-import 'match_page.dart' show sourceName;
 import 'pictures_page.dart';
 import 'rating_text.dart';
 

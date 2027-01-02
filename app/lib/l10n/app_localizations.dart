@@ -1738,12 +1738,6 @@ abstract class L {
   /// **'Für Serien, wenn TMDB nichts Sicheres findet'**
   String get autoTvdbHint;
 
-  /// No description provided for @autoOmdbHint.
-  ///
-  /// In de, this message translates to:
-  /// **'Nur Bewertungen (IMDb, Rotten Tomatoes)'**
-  String get autoOmdbHint;
-
   /// No description provided for @autoSectionSafety.
   ///
   /// In de, this message translates to:
@@ -3157,8 +3151,38 @@ abstract class L {
   /// No description provided for @cleanupFailed.
   ///
   /// In de, this message translates to:
-  /// **'{count, plural, =1{1 Datei ließ sich nicht löschen (Ordner nur lesbar):} other{{count} Dateien ließen sich nicht löschen (Ordner nur lesbar):}}'**
+  /// **'{count, plural, =1{1 Datei ließ sich nicht löschen:} other{{count} Dateien ließen sich nicht löschen:}}'**
   String cleanupFailed(int count);
+
+  /// No description provided for @cleanupRunning.
+  ///
+  /// In de, this message translates to:
+  /// **'Lösche … {done} von {total} Dateien'**
+  String cleanupRunning(int done, int total);
+
+  /// No description provided for @cleanupReasonPermission.
+  ///
+  /// In de, this message translates to:
+  /// **'keine Berechtigung'**
+  String get cleanupReasonPermission;
+
+  /// No description provided for @cleanupReasonReadOnly.
+  ///
+  /// In de, this message translates to:
+  /// **'Ordner nur lesbar eingehängt'**
+  String get cleanupReasonReadOnly;
+
+  /// No description provided for @cleanupReasonGone.
+  ///
+  /// In de, this message translates to:
+  /// **'schon nicht mehr da'**
+  String get cleanupReasonGone;
+
+  /// No description provided for @cleanupReasonOther.
+  ///
+  /// In de, this message translates to:
+  /// **'anderer Fehler'**
+  String get cleanupReasonOther;
 
   /// No description provided for @cleanupNothing.
   ///
@@ -4966,6 +4990,42 @@ abstract class L {
   /// **'Einmalige Korrekturen; sie verschwinden in einer späteren Version wieder.'**
   String get tasksHelpersIntro;
 
+  /// No description provided for @logTitle.
+  ///
+  /// In de, this message translates to:
+  /// **'Protokoll'**
+  String get logTitle;
+
+  /// No description provided for @logEmpty.
+  ///
+  /// In de, this message translates to:
+  /// **'Noch keine Einträge.'**
+  String get logEmpty;
+
+  /// No description provided for @logMore.
+  ///
+  /// In de, this message translates to:
+  /// **'Ältere laden'**
+  String get logMore;
+
+  /// No description provided for @logTaskStarted.
+  ///
+  /// In de, this message translates to:
+  /// **'„{task}“ gestartet'**
+  String logTaskStarted(String task);
+
+  /// No description provided for @logTaskFailed.
+  ///
+  /// In de, this message translates to:
+  /// **'„{task}“ abgebrochen: {reason}'**
+  String logTaskFailed(String task, String reason);
+
+  /// No description provided for @logFileNotDeleted.
+  ///
+  /// In de, this message translates to:
+  /// **'Nicht gelöscht: {path} · {reason}'**
+  String logFileNotDeleted(String path, String reason);
+
   /// No description provided for @taskRefresh.
   ///
   /// In de, this message translates to:
@@ -4995,12 +5055,6 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Neu laden'**
   String get taskRefreshStart;
-
-  /// No description provided for @taskNoRatings.
-  ///
-  /// In de, this message translates to:
-  /// **'{count, plural, =1{Bei 1 Titel fehlen die Bewertungen, OMDb hat nicht geantwortet} other{Bei {count} Titeln fehlen die Bewertungen, OMDb hat nicht geantwortet}}'**
-  String taskNoRatings(int count);
 
   /// No description provided for @backupIntro.
   ///
@@ -5041,8 +5095,14 @@ abstract class L {
   /// No description provided for @err_rate_limited.
   ///
   /// In de, this message translates to:
-  /// **'Die Quelle nimmt gerade keine Anfragen mehr an: Limit erreicht (bei OMDb 1.000 am Tag). Später noch einmal.'**
+  /// **'Die Quelle nimmt gerade keine Anfragen mehr an: Limit erreicht. Später noch einmal.'**
   String get err_rate_limited;
+
+  /// No description provided for @err_rate_limited_at.
+  ///
+  /// In de, this message translates to:
+  /// **'{source} nimmt gerade keine Anfragen mehr an: Limit erreicht. Später noch einmal.'**
+  String err_rate_limited_at(String source);
 
   /// No description provided for @err_source_unreachable.
   ///
@@ -5997,6 +6057,18 @@ abstract class L {
   /// In de, this message translates to:
   /// **'Läuft, wenn du unter „Ordner umbenennen“ einen Lauf startest oder zurücknimmst. Starten lässt sie sich nur dort, nach Vorschau und Bestätigung.'**
   String get taskRenameInfo;
+
+  /// No description provided for @taskCleanup.
+  ///
+  /// In de, this message translates to:
+  /// **'Bibliothek aufräumen'**
+  String get taskCleanup;
+
+  /// No description provided for @taskCleanupInfo.
+  ///
+  /// In de, this message translates to:
+  /// **'Löscht die Dateien, die du auf der Seite „Bibliothek aufräumen“ angehakt hast. Startet nur dort.'**
+  String get taskCleanupInfo;
 
   /// No description provided for @taskRenameState.
   ///

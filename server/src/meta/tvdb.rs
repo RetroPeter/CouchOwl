@@ -28,6 +28,7 @@ async fn token(state: &AppState, keys: &Keys, fresh: bool) -> MetaResult<String>
         body["pin"] = pin.into();
     }
     let answer = json(
+        "tvdb",
         state
             .http
             .post(format!("{}/login", state.cfg.tvdb_url))
@@ -53,6 +54,7 @@ async fn get(
     loop {
         let token = token(state, keys, fresh).await?;
         let answer = json(
+            "tvdb",
             state
                 .http
                 .get(format!("{}{path}", state.cfg.tvdb_url))

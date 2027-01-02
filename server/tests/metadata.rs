@@ -2040,18 +2040,13 @@ async fn loose_search_name_before_title_and_ratings_round() {
     // Strich. Belmondo spielt mit, Hans Wurst nicht: Der bleibt ein Vorschlag.
     let done = wait_task(&ctx, &admin, "auto_match").await;
     assert_eq!(
-        (
-            &done["error"],
-            &done["done"],
-            &done["skipped"],
-            &done["no_ratings"]
-        ),
-        (&Value::Null, &json!(3), &json!(1), &json!(1)),
+        (&done["error"], &done["done"], &done["skipped"]),
+        (&Value::Null, &json!(3), &json!(1)),
         "{done}"
     );
     let (_, t) = call(&ctx, "GET", &uri, Some(&admin), None).await;
     assert_eq!(t["plot"], "Kevin bleibt allein zurück.", "{t}");
-    assert_eq!(t["ratings"], json!({"tmdb": 7.4}), "OMDb am Limit: {t}");
+    assert_eq!(t["ratings"], json!({"tmdb": 7.4}), "ohne OMDb: {t}");
     let profi = title_id(&ctx, &admin, "Jean Paul Belmondo - Der Profi").await;
     let (_, t) = call(
         &ctx,
@@ -2262,4 +2257,76 @@ async fn confirmed_matches_and_the_helper_overwrite_and_show_new_pictures() {
     assert_eq!(title, "Matrix");
     assert!(poster_dl.is_some());
     assert!(locked.contains("cover"), "{locked}");
+}
+
+#[tokio::test]
+async fn own_copies_of_the_image_store_give_way_without_a_lock() {
+    let seen = Seen::default();
+    let base = sources(seen.clone()).await;
+    let dir = tempfile::tempdir().unwrap();
+    let media = dir.path().join("media");
+    // Die Kopie, die „Bilder in den Medienordnern speichern“ selbst geschrieben hätte
+    let folder = "Filme/Kevin allein zuhaus (1990)";
+    put(&media, &format!("{folder}/Kevin.mkv"), VIDEO);
+    // Anders als das Bild der Quelle (gleiches PNG, angehängte Bytes stören es nicht)
+    let old = [png(), b"alt".to_vec()].concat();
+    std::fs::write(media.join(folder).join("poster.jpg"), &old).unwrap();
+    let ctx = ctx_with(dir, &base).await;
+    let admin = admin_token(&ctx).await;
+    library(&ctx, &admin, "Filme", "movies").await;
+    idle(&ctx, &admin, "auto_match").await;
+    keys(&ctx, &admin, json!({"tmdb_key": "tmdb-ok"})).await;
+    let (s, _) = call(
+        &ctx,
+        "PUT",
+        "/api/v1/settings/media-images",
+        Some(&admin),
+        Some(json!({"enabled": true})),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    idle(&ctx, &admin, "media_images").await;
+    let kevin = title_id(&ctx, &admin, "Kevin allein zuhaus").await;
+    sqlx::query("UPDATE titles SET matched_at = NULL WHERE id = ?")
+        .bind(kevin)
+        .execute(&ctx.state.db)
+        .await
+        .unwrap();
+    let best = json!({"source": "tmdb", "id": "603", "title": "Matrix",
+        "year": 1999, "image": null, "score": 80});
+    sqlx::query(
+        "INSERT INTO auto_review (title_id, reason, best, created_at) VALUES (?, 'close', ?, 0)",
+    )
+    .bind(kevin)
+    .bind(best.to_string())
+    .execute(&ctx.state.db)
+    .await
+    .unwrap();
+    let (s, v) = call(
+        &ctx,
+        "POST",
+        &format!("/api/v1/auto-match/review/{kevin}/accept"),
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT, "{v}");
+    let (poster, poster_dl, locked): (Option<String>, Option<String>, String) =
+        sqlx::query_as("SELECT poster, poster_dl, locked FROM titles WHERE id = ?")
+            .bind(kevin)
+            .fetch_one(&ctx.state.db)
+            .await
+            .unwrap();
+    // Kein Schloss; die Ablage hat das neue Bild an die Stelle der alten Kopie geschrieben
+    assert!(!locked.contains("cover"), "{locked}");
+    // Pfad ab dem Ordner der Bibliothek; die Endung folgt dem geladenen Bild
+    let shown = poster.unwrap();
+    assert!(
+        shown.starts_with("Kevin allein zuhaus (1990)/poster."),
+        "{shown}"
+    );
+    let stored = couchowl::meta::images::dir(&ctx.state).join(poster_dl.unwrap());
+    let written = std::fs::read(media.join("Filme").join(&shown)).unwrap();
+    assert_eq!(written, std::fs::read(stored).unwrap());
+    assert_ne!(written, old);
 }

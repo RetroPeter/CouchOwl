@@ -12,6 +12,7 @@ import 'account_avatar.dart' show UserAvatar;
 import 'maintenance_panels.dart' show MediaImagesCard;
 import 'user_dialog.dart';
 import 'settings_panels.dart' show say;
+import 'task_log.dart';
 
 /// Lädt beim Öffnen und zeigt bis dahin einen Kreis, bei einem Fehler dessen Text.
 class _Loaded<T> extends StatelessWidget {
@@ -715,6 +716,13 @@ class _TasksPanelState extends State<TasksPanel> {
               ],
             ),
           ],
+          const SizedBox(height: 16),
+          // Startet oder endet eine Aufgabe, lädt das Protokoll neu
+          TaskLog(
+            stamp: [
+              for (final t in tasks) '${t['started']}/${t['finished']}',
+            ].join(','),
+          ),
         ],
       ],
     );
@@ -722,6 +730,9 @@ class _TasksPanelState extends State<TasksPanel> {
 
   /// Aufgaben, die nur eine Zeit lang bleiben; sie stehen unten unter „Helfer“
   static const _helpers = {'refresh'};
+
+  /// Aufgaben ohne „Starten“: Sie laufen nur über ihre eigene Seite
+  static const _ownPage = {'rename', 'cleanup'};
 
   Widget _card(List<Json> tasks) => SettingCard(children: _lines(tasks));
 
@@ -739,7 +750,6 @@ class _TasksPanelState extends State<TasksPanel> {
             task['skipped'] as int? ?? 0,
           );
           final error = task['error'] as String?;
-          final noRatings = task['no_ratings'] as int? ?? 0;
           final current = task['current'] as String?;
           final state = running
               ? current == null
@@ -752,22 +762,8 @@ class _TasksPanelState extends State<TasksPanel> {
               ? errorText(context, ApiException(error))
               : task['finished'] == null
               ? l.taskNever
-              : [
-                  l.taskDone(done, skipped),
-                  if (noRatings > 0) l.taskNoRatings(noRatings),
-                ].join('. ');
-          final (name, info) = switch (id) {
-            'scan' => (l.taskScan, l.taskScanInfo),
-            'segments' => (l.taskSegments, l.taskSegmentsInfo),
-            'thumbs' => (l.taskThumbs, l.taskThumbsInfo),
-            'auto_match' => (l.taskAutoMatch, l.taskAutoMatchInfo),
-            'ratings' => (l.taskRatings, l.taskRatingsInfo),
-            'years' => (l.taskYears, l.taskYearsInfo),
-            'refresh' => (l.taskRefresh, l.taskRefreshInfo),
-            'rename' => (l.taskRename, l.taskRenameInfo),
-            'media_images' => (l.taskMediaImages, l.taskMediaImagesInfo),
-            _ => (l.taskFiles, l.taskFilesInfo),
-          };
+              : l.taskDone(done, skipped);
+          final (name, info) = taskTexts(l, id);
           return SettingLine(
             name,
             state,
@@ -781,9 +777,9 @@ class _TasksPanelState extends State<TasksPanel> {
                       color: skin.fill,
                     ),
                   )
-                // Das Umbenennen startet nur von seiner eigenen Seite, nach
+                // Umbenennen und Aufräumen starten nur von ihrer eigenen Seite, nach
                 // Vorschau und Bestätigung
-                : id == 'rename'
+                : _ownPage.contains(id)
                 ? const SizedBox.shrink()
                 : OutlinedButton(
                     onPressed: () => _run(id),

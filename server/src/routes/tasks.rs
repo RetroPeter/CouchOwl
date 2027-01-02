@@ -5,7 +5,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
 use crate::{library, now, sidecar};
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use serde::Serialize;
 
@@ -32,7 +32,11 @@ pub const REFRESH: &str = "refresh";
 /// Ordner und Dateien umbenennen oder einen Lauf zurücknehmen (`rename`); startet nur über
 /// die eigene Seite, nach Vorschau und Bestätigung
 pub const RENAME: &str = "rename";
-const ALL: [&str; 10] = [
+/// Gewählte Dateiarten löschen (`cleanup`); startet nur über die Seite „Bibliothek aufräumen“
+pub const CLEANUP: &str = "cleanup";
+/// Laufen nur über ihre eigene Seite, nie über „Starten“
+const OWN_PAGE: [&str; 2] = [RENAME, CLEANUP];
+const ALL: [&str; 11] = [
     SCAN,
     AUTO,
     RATINGS,
@@ -42,6 +46,7 @@ const ALL: [&str; 10] = [
     THUMBS,
     MEDIA_IMAGES,
     RENAME,
+    CLEANUP,
     REFRESH,
 ];
 
@@ -54,8 +59,6 @@ pub struct TaskStatus {
     pub total: i64,
     /// Was nicht ging, z. B. Titel ohne Treffer oder nicht beschreibbare Ordner
     pub skipped: i64,
-    /// Beim Abgleich: übernommene Titel, denen OMDb keine Bewertungen geliefert hat
-    pub no_ratings: i64,
     /// Beim Umbenennen: der Titel, der gerade dran ist
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current: Option<String>,
@@ -94,7 +97,7 @@ pub async fn run(
 ) -> ApiResult<StatusCode> {
     let id = *ALL
         .iter()
-        .find(|id| **id == name && **id != RENAME)
+        .find(|id| **id == name && !OWN_PAGE.contains(id))
         .ok_or(ApiError::not_found("not_found"))?;
     // Von Hand gestartet, prüft der Abgleich auch die Titel der Prüfliste neu (z. B. nach
     // einem neuen Schlüssel oder anderen Einstellungen)
@@ -145,15 +148,15 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
     }
     let state = state.clone();
     tokio::spawn(async move {
+        crate::tasklog::add(&state.db, "task_started", serde_json::json!({ "task": id })).await;
         let error = match id {
             SCAN => scan_all(&state).await,
             AUTO => {
-                let films = crate::meta::auto::run(&state, |done, total, skipped, no_ratings| {
+                let films = crate::meta::auto::run(&state, |done, total, skipped| {
                     update(&state, AUTO, |s| {
                         s.done = done;
                         s.total = total;
                         s.skipped = skipped;
-                        s.no_ratings = no_ratings;
                     })
                 })
                 .await;
@@ -232,6 +235,16 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
                 })
                 .await
             }
+            CLEANUP => {
+                crate::cleanup::run(&state, |done, total, failed| {
+                    update(&state, CLEANUP, |s| {
+                        s.done = done;
+                        s.total = total;
+                        s.skipped = failed;
+                    })
+                })
+                .await
+            }
             THUMBS => crate::routes::titles::prepare_thumbs(&state, |done, total| {
                 update(&state, THUMBS, |s| {
                     s.done = done;
@@ -245,13 +258,48 @@ pub fn start(state: &AppState, id: &'static str) -> bool {
         .err();
         // Was die Aufgabe belegt hatte, geht ans System zurück
         crate::memory::trim();
+        let mut done = TaskStatus::default();
         update(&state, id, |s| {
             s.running = false;
             s.finished = Some(now());
             s.error = error;
+            done = s.clone();
         });
+        let (action, detail) = match error {
+            Some(code) => (
+                "task_failed",
+                serde_json::json!({
+                    "task": id, "error": code, "done": done.done, "total": done.total,
+                }),
+            ),
+            None => (
+                "task_done",
+                serde_json::json!({
+                    "task": id, "done": done.done, "total": done.total, "skipped": done.skipped,
+                }),
+            ),
+        };
+        crate::tasklog::add(&state.db, action, detail).await;
     });
     true
+}
+
+/// Das Protokoll, neueste zuerst; `before` blättert weiter
+pub async fn log(
+    State(state): State<AppState>,
+    _: Admin,
+    Query(q): Query<LogQuery>,
+) -> ApiResult<Json<Vec<crate::tasklog::Entry>>> {
+    let limit = q.limit.unwrap_or(100).clamp(1, 500);
+    Ok(Json(
+        crate::tasklog::page(&state.db, q.before, limit).await?,
+    ))
+}
+
+#[derive(serde::Deserialize)]
+pub struct LogQuery {
+    before: Option<i64>,
+    limit: Option<i64>,
 }
 
 type TaskResult = Result<(), &'static str>;

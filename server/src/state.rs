@@ -34,6 +34,8 @@ pub struct AppState {
     pub audiodb_gate: Arc<tokio::sync::Mutex<Option<tokio::time::Instant>>>,
     /// „Ordner und Dateien umbenennen“: Vorschau und was als Nächstes läuft
     pub rename: Arc<Mutex<crate::rename::Shared>>,
+    /// „Bibliothek aufräumen“: die gewählten Arten und das letzte Ergebnis
+    pub cleanup: Arc<Mutex<crate::cleanup::Job>>,
 }
 
 pub struct Scanning {
@@ -114,6 +116,7 @@ impl AppState {
             musicbrainz_gate: Arc::default(),
             audiodb_gate: Arc::default(),
             rename: Arc::default(),
+            cleanup: Arc::default(),
         })
     }
 }

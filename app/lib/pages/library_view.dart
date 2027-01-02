@@ -16,6 +16,9 @@ typedef GridSpec = ({
   double mainGap,
 });
 
+/// Platz rechts neben einem Raster für die Buchstabenleiste
+double letterGutter({required bool phone}) => phone ? 14 : 40;
+
 /// Raster der Bibliothek: auf dem Handy drei Spalten, sonst so viele, wie mit höchstens
 /// 190 breiten Plakaten passen. Raster und Sprung zu einem Buchstaben rechnen damit gleich.
 GridSpec libraryGrid(double width, {required bool phone}) {

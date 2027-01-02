@@ -5,7 +5,6 @@ import '../core/models.dart';
 import '../core/scope.dart';
 import '../core/texts.dart';
 import '../theme/skin.dart';
-import 'match_page.dart' show sourceName;
 import 'match_parts.dart';
 
 /// Öffnet den Abgleich eines Albums. `true`: Es wurde etwas übernommen.

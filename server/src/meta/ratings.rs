@@ -61,7 +61,7 @@ async fn fetch(
         match omdb::details(state, keys, &id).await {
             Ok(found) => ratings.extend(found.ratings),
             Err(e) if missing(&e) => {}
-            Err(MetaError::RateLimited) => return Err(LIMIT),
+            Err(MetaError::RateLimited(_)) => return Err(LIMIT),
             Err(e) => return Err(e.code()),
         }
     }

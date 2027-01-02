@@ -56,8 +56,6 @@ pub struct Settings {
     pub search: bool,
     pub tmdb: bool,
     pub tvdb: bool,
-    /// Nur Bewertungen
-    pub omdb: bool,
     /// Darunter wird nichts übernommen
     pub min_score: i64,
     /// Prozentpunkte Vorsprung vor dem zweiten Treffer
@@ -73,7 +71,6 @@ impl Default for Settings {
             search: true,
             tmdb: true,
             tvdb: true,
-            omdb: true,
             min_score: 80,
             lead: 15,
             fields: FIELD_KEYS
@@ -144,7 +141,6 @@ impl Settings {
         keys.off = super::Off {
             tmdb: !self.tmdb,
             tvdb: !self.tvdb,
-            omdb: !self.omdb,
         };
         keys
     }
@@ -485,10 +481,7 @@ struct Row {
 
 /// Was ein Titel beim Lauf ergab
 enum Outcome {
-    /// `no_ratings`: OMDb hat die Bewertungen nicht geliefert (etwa Tageslimit)
-    Matched {
-        no_ratings: bool,
-    },
+    Matched,
     Review,
     /// Nicht zu fragen (keine Quelle an, keine Nummer und Suche aus)
     Left,
@@ -499,7 +492,9 @@ enum Outcome {
 async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResult<Outcome> {
     let kind = Kind::of(&row.kind);
     let keys = &s.keys(keys);
-    let take = |d: Details, no_ratings: bool| async move {
+    let take = |mut d: Details| async move {
+        // Bewertungen von OMDb holt „Bewertungen aktualisieren“; das schont deren Tageslimit
+        super::fill_logo(state, keys, kind, &mut d).await;
         let episodes = if kind == Kind::Show {
             let seasons: Vec<i64> =
                 sqlx::query_scalar("SELECT DISTINCT season FROM episodes WHERE title_id = ?")
@@ -515,7 +510,7 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
         };
         apply::apply(state, row.id, &d, &episodes, &s.options())
             .await
-            .map(|()| Outcome::Matched { no_ratings })
+            .map(|()| Outcome::Matched)
             .map_err(|_| MetaError::NotFound)
     };
     let has_id = row.tmdb_id.is_some() || row.imdb_id.is_some() || row.tvdb_id.is_some();
@@ -530,10 +525,7 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
         )
         .await
         {
-            Ok(mut d) => {
-                let no_ratings = super::complete(state, keys, kind, &mut d).await.is_some();
-                return take(d, no_ratings).await;
-            }
+            Ok(d) => return take(d).await,
             Err(MetaError::NotFound | MetaError::NoKey) => {}
             Err(e) => return Err(e),
         }
@@ -595,15 +587,14 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
             };
             match verdict {
                 Ok(()) => {
-                    let mut d = match result.best {
+                    let d = match result.best {
                         Some(d) => d,
                         None => {
                             let b = &result.list[0];
                             super::plain(state, keys, kind, source, &b.id).await?
                         }
                     };
-                    let no_ratings = super::complete(state, keys, kind, &mut d).await.is_some();
-                    return take(d, no_ratings).await;
+                    return take(d).await;
                 }
                 Err(reason) => {
                     // Für die Prüfliste zählt der bessere Vorschlag
@@ -638,12 +629,8 @@ async fn one(state: &AppState, keys: &Keys, s: &Settings, row: &Row) -> MetaResu
 
 /// Gleicht alle Titel ab, die noch nie abgeglichen wurden, nicht ausgenommen sind und
 /// noch nicht in der Prüfliste stehen, in Bibliotheken mit eingeschaltetem Abgleich.
-/// `progress(done, total, skipped, no_ratings)`; das Letzte zählt abgeglichene Titel, denen
-/// OMDb keine Bewertungen geliefert hat.
-pub async fn run(
-    state: &AppState,
-    progress: impl Fn(i64, i64, i64, i64),
-) -> Result<(), &'static str> {
+/// `progress(done, total, skipped)`
+pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(), &'static str> {
     const DB: &str = "internal";
     let keys = Keys::load(&state.db).await.map_err(|_| DB)?;
     let libraries: Vec<i64> = sqlx::query_scalar("SELECT id FROM libraries WHERE kind != 'music'")
@@ -680,9 +667,9 @@ pub async fn run(
            AND NOT EXISTS (SELECT 1 FROM auto_review r WHERE r.title_id = t.id)
          ORDER BY t.id"
     );
-    let (mut done, mut total, mut skipped, mut no_ratings) = (0, 0, 0, 0);
+    let (mut done, mut total, mut skipped) = (0, 0, 0);
     let mut seen = HashSet::new();
-    progress(0, 0, 0, 0);
+    progress(0, 0, 0);
     // Was ein Einlesen während des Laufs neu bringt, kommt in einer weiteren Runde dran
     loop {
         let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(pending.clone()))
@@ -699,17 +686,18 @@ pub async fn run(
                 continue;
             };
             match one(state, &keys, s, row).await {
-                Ok(Outcome::Matched { no_ratings: missed }) => no_ratings += i64::from(missed),
+                Ok(Outcome::Matched) => {}
                 Ok(Outcome::Review | Outcome::Left) => skipped += 1,
                 Err(
-                    e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited),
+                    e
+                    @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited(_)),
                 ) => {
-                    return Err(e.code());
+                    return Err(e.task_code());
                 }
                 Err(_) => skipped += 1,
             }
             done += 1;
-            progress(done, total, skipped, no_ratings);
+            progress(done, total, skipped);
             tokio::time::sleep(PAUSE).await;
         }
     }

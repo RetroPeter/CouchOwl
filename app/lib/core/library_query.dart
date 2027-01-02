@@ -78,10 +78,11 @@ class LibraryQuery extends ChangeNotifier {
       t.year == null ? null : t.year! ~/ 10 * 10;
 
   /// Buchstabe für die Leiste am Rand: A–Z, alles andere unter „#“.
-  static String letterOf(TitleSummary t) {
-    final first = t.title.trim().isEmpty
-        ? '#'
-        : t.title.trim()[0].toUpperCase();
+  static String letterOf(TitleSummary t) => letterFor(t.title);
+
+  /// Dasselbe für einen beliebigen Namen, etwa den Künstler eines Albums
+  static String letterFor(String name) {
+    final first = name.trim().isEmpty ? '#' : name.trim()[0].toUpperCase();
     const umlauts = {'Ä': 'A', 'Ö': 'O', 'Ü': 'U'};
     final letter = umlauts[first] ?? first;
     return letter.compareTo('A') >= 0 &&

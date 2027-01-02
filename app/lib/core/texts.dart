@@ -32,6 +32,21 @@ String serverDate(String text) {
       : '${m[3]}-${m[2]!.padLeft(2, '0')}-${m[1]!.padLeft(2, '0')}';
 }
 
+/// Anzeigename einer Metadaten-Quelle oder Bewertung
+String sourceName(String source) => switch (source) {
+  'tmdb' => 'TMDB',
+  'tvdb' => 'TheTVDB',
+  'omdb' => 'OMDb',
+  'imdb' => 'IMDb',
+  'rt' => 'Rotten Tomatoes',
+  'metacritic' => 'Metacritic',
+  'fanart' => 'fanart.tv',
+  'musicbrainz' => 'MusicBrainz',
+  'audiodb' => 'TheAudioDB',
+  'lrclib' => 'LRCLIB',
+  final other => other,
+};
+
 /// Übersetzt einen Fehler des Servers in einen Satz für die Oberfläche.
 String errorText(BuildContext context, Object error) {
   final l = context.l;
@@ -39,6 +54,10 @@ String errorText(BuildContext context, Object error) {
     // Kein Fehler des Servers, sondern einer in der App: Einzelheiten für die Suche
     debugPrint('App: $error');
     return kIsWeb ? l.errorAppWeb : l.errorApp;
+  }
+  // Eine Aufgabe, die am Limit abbrach, nennt die Quelle: „rate_limited:musicbrainz“
+  if (error.code.split(':') case ['rate_limited', final source]) {
+    return l.err_rate_limited_at(sourceName(source));
   }
   return switch (error.code) {
     'image_not_loaded' => l.err_image_not_loaded,

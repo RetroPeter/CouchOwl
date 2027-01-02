@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/api.dart';
@@ -266,8 +268,74 @@ class _CleanupPanelState extends State<CleanupPanel> {
   Json? _result;
   bool _busy = false;
 
+  /// Stand des Löschens, solange es läuft: erledigt und gesamt
+  (int, int)? _progress;
+
+  @override
+  void initState() {
+    super.initState();
+    // Läuft das Löschen noch (Seite neu geöffnet), zeigt sie seinen Fortschritt
+    unawaited(_follow(onlyIfRunning: true));
+  }
+
   Future<List<Json>> _load() async =>
       (await _api.get<List<dynamic>>(_path)).cast<Json>();
+
+  /// Fragt jede Sekunde nach dem Stand der Aufgabe, bis sie fertig ist; dann das Ergebnis
+  Future<void> _follow({bool onlyIfRunning = false}) async {
+    try {
+      while (mounted) {
+        final tasks = (await _api.get<List<dynamic>>('/tasks')).cast<Json>();
+        final task = tasks.firstWhere(
+          (t) => t['id'] == 'cleanup',
+          orElse: () => const {},
+        );
+        if (!mounted) return;
+        if (task['running'] == true) {
+          onlyIfRunning = false;
+          setState(() {
+            _busy = true;
+            _progress = (task['done'] as int? ?? 0, task['total'] as int? ?? 0);
+          });
+          await Future<void>.delayed(const Duration(seconds: 1));
+          continue;
+        }
+        if (onlyIfRunning) return;
+        final error = task['error'] as String?;
+        final result = error == null
+            ? await _api.get<Json?>('$_path/result')
+            : null;
+        if (!mounted) return;
+        if (error != null)
+          say(context, errorText(context, ApiException(error)));
+        setState(() {
+          _result = result;
+          _busy = false;
+          _progress = null;
+        });
+        _reload();
+        return;
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        say(context, errorText(context, e));
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
+    }
+  }
+
+  String _reason(String reason) {
+    final l = context.l;
+    return switch (reason) {
+      'no_permission' => l.cleanupReasonPermission,
+      'read_only' => l.cleanupReasonReadOnly,
+      'gone' => l.cleanupReasonGone,
+      _ => l.cleanupReasonOther,
+    };
+  }
 
   void _reload() => setState(() {
     _checked.clear();
@@ -330,20 +398,19 @@ class _CleanupPanelState extends State<CleanupPanel> {
       builder: (_) => _TypeToConfirm(count),
     );
     if (second != true || !mounted) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _result = null;
+      _progress = (0, count);
+    });
     try {
-      final done = await _api.post<Json>(_path, {
+      // Das Löschen läuft als Aufgabe im Server; die Seite folgt ihrem Fortschritt
+      await _api.post<void>(_path, {
         'kinds': _checked.toList(),
         // Das Wort prüft auch der Server; getippt wird es in der Sprache der App
         'confirm': 'LÖSCHEN',
       });
-      if (mounted) {
-        setState(() {
-          _result = done;
-          _busy = false;
-        });
-        _reload();
-      }
+      await _follow();
     } on ApiException catch (e) {
       if (mounted) {
         say(context, errorText(context, e));
@@ -364,6 +431,10 @@ class _CleanupPanelState extends State<CleanupPanel> {
           onPressed: _busy ? null : _reload,
           child: Text(l.cleanupSearch),
         ),
+        if (_progress case (final done, final total)) ...[
+          const SizedBox(height: 14),
+          _Progress(done: done, total: total),
+        ],
         if (_result case final result?) ...[
           const SizedBox(height: 14),
           Text(
@@ -375,8 +446,11 @@ class _CleanupPanelState extends State<CleanupPanel> {
           ),
           if ((result['failed_count'] as int) > 0) ...[
             Text(l.cleanupFailed(result['failed_count'] as int)),
-            for (final file in (result['failed'] as List).cast<String>())
-              Text(file, style: TextStyle(fontSize: 12, color: skin.muted)),
+            for (final file in (result['failed'] as List).cast<Json>())
+              Text(
+                '${file['path']} · ${_reason(file['reason'] as String)}',
+                style: TextStyle(fontSize: 12, color: skin.muted),
+              ),
           ],
         ],
         const SizedBox(height: 18),
@@ -511,6 +585,54 @@ class _CleanupPanelState extends State<CleanupPanel> {
 }
 
 /// Zweite Bestätigung: Erst das eingetippte Wort gibt den Knopf frei
+/// Kreis mit Prozent und „1.234 von 15.736 Dateien“, während das Löschen läuft
+class _Progress extends StatelessWidget {
+  const _Progress({required this.done, required this.total});
+
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    final share = total > 0 ? done / total : null;
+    return Row(
+      children: [
+        SizedBox.square(
+          dimension: 56,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CircularProgressIndicator(
+                value: share,
+                strokeWidth: 5,
+                color: skin.fill,
+                backgroundColor: skin.text.withValues(alpha: .08),
+              ),
+              Center(
+                child: Text(
+                  share == null ? '' : '${(share * 100).floor()} %',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
+            context.l.cleanupRunning(done, total),
+            style: TextStyle(color: skin.body),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _TypeToConfirm extends StatefulWidget {
   const _TypeToConfirm(this.count);
 

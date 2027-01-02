@@ -156,36 +156,86 @@ pub async fn preview(state: &AppState) -> sqlx::Result<Vec<Kind>> {
         .collect())
 }
 
-#[derive(Serialize, Default, Debug)]
+#[derive(Serialize, Default, Debug, Clone)]
 pub struct Deleted {
     pub deleted: usize,
     pub bytes: u64,
-    /// Was sich nicht löschen ließ (Ordner nur lesbar); die ersten
-    pub failed: Vec<String>,
+    /// Was sich nicht löschen ließ, mit Grund; die ersten
+    pub failed: Vec<Failed>,
     pub failed_count: usize,
 }
 
-/// Löscht alle Dateien der Arten `kinds`, frisch gesucht
-pub async fn delete(state: &AppState, kinds: &HashSet<&str>) -> sqlx::Result<Deleted> {
+#[derive(Serialize, Debug, Clone)]
+pub struct Failed {
+    pub path: String,
+    /// `no_permission`, `read_only`, `gone` oder `other`
+    pub reason: &'static str,
+}
+
+/// Was das Löschen als Nächstes tut und was es zuletzt ergab
+#[derive(Default)]
+pub struct Job {
+    pub kinds: Vec<String>,
+    pub last: Option<Deleted>,
+}
+
+/// So viele Fehlschläge je Lauf kommen einzeln ins Protokoll
+const LOGGED: usize = 500;
+
+fn reason(e: &std::io::Error) -> &'static str {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => "no_permission",
+        std::io::ErrorKind::ReadOnlyFilesystem => "read_only",
+        std::io::ErrorKind::NotFound => "gone",
+        _ => "other",
+    }
+}
+
+/// Löscht alle Dateien der Arten aus `state.cleanup`, frisch gesucht. `progress(done,
+/// total, failed)`; das Ergebnis steht danach in `state.cleanup.last`.
+pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(), &'static str> {
+    let kinds: HashSet<String> = state
+        .cleanup
+        .lock()
+        .map(|job| job.kinds.iter().cloned().collect())
+        .unwrap_or_default();
+    let hits: Vec<Hit> = find(state)
+        .await
+        .map_err(|_| "internal")?
+        .into_iter()
+        .filter(|h| kinds.contains(h.0))
+        .collect();
+    let total = hits.len() as i64;
     let mut out = Deleted::default();
-    for (kind, path, bytes) in find(state).await? {
-        if !kinds.contains(kind) {
-            continue;
-        }
-        if tokio::fs::remove_file(state.cfg.media_dir.join(&path))
-            .await
-            .is_ok()
-        {
-            out.deleted += 1;
-            out.bytes += bytes;
-        } else {
-            out.failed_count += 1;
-            if out.failed.len() < SHOWN {
-                out.failed.push(path);
+    progress(0, total, 0);
+    for (i, (_, path, bytes)) in hits.into_iter().enumerate() {
+        match tokio::fs::remove_file(state.cfg.media_dir.join(&path)).await {
+            Ok(()) => {
+                out.deleted += 1;
+                out.bytes += bytes;
+            }
+            Err(e) => {
+                let reason = reason(&e);
+                if out.failed_count < LOGGED {
+                    crate::tasklog::add(
+                        &state.db,
+                        "file_not_deleted",
+                        serde_json::json!({ "path": path, "reason": reason }),
+                    )
+                    .await;
+                }
+                out.failed_count += 1;
+                if out.failed.len() < SHOWN {
+                    out.failed.push(Failed { path, reason });
+                }
             }
         }
+        progress(i as i64 + 1, total, out.failed_count as i64);
     }
-    Ok(out)
+    if let Ok(mut job) = state.cleanup.lock() {
+        job.last = Some(out);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

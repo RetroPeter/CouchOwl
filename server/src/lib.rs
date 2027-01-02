@@ -19,6 +19,7 @@ pub mod segments;
 pub mod sidecar;
 pub mod state;
 pub mod subs;
+pub mod tasklog;
 pub mod throttle;
 pub mod thumbs;
 pub mod transcode;
@@ -155,6 +156,10 @@ pub fn app(state: state::AppState) -> Router {
             "/maintenance/cleanup",
             get(routes::maintenance::cleanup_preview).post(routes::maintenance::cleanup_delete),
         )
+        .route(
+            "/maintenance/cleanup/result",
+            get(routes::maintenance::cleanup_result),
+        )
         .route("/rename", get(routes::rename::overview))
         .route("/rename/scan", post(routes::rename::scan))
         .route(
@@ -202,6 +207,7 @@ pub fn app(state: state::AppState) -> Router {
         .route("/extras/{id}/stream", get(titles::extra_stream))
         .route("/extras/{id}/ticket", post(playback::extra_ticket))
         .route("/tasks", get(tasks::list))
+        .route("/tasks/log", get(tasks::log))
         .route("/tasks/{name}", post(tasks::run))
         .route(
             "/settings/segments",

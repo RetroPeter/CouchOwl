@@ -69,7 +69,6 @@ pub struct Keys {
 pub struct Off {
     pub tmdb: bool,
     pub tvdb: bool,
-    pub omdb: bool,
 }
 
 impl Keys {
@@ -108,7 +107,7 @@ impl Keys {
     }
 
     pub fn omdb(&self) -> Option<&str> {
-        Some(self.omdb_key.trim()).filter(|k| !k.is_empty() && !self.off.omdb)
+        Some(self.omdb_key.trim()).filter(|k| !k.is_empty())
     }
 
     pub fn fanart(&self) -> Option<&str> {
@@ -202,7 +201,8 @@ pub enum MetaError {
     NoKey,
     InvalidKey,
     NotFound,
-    RateLimited,
+    /// Mit der Quelle, die abweist: Die App nennt sie
+    RateLimited(&'static str),
     Unreachable,
 }
 
@@ -212,8 +212,21 @@ impl MetaError {
             Self::NoKey => "no_key",
             Self::InvalidKey => "invalid_key",
             Self::NotFound => "not_found",
-            Self::RateLimited => "rate_limited",
+            Self::RateLimited(_) => "rate_limited",
             Self::Unreachable => "source_unreachable",
+        }
+    }
+
+    /// Code für eine Aufgabe, die daran abbricht: beim Limit mit der Quelle
+    pub fn task_code(self) -> &'static str {
+        match self {
+            Self::RateLimited("tmdb") => "rate_limited:tmdb",
+            Self::RateLimited("tvdb") => "rate_limited:tvdb",
+            Self::RateLimited("omdb") => "rate_limited:omdb",
+            Self::RateLimited("fanart") => "rate_limited:fanart",
+            Self::RateLimited("musicbrainz") => "rate_limited:musicbrainz",
+            Self::RateLimited("audiodb") => "rate_limited:audiodb",
+            e => e.code(),
         }
     }
 }
@@ -223,7 +236,7 @@ impl From<MetaError> for ApiError {
         let status = match e {
             MetaError::NotFound => StatusCode::NOT_FOUND,
             MetaError::NoKey | MetaError::InvalidKey => StatusCode::BAD_REQUEST,
-            MetaError::RateLimited | MetaError::Unreachable => StatusCode::BAD_GATEWAY,
+            MetaError::RateLimited(_) | MetaError::Unreachable => StatusCode::BAD_GATEWAY,
         };
         Self::new(status, e.code())
     }
@@ -327,19 +340,25 @@ pub struct SourceError {
     pub code: &'static str,
 }
 
-/// Schickt die Anfrage ab und liest JSON. Der Status sagt, woran es lag.
-pub(crate) async fn json(request: reqwest::RequestBuilder) -> MetaResult<Value> {
+/// Schickt die Anfrage an die Quelle `source` ab und liest JSON. Der Status sagt, woran es lag.
+pub(crate) async fn json(
+    source: &'static str,
+    request: reqwest::RequestBuilder,
+) -> MetaResult<Value> {
     let response = request.send().await.map_err(|_| MetaError::Unreachable)?;
-    response_json(response).await
+    response_json(source, response).await
 }
 
 /// Die Antwort einer Quelle als JSON, ihr Status als Fehler
-pub(crate) async fn response_json(response: reqwest::Response) -> MetaResult<Value> {
+pub(crate) async fn response_json(
+    source: &'static str,
+    response: reqwest::Response,
+) -> MetaResult<Value> {
     match response.status().as_u16() {
         200..=299 => response.json().await.map_err(|_| MetaError::Unreachable),
         401 | 403 => Err(MetaError::InvalidKey),
         404 => Err(MetaError::NotFound),
-        429 => Err(MetaError::RateLimited),
+        429 => Err(MetaError::RateLimited(source)),
         _ => Err(MetaError::Unreachable),
     }
 }
@@ -577,7 +596,7 @@ pub async fn details(
 
 /// Hat die Quelle kein Logo, füllt fanart.tv die Lücke (Filme über die TMDB-Nummer,
 /// Serien über die von TheTVDB).
-async fn fill_logo(state: &AppState, keys: &Keys, kind: Kind, found: &mut Details) {
+pub(crate) async fn fill_logo(state: &AppState, keys: &Keys, kind: Kind, found: &mut Details) {
     if found.logo.is_some() || keys.fanart().is_none() {
         return;
     }

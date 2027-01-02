@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 
+import '../core/library_query.dart';
 import '../core/models.dart';
 import '../core/music.dart';
 import '../core/scope.dart';
@@ -8,6 +10,7 @@ import '../theme/skin.dart';
 import '../widgets/ambient.dart';
 import 'album_page.dart';
 import 'artist_page.dart';
+import 'library_view.dart' show GridSpec, letterGutter;
 import 'music_mixes.dart';
 import 'now_playing.dart';
 import 'playlists_page.dart';
@@ -15,9 +18,12 @@ import 'playlists_page.dart';
 /// Der Reiter „Musik“ nach dem Entwurf: links, was gerade läuft, rechts die Sammlung
 /// und die Warteschlange. Schmal stehen die Teile untereinander.
 class MusicView extends StatefulWidget {
-  const MusicView({super.key, required this.edge});
+  const MusicView({super.key, required this.edge, required this.letters});
 
   final double edge;
+
+  /// Hierhin meldet der Reiter „Alben“ seine Buchstaben; die Startseite zeigt die Leiste
+  final ValueNotifier<LetterJump?> letters;
 
   @override
   State<MusicView> createState() => _MusicViewState();
@@ -31,6 +37,77 @@ class _MusicViewState extends State<MusicView> {
   /// 0 Entdecken, 1 Alben, 2 Künstler
   int _tab = 0;
 
+  /// Über dem Raster der Alben: Von hier aus rechnet der Sprung zu einem Buchstaben
+  final _gridTop = GlobalKey();
+
+  /// Breite des Rasters beim letzten Aufbau, für den Sprung
+  double _gridWidth = 0;
+
+  /// Alben nach Künstler A–Z, Umlaute beim Grundbuchstaben, Zeichen davor („#“)
+  List<Album>? _sorted;
+
+  /// Künstler mit Anzahl ihrer Alben, einmal berechnet
+  List<(String, int)>? _artists;
+
+  @override
+  void dispose() {
+    // Nach dem Bild: Die Startseite baut gerade selbst
+    final letters = widget.letters;
+    WidgetsBinding.instance.addPostFrameCallback((_) => letters.value = null);
+    super.dispose();
+  }
+
+  List<Album> _byArtist(List<Album> albums) => _sorted ??= [...albums]
+    ..sort((a, b) {
+      final letter = LibraryQuery.letterFor(
+        a.artist,
+      ).compareTo(LibraryQuery.letterFor(b.artist));
+      if (letter != 0) return letter;
+      final artist = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
+      if (artist != 0) return artist;
+      final year = (a.year ?? 0).compareTo(b.year ?? 0);
+      return year != 0
+          ? year
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+
+  /// Meldet die Buchstaben (nur im Reiter „Alben“) nach dem Bild an die Startseite
+  void _report(List<Album>? albums) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.letters.value = albums == null || albums.isEmpty
+          ? null
+          : (
+              letters: {
+                for (final a in albums) LibraryQuery.letterFor(a.artist),
+              }.toList()..sort(),
+              jump: (letter) => _jump(letter, albums),
+            );
+    });
+  }
+
+  /// Springt zum ersten Album, dessen Künstler mit dem Buchstaben beginnt
+  void _jump(String letter, List<Album> albums) {
+    final index = albums.indexWhere(
+      (a) => LibraryQuery.letterFor(a.artist) == letter,
+    );
+    final top = _gridTop.currentContext?.findRenderObject();
+    if (index < 0 || top is! RenderBox || _gridWidth <= 0) return;
+    final grid = albumGrid(_gridWidth, MediaQuery.textScalerOf(context));
+    final gridTop =
+        RenderAbstractViewport.of(top).getOffsetToReveal(top, 0).offset +
+        top.size.height;
+    final position = Scrollable.of(context).position;
+    position.animateTo(
+      (gridTop + index ~/ grid.columns * (grid.rowExtent + grid.mainGap)).clamp(
+        0,
+        position.maxScrollExtent,
+      ),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+  }
+
   void _open(Album album) => Navigator.of(
     context,
   ).push(MaterialPageRoute<void>(builder: (_) => AlbumPage(albumId: album.id)));
@@ -41,20 +118,33 @@ class _MusicViewState extends State<MusicView> {
     final skin = context.skin;
     final layout = Layout.of(context);
     final edge = widget.edge;
+    Widget box(Widget child) => SliverToBoxAdapter(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: edge),
+          child: child,
+        ),
+      ),
+    );
     return FutureBuilder(
       future: _albums,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Padding(
-            padding: EdgeInsets.all(edge),
-            child: Text(errorText(context, snapshot.error!)),
+          return box(
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: edge),
+              child: Text(errorText(context, snapshot.error!)),
+            ),
           );
         }
         final albums = snapshot.data;
         if (albums == null) {
-          return const Padding(
-            padding: EdgeInsets.all(48),
-            child: Center(child: CircularProgressIndicator()),
+          return box(
+            const Padding(
+              padding: EdgeInsets.all(48),
+              child: Center(child: CircularProgressIndicator()),
+            ),
           );
         }
         final newest = [...albums]
@@ -84,6 +174,75 @@ class _MusicViewState extends State<MusicView> {
             ],
           ),
         );
+        final grid = _tab == 1 && albums.isNotEmpty;
+        _report(grid ? _byArtist(albums) : null);
+        final header = box(
+          KeyedSubtree(
+            key: _gridTop,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 12),
+              child: tabs,
+            ),
+          ),
+        );
+        if (grid) {
+          final phone = layout == Layout.phone;
+          return SliverMainAxisGroup(
+            slivers: [
+              header,
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  left: edge,
+                  right: edge + letterGutter(phone: phone),
+                ),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    _gridWidth = constraints.crossAxisExtent;
+                    return AlbumSliverGrid(
+                      _byArtist(albums),
+                      grid: albumGrid(
+                        _gridWidth,
+                        MediaQuery.textScalerOf(context),
+                      ),
+                      onOpen: _open,
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        }
+        // Künstler als Liste, die nur die sichtbaren Zeilen baut
+        if (_tab == 2 && albums.isNotEmpty) {
+          final artists = _artists ??= artistsOf(albums);
+          return SliverMainAxisGroup(
+            slivers: [
+              header,
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: edge),
+                sliver: SliverList.builder(
+                  itemCount: artists.length,
+                  itemBuilder: (context, i) {
+                    final (name, count) = artists[i];
+                    return Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          name,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(l.musicAlbumCount(count)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => openArtist(context, name),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        }
         final Widget body;
         if (albums.isEmpty) {
           body = Padding(
@@ -92,24 +251,6 @@ class _MusicViewState extends State<MusicView> {
           );
         } else if (_tab == 3) {
           body = const PlaylistsView();
-        } else if (_tab == 1) {
-          body = AlbumGrid(albums, onOpen: _open);
-        } else if (_tab == 2) {
-          body = Column(
-            children: [
-              for (final (name, count) in artistsOf(albums))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    name,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(l.musicAlbumCount(count)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => openArtist(context, name),
-                ),
-            ],
-          );
         } else {
           final discover = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,19 +284,53 @@ class _MusicViewState extends State<MusicView> {
                 )
               : discover;
         }
-        return Material(
-          type: MaterialType.transparency,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(edge, 8, edge, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [tabs, const SizedBox(height: 12), body],
-            ),
-          ),
-        );
+        return SliverMainAxisGroup(slivers: [header, box(body)]);
       },
     );
   }
+}
+
+/// Der Sprung zu einem Buchstaben: welche vorkommen und was ein Tipp tut
+typedef LetterJump = ({List<String> letters, ValueChanged<String> jump});
+
+/// Maße des Albenrasters: Spalten wie beim kleinen Raster, Zeile aus Cover und zwei
+/// Textzeilen. Raster und Sprung rechnen damit gleich.
+GridSpec albumGrid(double width, TextScaler text) {
+  final columns = (width / 170).floor().clamp(2, 8);
+  final cell = (width - 16 * (columns - 1)) / columns;
+  return (
+    columns: columns,
+    rowExtent: cell + 8 + text.scale(14) * 1.6 + text.scale(13) * 1.6,
+    crossGap: 16,
+    mainGap: 20,
+  );
+}
+
+/// Alle Alben als Raster, das nur die sichtbaren Kacheln baut
+class AlbumSliverGrid extends StatelessWidget {
+  const AlbumSliverGrid(
+    this.albums, {
+    super.key,
+    required this.grid,
+    required this.onOpen,
+  });
+
+  final List<Album> albums;
+  final GridSpec grid;
+  final ValueChanged<Album> onOpen;
+
+  @override
+  Widget build(BuildContext context) => SliverGrid.builder(
+    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: grid.columns,
+      mainAxisSpacing: grid.mainGap,
+      crossAxisSpacing: grid.crossGap,
+      mainAxisExtent: grid.rowExtent,
+    ),
+    itemCount: albums.length,
+    itemBuilder: (context, i) =>
+        _AlbumTile(albums[i], onTap: () => onOpen(albums[i])),
+  );
 }
 
 /// Alben als Raster, so breit wie der Platz

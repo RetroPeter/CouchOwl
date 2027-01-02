@@ -499,6 +499,37 @@ Stand: Stufe 1 des Plans (Grundgerüst), die Anmeldeseite mit Kontokacheln und a
   dessen, was iOS der App noch zugesteht (`os_proc_available_memory`, mindestens 64 MB). Die
   Stufe 2048 MB gibt es nicht mehr; wer sie gespeichert hatte, landet bei 256 MB.
 
+## Seit 0.2.5
+
+- **OMDb nur noch für Bewertungen von Hand und über „Bewertungen aktualisieren“**
+  (`meta/auto.rs`, `meta/refresh.rs`): Der automatische Abgleich und „Alles neu laden“
+  holen keine Bewertungen mehr bei OMDb, nur noch das Logo (`meta::fill_logo`). Das schont
+  deren Tageslimit; die Aufgabe „Bewertungen aktualisieren“ fragt ohnehin jeden Titel ohne
+  IMDb-Wert zuerst. Der Schalter „OMDb“ in den Abgleich-Einstellungen ist weg, ebenso der
+  Zähler „ohne Bewertungen“.
+- **„Limit erreicht“ mit Quelle** (`MetaError::RateLimited(quelle)`, `task_code`): Bricht
+  eine Aufgabe am Limit ab, lautet ihr Code `rate_limited:<quelle>`; die App nennt die Quelle.
+- **Musik-Runde bei ausgelasteter Quelle** (`meta/album_auto.rs`): Weist MusicBrainz ab,
+  bleibt das Album für diesmal aus (nicht als versucht gemerkt), nach 10 s geht es weiter.
+  Erst nach 5 Absagen am Stück hört die Runde auf.
+- **Eigene Bilder der Ablage lösen kein Schloss aus** (`meta/apply.rs`,
+  `media_images::own_copy`): Ist „Bilder in den Medienordnern speichern“ an und heißt das
+  Ordnerbild wie die Ablage es schreibt (`poster`, `fanart`, `logo`), gilt es beim Abgleich
+  von Hand und bei „Passt“ als vergessen: Das neue Bild gewinnt ohne Schloss, die Ablage
+  schreibt es danach in den Ordner. Fremde Dateien (etwa `folder.jpg`) schließen das Schloss
+  wie bisher. Staffel-Cover bleiben wie in 0.2.4.
+- **„Bibliothek aufräumen“ als Aufgabe** (`cleanup::run`, Aufgabe `cleanup`): Das Löschen
+  läuft im Hintergrund; die Seite zeigt einen Kreis mit Prozent und holt danach das Ergebnis
+  (`/maintenance/cleanup/result`). Jeder Fehlschlag nennt seinen Grund (keine Berechtigung,
+  nur lesbar eingehängt, schon weg, anderer Fehler). Die Aufgabe startet nur über ihre Seite.
+- **Protokoll unter „Laufende Aufgaben“** (`tasklog.rs`, Tabelle `task_log`, Route
+  `/tasks/log`): Start, Ende und Abbruch jeder Aufgabe sowie Dateien, die sich nicht löschen
+  ließen (je Lauf höchstens 500). Es bleiben die letzten 5.000 Einträge.
+- **Alben als faules Raster mit A–Z-Leiste** (App, `AlbumSliverGrid`, `albumGrid`): Der
+  Reiter „Alben“ baut nur die sichtbaren Kacheln, sortiert nach Künstler (Umlaute beim
+  Grundbuchstaben, Zeichen unter „#“). Die Buchstabenleiste rechts springt wie bei Filmen
+  und Serien zum ersten Künstler des Buchstabens.
+
 ## Seit 0.2.4
 
 - **Bilder aus dem Abgleich sind zu sehen** (`meta/apply.rs`): Ein Bild im Ordner hat beim

@@ -37,6 +37,7 @@ async fn get(
         tokio::time::sleep_until(at + gap).await;
     }
     let result = json(
+        "audiodb",
         state
             .http
             .get(format!("{}/{key}/{page}", state.cfg.audiodb_url))

@@ -40,6 +40,18 @@ enum Shown {
     None,
 }
 
+/// Trägt das Ordnerbild den Namen, unter dem die Ablage das Bild dieser Spalte schreibt
+/// (`poster`, `fanart`, `logo`; bei einem einzelnen Film mit dessen Namen und Strich davor)?
+pub fn own_copy(rel: &str, column: &str) -> bool {
+    let ours = match column {
+        "poster" => "poster",
+        "backdrop" => "fanart",
+        _ => "logo",
+    };
+    let name = stem(rel.rsplit('/').next().unwrap_or("")).to_lowercase();
+    name == ours || name.ends_with(&format!("-{ours}"))
+}
+
 fn shown(local: Option<String>, stored: Option<String>, picked: bool) -> Shown {
     match (local, stored) {
         (_, Some(s)) if picked => Shown::Stored(s),
@@ -731,6 +743,16 @@ pub async fn run_all(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn own_copies_by_name() {
+        assert!(own_copy("Filme/Matrix (1999)/poster.jpg", "poster"));
+        assert!(own_copy("Filme/Matrix (1999)/Fanart.PNG", "backdrop"));
+        assert!(own_copy("Filme/Lose/Matrix-logo.png", "logo"));
+        assert!(!own_copy("Filme/Matrix (1999)/folder.jpg", "poster"));
+        assert!(!own_copy("Filme/Matrix (1999)/backdrop.jpg", "backdrop"));
+        assert!(!own_copy("Filme/Matrix (1999)/clearlogo.png", "logo"));
+    }
 
     #[test]
     fn names_and_choices() {

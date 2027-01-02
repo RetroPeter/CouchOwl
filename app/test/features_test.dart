@@ -435,12 +435,42 @@ class _Server {
           },
         ]);
       case ('POST', '/maintenance/cleanup'):
+        json(<String, Object>{}, 202);
+      case ('GET', '/maintenance/cleanup/result'):
         json({
           'deleted': 2,
           'bytes': 2048,
-          'failed': <Object>[],
-          'failed_count': 0,
+          'failed': [
+            {'path': 'Musik/A/desktop.ini', 'reason': 'no_permission'},
+          ],
+          'failed_count': 1,
         });
+      case ('GET', '/tasks/log'):
+        json([
+          {
+            'id': 3,
+            'action': 'file_not_deleted',
+            'detail': {'path': 'Musik/A/desktop.ini', 'reason': 'read_only'},
+            'created_at': 1767340800,
+          },
+          {
+            'id': 2,
+            'action': 'task_failed',
+            'detail': {
+              'task': 'auto_match',
+              'error': 'rate_limited:musicbrainz',
+              'done': 4,
+              'total': 9,
+            },
+            'created_at': 1767340700,
+          },
+          {
+            'id': 1,
+            'action': 'task_started',
+            'detail': {'task': 'scan'},
+            'created_at': 1767340600,
+          },
+        ]);
       case ('POST', '/settings/metadata/test'):
         json([
           {'source': 'tmdb', 'status': 'ok'},
@@ -648,7 +678,6 @@ class _Server {
             'done': 40,
             'total': 40,
             'skipped': 3,
-            'no_ratings': 12,
           },
           {
             'id': 'ratings',
@@ -665,6 +694,14 @@ class _Server {
             'finished': 5,
             'done': 409,
             'total': 409,
+            'skipped': 0,
+          },
+          {
+            'id': 'cleanup',
+            'running': false,
+            'finished': 6,
+            'done': 7,
+            'total': 7,
             'skipped': 0,
           },
           {
@@ -2048,12 +2085,18 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'LÖSCHEN');
     await settle(tester);
     await tester.tap(delete);
+    // Das Löschen läuft als Aufgabe: Die Seite fragt nach dem Stand, dann nach dem Ergebnis
+    await settle(tester);
     await settle(tester);
     expect(server.body('POST', '/maintenance/cleanup'), {
       'kinds': ['text'],
       'confirm': 'LÖSCHEN',
     });
     expect(find.textContaining('2 Dateien gelöscht'), findsOneWidget);
+    expect(
+      find.text('Musik/A/desktop.ini · keine Berechtigung'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -2185,14 +2228,10 @@ void main() {
     expect(find.text('Fertig: 2 erledigt'), findsOneWidget);
     // Dateien prüfen und der Helfer sind noch nie gelaufen
     expect(find.text('Noch nicht gelaufen'), findsNWidgets(2));
-    // Der Abgleich nennt, wo OMDb nicht geantwortet hat; am Tageslimit pausiert die Runde
-    expect(
-      find.text(
-        'Fertig: 40 erledigt, 3 übersprungen. Bei 12 Titeln fehlen die '
-        'Bewertungen, OMDb hat nicht geantwortet',
-      ),
-      findsOneWidget,
-    );
+    // Aufräumen hat keinen Knopf: Es startet nur auf seiner eigenen Seite
+    expect(find.text('Fertig: 7 erledigt'), findsOneWidget);
+    // Am Tageslimit pausiert die Runde der Bewertungen
+    expect(find.text('Fertig: 40 erledigt, 3 übersprungen'), findsOneWidget);
     expect(find.text('Bewertungen aktualisieren'), findsOneWidget);
     expect(
       find.text(
@@ -2221,6 +2260,27 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Neu laden'));
     await settle(tester);
     expect(server.sent.last.$2, '/tasks/refresh');
+    // Darunter das Protokoll, neueste zuerst, mit übersetzten Einträgen
+    await tester.scrollUntilVisible(
+      find.text('PROTOKOLL'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      find.text(
+        'Nicht gelöscht: Musik/A/desktop.ini · Ordner nur lesbar eingehängt',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '„Automatisch abgleichen“ abgebrochen: MusicBrainz nimmt gerade keine '
+        'Anfragen mehr an: Limit erreicht. Später noch einmal.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('„Alle Bibliotheken einlesen“ gestartet'), findsOneWidget);
+    expect(find.text('Ältere laden'), findsNothing, reason: 'unter 50');
 
     await tester.ensureVisible(find.text('Sicherung'));
     await tester.tap(find.text('Sicherung'));

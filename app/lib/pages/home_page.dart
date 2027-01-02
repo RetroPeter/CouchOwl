@@ -77,6 +77,9 @@ class _HomePageState extends State<HomePage> {
   final _scroll = ScrollController();
   final _libraryHeader = GlobalKey();
 
+  /// Buchstabenleiste der Alben, solange Musik › Alben offen ist
+  final _albumLetters = ValueNotifier<LetterJump?>(null);
+
   @override
   void initState() {
     super.initState();
@@ -93,6 +96,7 @@ class _HomePageState extends State<HomePage> {
       query.dispose();
     }
     _scroll.dispose();
+    _albumLetters.dispose();
     super.dispose();
   }
 
@@ -342,7 +346,9 @@ class _HomePageState extends State<HomePage> {
                     final content = snapshot.data;
                     final query = _queries[_tab];
                     // Platz rechts neben dem Raster für die Buchstabenleiste
-                    final gutter = query == null ? 0.0 : (phone ? 14.0 : 40.0);
+                    final gutter = query == null
+                        ? 0.0
+                        : letterGutter(phone: phone);
                     final gridWidth = width - 2 * edge - gutter;
                     final ofKind = content == null || query == null
                         ? const <TitleSummary>[]
@@ -370,6 +376,23 @@ class _HomePageState extends State<HomePage> {
                         content.libraries.isNotEmpty;
                     Widget box(Widget child) =>
                         SliverToBoxAdapter(child: child);
+                    Widget letterBar(
+                      List<String> letters,
+                      ValueChanged<String> onLetter,
+                    ) => Positioned(
+                      right: phone ? 6 : edge - 4,
+                      top: 0,
+                      bottom: phone ? 100 : 0,
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: LetterBar(
+                            compact: phone,
+                            letters: letters,
+                            onLetter: onLetter,
+                          ),
+                        ),
+                      ),
+                    );
                     return Stack(
                       children: [
                         CustomScrollView(
@@ -521,7 +544,7 @@ class _HomePageState extends State<HomePage> {
                                 ),
                               )
                             else if (_tab == _music)
-                              box(MusicView(edge: edge))
+                              MusicView(edge: edge, letters: _albumLetters)
                             else if (query == null)
                               box(
                                 phone
@@ -605,23 +628,19 @@ class _HomePageState extends State<HomePage> {
                         ),
                         // Bleibt beim Blättern stehen, sonst wäre sie nach der ersten Reihe weg
                         if (shown.isNotEmpty)
-                          Positioned(
-                            right: phone ? 6 : edge - 4,
-                            top: 0,
-                            bottom: phone ? 100 : 0,
-                            child: Center(
-                              child: SingleChildScrollView(
-                                child: LetterBar(
-                                  compact: phone,
-                                  letters: {
-                                    for (final t in shown)
-                                      LibraryQuery.letterOf(t),
-                                  }.toList()..sort(),
-                                  onLetter: (letter) =>
-                                      _jumpToLetter(letter, shown, gridWidth),
-                                ),
-                              ),
-                            ),
+                          letterBar(
+                            {
+                              for (final t in shown) LibraryQuery.letterOf(t),
+                            }.toList()..sort(),
+                            (letter) => _jumpToLetter(letter, shown, gridWidth),
+                          ),
+                        // Musik › Alben meldet ihre Buchstaben selbst
+                        if (_tab == _music)
+                          ValueListenableBuilder(
+                            valueListenable: _albumLetters,
+                            builder: (context, bar, _) => bar == null
+                                ? const SizedBox.shrink()
+                                : letterBar(bar.letters, bar.jump),
                           ),
                         if (phone)
                           Positioned(

@@ -25,20 +25,6 @@ class MatchCandidate {
   final String? image;
 }
 
-String sourceName(String source) => switch (source) {
-  'tmdb' => 'TMDB',
-  'tvdb' => 'TheTVDB',
-  'omdb' => 'OMDb',
-  'imdb' => 'IMDb',
-  'rt' => 'Rotten Tomatoes',
-  'metacritic' => 'Metacritic',
-  'fanart' => 'fanart.tv',
-  'musicbrainz' => 'MusicBrainz',
-  'audiodb' => 'TheAudioDB',
-  'lrclib' => 'LRCLIB',
-  final other => other,
-};
-
 /// „TMDB 7,4 · IMDb 7,2“
 String ratingsLine(Map<String, double> ratings) => [
   for (final e in ratings.entries)

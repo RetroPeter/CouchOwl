@@ -43,7 +43,7 @@ pub async fn find(
     if let Some(seconds) = duration_s {
         exact = exact.query(&[("duration", (seconds.round() as i64).to_string())]);
     }
-    match json(exact).await {
+    match json("lrclib", exact).await {
         Ok(v) => {
             if let Some(found) = pick(&v) {
                 return Ok(found);
@@ -52,7 +52,7 @@ pub async fn find(
         Err(MetaError::NotFound) => {}
         Err(e) => return Err(e),
     }
-    let v = json(request("/search")).await?;
+    let v = json("lrclib", request("/search")).await?;
     v.as_array()
         .into_iter()
         .flatten()

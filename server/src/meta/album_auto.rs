@@ -17,6 +17,10 @@ use std::time::Duration;
 pub const FIELDS: [&str; 5] = ["cover", "year", "genre", "label", "artist_info"];
 /// Pause zwischen zwei Alben, zusätzlich zur Sekunde von MusicBrainz
 const PAUSE: Duration = Duration::from_millis(200);
+/// So oft darf die Quelle am Stück abweisen, bevor der Lauf aufhört
+const BUSY_LIMIT: u32 = 5;
+/// Pause nach einer Absage, bevor das nächste Album drankommt
+const BUSY_PAUSE: Duration = Duration::from_secs(10);
 
 /// Einstellungen einer Musik-Bibliothek; sie stehen wie die der Filme in
 /// `libraries.auto_match`
@@ -266,13 +270,26 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
     .map_err(|_| DB)?;
     let total = pending.len() as i64;
     let (mut done, mut skipped) = (0, 0);
+    // Absagen von MusicBrainz am Stück; erst nach mehreren hört der Lauf auf
+    let mut busy = 0;
     progress(0, total, 0);
     for local in &pending {
         let Some((_, s, keys)) = settings.iter().find(|(id, ..)| *id == local.library_id) else {
             continue;
         };
-        match one(state, keys, s, local).await {
+        let result = one(state, keys, s, local).await;
+        busy = if matches!(result, Err(MetaError::RateLimited(_))) {
+            busy + 1
+        } else {
+            0
+        };
+        match result {
             Ok(Outcome::Matched) => {}
+            // Ausgelastet: Album diesmal auslassen (nicht als versucht merken), länger warten
+            Err(MetaError::RateLimited(_)) if busy < BUSY_LIMIT => {
+                skipped += 1;
+                tokio::time::sleep(BUSY_PAUSE).await;
+            }
             Ok(Outcome::Review | Outcome::Left) | Err(MetaError::NotFound) => {
                 skipped += 1;
                 sqlx::query("UPDATE albums SET auto_tried = ? WHERE id = ?")
@@ -282,8 +299,10 @@ pub async fn run(state: &AppState, progress: impl Fn(i64, i64, i64)) -> Result<(
                     .await
                     .map_err(|_| DB)?;
             }
-            Err(e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited)) => {
-                return Err(e.code());
+            Err(
+                e @ (MetaError::InvalidKey | MetaError::Unreachable | MetaError::RateLimited(_)),
+            ) => {
+                return Err(e.task_code());
             }
             Err(_) => skipped += 1,
         }

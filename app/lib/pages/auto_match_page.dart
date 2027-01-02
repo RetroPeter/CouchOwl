@@ -410,8 +410,7 @@ class _AutoMatchSettingsState extends State<AutoMatchSettings> {
                 ]
               : [
                   toggle('tmdb', '1 · TMDB', l.autoTmdbHint),
-                  toggle('tvdb', '2 · TVDB', l.autoTvdbHint),
-                  toggle('omdb', '3 · OMDb', l.autoOmdbHint, last: true),
+                  toggle('tvdb', '2 · TVDB', l.autoTvdbHint, last: true),
                 ],
         ),
         const SizedBox(height: 16),
